@@ -6,9 +6,12 @@ import { defaultParams } from '../components.js';
 import { buildMechGraph, mechComponents, buildBelts } from './topology.js';
 import { solveMech } from './mech.js';
 import { solveFlow } from './flow.js';
+import { buildLinGraph } from './linear.js';
+import { findMachines, machineLoads, evaluateMachines } from './machines.js';
+import { ITEMS_ALL } from '../recipes.js';
 
 const MAX_ITER = 12;
-const ITEMS = ['ore', 'coal', 'parts'];
+const ITEMS = ITEMS_ALL;
 
 function capOf(tile, coal) {
   if (coal === undefined || coal === Infinity) return Infinity;
@@ -37,14 +40,28 @@ export function solve(state, dyn = null) {
     if (t && t.type === 'steam') steams.push([`${x},${y}`, t]);
   }
 
+  // модульные станки (TZ-B7): машины статичны по сетке, их средние нагрузки — в решатель валов
+  const linGraph = buildLinGraph(state);
+  const machinesStatic = findMachines(state, linGraph);
+  let machineLoadMap = machineLoads(machinesStatic);
+
   let coalIn = {};
   let mech;
   let flow;
   let iterations = 0;
+  let machines = [];
   for (let it = 1; it <= MAX_ITER; it++) {
     iterations = it;
-    mech = solveMech(state, graph, comps, { coalIn, beltOf, oreDepth, dyn });
-    flow = solveFlow(state, belts, (k) => (mech.tiles[k] ? mech.tiles[k].omega : 0));
+    mech = solveMech(state, graph, comps, { coalIn, beltOf, oreDepth, dyn, machineLoads: machineLoadMap });
+    // боёк на кривошипе: энергия удара зависит от ω — уточняем нагрузку по найденной скорости
+    if (machinesStatic.some((m) => m.headTile.type === 'hammerhead' && m.convTile && m.convTile.type !== 'cam')) {
+      for (let fp = 0; fp < 3; fp++) {
+        machineLoadMap = machineLoads(machinesStatic, (k) => (mech.tiles[k] ? mech.tiles[k].omega : 0));
+        mech = solveMech(state, graph, comps, { coalIn, beltOf, oreDepth, dyn, machineLoads: machineLoadMap });
+      }
+    }
+    machines = evaluateMachines(machinesStatic, mech.tiles, mech.networks);
+    flow = solveFlow(state, belts, (k) => (mech.tiles[k] ? mech.tiles[k].omega : 0), machines);
     if (!steams.length) break;
     const next = {};
     let converged = it > 1;
@@ -64,6 +81,9 @@ export function solve(state, dyn = null) {
   out.networks = mech.networks;
   out.belts = flow.belts;
   out.storage.rates = { ...flow.storage.rates };
+  out.machines = machines;
+  // штоки и головки крутят анимацию с частотой своего преобразователя
+  const convOmega = new Map(machines.map((m) => [m.head, m.delivers.omega || 0]));
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const t = grid[y * w + x];
     if (!t) continue;
@@ -73,7 +93,7 @@ export function solve(state, dyn = null) {
     const r = {
       net: m ? m.net : -1,
       belt: f && f.belt != null ? f.belt : -1,
-      omega: m ? m.omega : 0,
+      omega: m ? m.omega : linOmega(machinesStatic, convOmega, k),
       portOmega: m ? m.portOmega : {},
       torque: m ? m.torque : 0,
       power: m ? m.power : 0,
@@ -91,6 +111,12 @@ export function solve(state, dyn = null) {
     out.tiles[k] = r;
   }
   return out;
+}
+
+/** ω штока или головки = ω их преобразователя (для анимации и инспектора). */
+function linOmega(machinesStatic, convOmega, k) {
+  for (const m of machinesStatic) if (m.kind === 'lin' && m.tiles.includes(k)) return convOmega.get(m.head) || 0;
+  return 0;
 }
 
 const netId = (n) => n.source || n.tiles[0];

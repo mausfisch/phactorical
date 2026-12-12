@@ -52,6 +52,7 @@ export function sourceChar(tile, ctx, k) {
  * @param {object} ctx { beltOf: { [driveKey]: число тайлов группы ленты } }
  */
 export function loadTorque(tile, ctx, k) {
+  if (ctx && ctx.machineLoads && k in ctx.machineLoads) return ctx.machineLoads[k]; // модули станков (TZ-B7)
   const p = paramsOf(tile);
   switch (tile.type) {
     case 'hoist': return hoistTorque(p.m, p.r);
@@ -176,6 +177,8 @@ export function solveMech(state, graph, comps, ctx) {
         status: net.status,
         info: {},
         alpha: kOf.get(k) * (net.alpha || 0),
+        k: kOf.get(k),
+        eta: etaPath.get(k),
         inertia: tileInertia(t, (ctx && ctx.beltOf && ctx.beltOf[k]) || 0),
         loss: k === src || L > 0 ? 0 : P * (1 - etaOf(t)),
       };

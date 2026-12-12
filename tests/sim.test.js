@@ -144,7 +144,7 @@ test('flow: молоту некуда отдавать — blocked', () => {
 test('flow: уголь в молот не идёт', () => {
   const sCoal = mk(4, 2, ['D...', '....'], [['coaldock', 0, 0, 0], ['beltdrive', 1, 0, 0], ['belt', 2, 0, 1], ['press', 2, 1, 0], ['storage', 3, 1, 0]]);
   const fc = solveFlow(sCoal, buildBelts(sCoal), w10);
-  eq(fc.belts[0].status, 'blocked'); eq(fc.storage.rates, { ore: 0, coal: 0, parts: 0 });
+  eq(fc.belts[0].status, 'blocked'); eq(fc.storage.rates, { ore: 0, coal: 0, parts: 0, plate: 0, gear: 0, bar: 0 }); // виды предметов — recipes.js (TZ-B7)
 });
 
 test('flow: лента без привода стоит', () => {

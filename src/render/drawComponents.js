@@ -61,10 +61,11 @@ function beltItems(res, state) {
   const v = res.info && res.info.v;
   if (!b || !v) return null;
   const out = b.outflow || {};
-  const total = (out.ore || 0) + (out.coal || 0) + (out.parts || 0);
+  const kinds = ['ore', 'coal', 'parts', 'plate', 'gear', 'bar'];
+  const total = kinds.reduce((a, k) => a + (out[k] || 0), 0);
   const n = Math.max(0, Math.min(6, Math.round(((total / v) * (C.TILE_M || 5)) / 2)));
   let item = 'ore';
-  for (const k of ['coal', 'parts']) if ((out[k] || 0) > (out[item] || 0)) item = k;
+  for (const k of kinds) if ((out[k] || 0) > (out[item] || 0)) item = k;
   return { n, item };
 }
 

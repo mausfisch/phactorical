@@ -97,7 +97,7 @@ export const THEMES = {
       off: { base: OP_OFF },
     },
     categories: { source: OP_RAMP[5], transmission: OP_RAMP[3], consumer: OP_RAMP[1], logistics: OP_RAMP[4], storage: OP_RAMP[2] },
-    items: { ore: OP_ORE, coal: OP_COAL, parts: OP_WHITE },
+    items: { ore: OP_ORE, coal: OP_COAL, parts: OP_WHITE, plate: OP_RAMP[4], gear: oklch(0.88, 0.1, 95), bar: OP_RAMP[2] },
     status: { ok: OP_RAMP[5], stalled: OP_ACCENT, warn: oklch(0.8, 0.1, 10), off: OP_OFF },
     overlay: {
       power: OP_RAMP[6],
@@ -158,7 +158,7 @@ export const THEMES = {
       off: { base: g(0.64) },
     },
     categories: cats(0.8, 0.1),
-    items: { ore: ABSTRACT_ORE, coal: oklch(0.17, 0.002, 90), parts: oklch(0.97, 0.004, 90) },
+    items: { ore: ABSTRACT_ORE, coal: oklch(0.17, 0.002, 90), parts: oklch(0.97, 0.004, 90), plate: oklch(0.72, 0.03, 240), gear: oklch(0.85, 0.12, 95), bar: oklch(0.62, 0.02, 260) },
     status: { ok: oklch(0.8, 0.17, 150), stalled: ABSTRACT_STALLED, warn: oklch(0.85, 0.16, 80), off: g(0.55) },
     stroke: { edge: oklch(1, 0, 0, 0.55), edgeWidth: 1, line: 1.6 },
     overlay: {
@@ -218,7 +218,7 @@ export const THEMES = {
       off: { base: bp(0.55, 0.05) },
     },
     categories: cats(0.84, 0.1),
-    items: { ore: BLUE_ORE, coal: bp(0.15, 0.02), parts: '#ffffff' },
+    items: { ore: BLUE_ORE, coal: bp(0.15, 0.02), parts: '#ffffff', plate: oklch(0.8, 0.05, 240), gear: oklch(0.9, 0.12, 95), bar: oklch(0.7, 0.03, 250) },
     status: { ok: oklch(0.86, 0.16, 160), stalled: BLUE_STALLED, warn: oklch(0.88, 0.14, 85), off: bp(0.55, 0.05) },
     stroke: { edge: oklch(0.93, 0.04, 245, 0.8), edgeWidth: 1.2, line: 1.4 },
     overlay: {

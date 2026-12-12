@@ -7,8 +7,8 @@ export function emptySim() {
     networks: [],
     belts: [],
     storage: {
-      rates: { ore: 0, coal: 0, parts: 0 },
-      totals: { ore: 0, coal: 0, parts: 0 },
+      rates: { ore: 0, coal: 0, parts: 0, plate: 0, gear: 0, bar: 0 },
+      totals: { ore: 0, coal: 0, parts: 0, plate: 0, gear: 0, bar: 0 },
     },
     iterations: 0,
   };

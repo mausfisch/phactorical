@@ -4,12 +4,15 @@ import { C, hoistRate, drillRate, pressRate, beltSpeed, beltCapacity } from '../
 import { defaultParams } from '../components.js';
 import { getTile } from '../state.js';
 import { itemTarget, BELT_TYPES } from './topology.js';
+import { ITEMS_ALL, recipeFor } from '../recipes.js';
 
 const EPS = 1e-12;
-const ITEMS = ['ore', 'coal', 'parts'];
-const zero = () => ({ ore: 0, coal: 0, parts: 0 });
-const sum = (v) => v.ore + v.coal + v.parts;
-const scale = (v, k) => ({ ore: v.ore * k, coal: v.coal * k, parts: v.parts * k });
+// виды предметов — из recipes.js (TZ-B7 добавил пластины, шестерни, прутки)
+const ITEMS = ITEMS_ALL;
+const zero = () => Object.fromEntries(ITEMS.map((it) => [it, 0]));
+const sum = (v) => ITEMS.reduce((a, it) => a + (v[it] || 0), 0);
+const scale = (v, k) => Object.fromEntries(ITEMS.map((it) => [it, (v[it] || 0) * k]));
+const HEADS = new Set(['ram', 'hammerhead', 'bit']);
 const xy = (k) => k.split(',').map(Number);
 const tileAt = (state, k) => {
   const [x, y] = xy(k);
@@ -21,6 +24,10 @@ function accepts(tile, item) {
   if (!tile) return false;
   if (BELT_TYPES.has(tile.type) || tile.type === 'storage') return true;
   if (tile.type === 'press') return item === 'ore';
+  if (HEADS.has(tile.type)) {
+    const rec = recipeFor(tile.type, { ...defaultParams(tile.type), ...(tile.params || {}) });
+    return !!rec && rec.input.item === item;
+  }
   if (tile.type === 'steam') return item === 'coal';
   return false;
 }
@@ -31,7 +38,8 @@ function accepts(tile, item) {
  * @param {(key:string) => number} omegaOf — ω тайла из механики
  * @returns {{tiles:Object<string,object>, belts:object[], storage:{rates:object, totals:object}, coalIn:Object<string,number>}}
  */
-export function solveFlow(state, belts, omegaOf) {
+export function solveFlow(state, belts, omegaOf, machines = []) {
+  const machineOf = new Map(machines.map((m) => [m.head, m]));
   const tiles = {};
   const storageRates = zero();
   const coalIn = {};
@@ -45,7 +53,7 @@ export function solveFlow(state, belts, omegaOf) {
     if (!k) return null;
     if (groupOf.has(k)) return `b:${groupOf.get(k).id}`;
     const t = tileAt(state, k);
-    return t && t.type === 'press' ? `p:${k}` : null;
+    return t && (t.type === 'press' || HEADS.has(t.type)) ? `p:${k}` : null;
   };
   for (const g of belts) {
     inflow.set(`b:${g.id}`, zero());
@@ -59,7 +67,7 @@ export function solveFlow(state, belts, omegaOf) {
       if (!t) continue;
       const k = `${x},${y}`;
       all.push([k, t, x, y]);
-      if (t.type === 'press') {
+      if (t.type === 'press' || HEADS.has(t.type)) {
         inflow.set(`p:${k}`, zero());
         nodeTarget.set(`p:${k}`, itemTarget(state, x, y));
       }
@@ -146,7 +154,31 @@ export function solveFlow(state, belts, omegaOf) {
     for (const k of g.tiles) tiles[k] = { ...(tiles[k] || {}), belt: g.id, status, info: { ...info } };
   };
 
+  /** Головка модульной машины: рецепт превращает вход в выход со скоростью машины. */
+  const processHead = (k) => {
+    const inV = inflow.get(`p:${k}`);
+    const t = tileAt(state, k);
+    const m = machineOf.get(k);
+    const rec = recipeFor(t.type, { ...defaultParams(t.type), ...(t.params || {}) });
+    const capacity = m ? m.rate : 0; // операций в секунду
+    if (!rec) { tiles[k] = { rate: 0, status: 'idle', info: { capacity: 0 } }; return; }
+    const ops = Math.min(inV[rec.input.item] / rec.input.kg, capacity);
+    const outV = zero();
+    outV[rec.output.item] = ops * rec.output.kg;
+    const got = deliver(nodeTarget.get(`p:${k}`), outV);
+    const done = got[rec.output.item] / rec.output.kg;
+    const r = { rate: got[rec.output.item], info: { recipe: rec.id, inRate: inV[rec.input.item], capacity, ops: done } };
+    if (capacity > 0) {
+      if (ops > EPS && done < ops - EPS) r.status = 'blocked';
+      else if (!nodeTarget.get(`p:${k}`)) r.status = 'blocked';
+      else if (ops < capacity - EPS) r.status = 'starved';
+      else r.status = 'ok';
+    }
+    tiles[k] = r;
+  };
+
   const processPress = (k) => {
+    if (HEADS.has(tileAt(state, k).type)) { processHead(k); return; }
     const inV = inflow.get(`p:${k}`);
     const w = omegaOf(k);
     const capacity = pressRate(w);
