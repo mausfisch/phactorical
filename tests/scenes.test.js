@@ -51,13 +51,14 @@ test('levelScene: level_complete → следующая глава', () => {
   eq(s.scene, 'level'); eq(s.level.id, 'ch2');
 });
 
-test('levelScene: следующей главы ещё нет → меню', () => {
+test('levelScene: после главы 3 — сцена ракеты', () => {
   const log = [];
   const s = createState();
   registerScene('menu', fakeScene(log, 'menu'));
+  registerScene('rocket', fakeScene(log, 'rocket'));
   registerScene('level', levelScene);
-  setScene(s, 'level', 'ch2'); // ch2.next = 'ch3', а ch3 пока null
-  s.events.push({ type: 'level_complete', levelId: 'ch2' });
+  setScene(s, 'level', 'ch3'); // ch3.next = 'rocket'
+  s.events.push({ type: 'level_complete', levelId: 'ch3' });
   levelScene.update(s, 0.016);
-  eq(s.scene, 'menu');
+  eq(s.scene, 'rocket');
 });
