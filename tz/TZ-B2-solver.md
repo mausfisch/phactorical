@@ -70,7 +70,7 @@ buildBelts(state) → [{ id, tiles: key[], drive: key|null, drives: key[],
 itemTarget(state, x, y) → key|null   // куда отдаёт тайл со своим item out, если сосед принимает с этой стороны
 ```
 
-- [ ] Шаг 1. Тесты (вспомогательная `mk(w, h, terrainRows, tiles)` в
+- [x] Шаг 1. Тесты (вспомогательная `mk(w, h, terrainRows, tiles)` в
   тесте собирает `state` через `createState` и `makeTile`):
 
 ```js
@@ -92,8 +92,8 @@ ok(buildBelts(s3)[0].loop);
 (В `mk` строки рельефа: `.` ground, `o` ore, `~` river, `D` dock; тайл —
 `[type, x, y, rot, params?]`.)
 
-- [ ] Шаг 2. Падают → реализовать → ✓.
-- [ ] Шаг 3. Коммит `[TZ-B2] T1: топология`.
+- [x] Шаг 2. Падают → реализовать → ✓.
+- [x] Шаг 3. Коммит `[TZ-B2] T1: топология`.
 
 ### Задача 2: рабочие точки сетей валов
 
