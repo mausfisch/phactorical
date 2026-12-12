@@ -269,3 +269,20 @@ export function rocketStages(stages, payloadT = C.ROCKET.PAYLOAD_T) {
   const ok = stages.length > 0 && dv >= C.ROCKET.DV_TARGET && launchMass <= C.ROCKET.LAUNCH_LIMIT_T;
   return { stages: out, dv, launchMass, ok };
 }
+
+// ── Инерция (TZ-B6 §2) ──
+
+/** Момент инерции сплошного диска (и вала) относительно оси: J = ½·m·r² [кг·м²]. */
+export function inertiaDisc(m, r) {
+  return 0.5 * m * r * r;
+}
+
+/** Момент инерции тонкого обода: J = m·r² [кг·м²]. */
+export function inertiaRing(m, r) {
+  return m * r * r;
+}
+
+/** Масса сплошного стержня: m = ρ·π·d²/4·L [кг] (d, L в м, ρ в кг/м³). */
+export function rodMass(d, L, rho) {
+  return (rho * Math.PI * d * d * L) / 4;
+}
