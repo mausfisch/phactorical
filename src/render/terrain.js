@@ -122,23 +122,38 @@ function boardPath(ctx, view, w, h, R) {
 }
 
 /**
- * Поле «Оп-арта» (TZ-A7 §2.9): плоскость без боковых граней, градиент от чёрного к синему
- * (постер 1), точки решётки в узлах, волосяная линия раз в 4 клетки, руда — решётка дисков.
+ * Поле «Оп-арта» (TZ-A7 §2.9): плоскость без боковых граней с волосяной кромкой, полутоновая
+ * решётка дисков концентрическими ступенями, волосяная линия раз в 4 клетки, руда — решётка дисков.
  */
 function drawOpartTerrain(ctx, view, state, th) {
   const { w, h, terrain } = state.grid;
   const s = view.toScreen;
   const time = view.realTime || 0;
   boardPath(ctx, view, w, h, th.ground.corner || 1.5);
-  const far = s(0, 0, 0);
-  const near = s(w, h, 0);
-  const g = ctx.createLinearGradient ? ctx.createLinearGradient(far.sx, far.sy, near.sx, near.sy) : null;
-  if (g) {
-    g.addColorStop(0, th.ground.far);
-    g.addColorStop(1, th.ground.near);
-  }
-  ctx.fillStyle = g || th.ground.top;
+  ctx.fillStyle = th.ground.top;
   ctx.fill();
+  ctx.strokeStyle = th.ground.edge;
+  ctx.lineWidth = Math.max(1, 1.2 * view.scale);
+  ctx.stroke();
+  // полутон: диск в центре каждой клетки; размер и тон идут концентрическими ступенями
+  // от центра поля — оп-арт ритм постера 2 и решётка дисков постера 3
+  const cx = w / 2;
+  const cy = h / 2;
+  const SIZES = [0.07, 0.11, 0.15, 0.11];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const t = terrain[y * w + x];
+      if (t !== 'ground') continue;
+      const d = Math.hypot(x + 0.5 - cx, (y + 0.5 - cy) * 1.15);
+      const band = Math.floor(d / 1.6) % SIZES.length;
+      const r = SIZES[band] * view.scale * 64;
+      const p = s(x + 0.5, y + 0.5, 0);
+      ctx.fillStyle = th.ground.dots[band === 2 ? 1 : 0];
+      ctx.beginPath();
+      ctx.ellipse(p.sx, p.sy, r * 0.72, r * 0.36, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const t = terrain[y * w + x];
@@ -157,35 +172,25 @@ function drawOpartTerrain(ctx, view, state, th) {
       }
     }
   }
-  // волосяная сетка раз в 4 клетки и точки в узлах
+  // волосяная сетка раз в 4 клетки
   ctx.strokeStyle = th.ground.line;
-  ctx.globalAlpha = 0.45;
+  ctx.globalAlpha = 0.35;
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let x = 4; x < w; x += 4) {
-    const a = s(x, 0, 0);
-    const b = s(x, h, 0);
-    ctx.moveTo(a.sx, a.sy);
-    ctx.lineTo(b.sx, b.sy);
+    const p0 = s(x, 0, 0);
+    const p1 = s(x, h, 0);
+    ctx.moveTo(p0.sx, p0.sy);
+    ctx.lineTo(p1.sx, p1.sy);
   }
   for (let y = 4; y < h; y += 4) {
-    const a = s(0, y, 0);
-    const b = s(w, y, 0);
-    ctx.moveTo(a.sx, a.sy);
-    ctx.lineTo(b.sx, b.sy);
+    const p0 = s(0, y, 0);
+    const p1 = s(w, y, 0);
+    ctx.moveTo(p0.sx, p0.sy);
+    ctx.lineTo(p1.sx, p1.sy);
   }
   ctx.stroke();
   ctx.globalAlpha = 1;
-  ctx.fillStyle = th.ground.line;
-  const r = Math.max(0.9, 1.4 * view.scale);
-  for (let y = 1; y < h; y++) {
-    for (let x = 1; x < w; x++) {
-      const p = s(x, y, 0);
-      ctx.beginPath();
-      ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
 }
 
 /** Руда «Оп-арта»: решётка дисков, по которой бежит слабая волна размера (карта интенсивности, постер 3). */

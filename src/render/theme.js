@@ -61,12 +61,16 @@ export const THEMES = {
     energy: OP_RAMP,
     accent: OP_ACCENT,
     shape: { source: 'disc', transmission: 'capsule', consumer: 'claw', logistics: 'stream', storage: 'rings' },
-    stroke: { edge: oklch(0.86, 0.043, 189, 0.5), edgeWidth: 1, line: 1.4, main: 0.14, hair: 0.03 },
+    stroke: {
+      edge: oklch(0.86, 0.043, 189, 0.5), edgeWidth: 1, line: 1.4, main: 0.14, hair: 0.03,
+      outline: { color: oklch(0.95, 0.02, 190, 0.78), w: 0.9 }, // светлая окантовка силуэтов
+    },
     grain: 0.07,
     ground: {
-      top: oklch(0.235, 0.03, 268),
-      far: oklch(0.15, 0.012, 260),
-      near: '#1b315e',
+      top: oklch(0.225, 0.03, 268),
+      // поле — полутоновая решётка дисков с концентрическим ритмом (постеры 2 и 3), без градиента
+      dots: [oklch(0.255, 0.045, 272), oklch(0.29, 0.06, 276)],
+      edge: oklch(0.43, 0.144, 303, 0.7),
       line: OP_RAMP[0],
       edgeLeft: OP_BG,
       edgeRight: OP_BG,
@@ -74,7 +78,7 @@ export const THEMES = {
       corner: 1.5,
     },
     terrain: {
-      ore: { base: oklch(0.235, 0.03, 268), dot: OP_ORE },
+      ore: { base: oklch(0.225, 0.03, 268), dot: OP_ORE },
       river: { base: oklch(0.3, 0.08, 255), streak: OP_RAMP[4] },
       rock: { top: OP_BG, side: OP_BG },
       dock: { base: oklch(0.27, 0.03, 270), plank: OP_RAMP[0] },

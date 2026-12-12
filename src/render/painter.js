@@ -283,11 +283,38 @@ function sideMat(p, o, theme) {
 
 const px = (view, F, w) => Math.max(1, w * TU * view.scale * F.scale);
 
+/** Светлая окантовка силуэта (тема stroke.outline): деталь не сливается с полем. */
+function outlineOf(theme, o) {
+  const ol = theme.stroke && theme.stroke.outline;
+  if (!ol || o.pass === 'normal' || (o.fade != null && o.fade < 0.97)) return null;
+  return ol;
+}
+
+/** Обвести текущий путь окантовкой (до заливки, чтобы она легла снаружи). */
+function strokeOutline(ctx, view, ol) {
+  ctx.strokeStyle = ol.color;
+  ctx.lineWidth = Math.max(1, ol.w * 2 * view.scale);
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+}
+
 function capsule(ctx, view, F, p, mat, o, theme) {
   if (o.pass === 'normal') return;
   const w = px(view, F, p.w ?? theme.stroke.main ?? 0.14);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  const ol = w >= 3 ? outlineOf(theme, o) : null;
+  if (ol) {
+    // окантовка: тот же контур, толще на 2 линии окантовки, светлым
+    const a0 = S(view, F.w(p.a[0], p.a[1], p.a[2] - (p.h || 0)));
+    const b0 = S(view, F.w(p.b[0], p.b[1], p.b[2] - (p.h || 0)));
+    const a1 = S(view, F.w(...p.a));
+    const b1 = S(view, F.w(...p.b));
+    path(ctx, p.h ? [a0, b0, b1, a1] : [a1, b1]);
+    ctx.strokeStyle = ol.color;
+    ctx.lineWidth = w + Math.max(2, ol.w * 2 * view.scale);
+    ctx.stroke();
+  }
   if (p.h) {
     const a0 = S(view, F.w(p.a[0], p.a[1], p.a[2] - p.h));
     const b0 = S(view, F.w(p.b[0], p.b[1], p.b[2] - p.h));
@@ -363,12 +390,17 @@ function ellipsePts(view, pb, r, off = 0, m = 32, a0 = 0, a1 = TAU) {
 function disc(ctx, view, F, p, mat, o, theme) {
   if (o.pass === 'normal') return;
   const pb = planeBasis(F, p);
+  const ol = outlineOf(theme, o);
   if (p.h) {
     const back = ellipsePts(view, pb, p.r, -p.h, 24);
     const front = ellipsePts(view, pb, p.r, 0, 24);
     path(ctx, hull(back.concat(front)));
+    if (ol) strokeOutline(ctx, view, ol);
     ctx.fillStyle = fillOf(ctx, sideMat(p, o, theme), o, theme);
     ctx.fill();
+  } else if (ol) {
+    path(ctx, ellipsePts(view, pb, p.r, 0, 32));
+    strokeOutline(ctx, view, ol);
   }
   path(ctx, ellipsePts(view, pb, p.r, 0, 32));
   ctx.fillStyle = fillOf(ctx, mat, o, theme);
@@ -470,6 +502,8 @@ function slab(ctx, view, F, p, mat, o, theme) {
   if (z1 - z0 > 1e-3) {
     const bot = roundRect(u0, u1, v0, v1, r, z0).map((q) => S(view, F.w(...q)));
     path(ctx, hull(bot.concat(top)));
+    const ol = outlineOf(theme, o);
+    if (ol) strokeOutline(ctx, view, ol);
     ctx.fillStyle = fillOf(ctx, sideMat(p, o, theme), o, theme);
     ctx.fill();
   }
