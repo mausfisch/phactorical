@@ -1,5 +1,5 @@
 // Камера: панорама, зум к курсору, ограничение полем. Владелец — TZ-A1.
-import { TILE_W, TILE_H } from '../config.js';
+import { TILE_W, TILE_H, TILE_Z } from '../config.js';
 import { toWorld } from './iso.js';
 
 export const ZOOM_MIN = 0.5;
@@ -23,6 +23,18 @@ export function zoomAt(camera, factor, sx, sy, W, H) {
   const after = toWorld(sx, sy, camera, W, H);
   camera.x += before.wx - after.wx;
   camera.y += before.wy - after.wy;
+}
+
+/**
+ * Центрирует камеру на поле и подбирает зум, чтобы поле (с запасом на высокие машины)
+ * заняло ~90 % экрана. Вызывается при загрузке уровня.
+ */
+export function fitCamera(camera, grid, W, H) {
+  const bw = (grid.w + grid.h) * (TILE_W / 2);
+  const bh = (grid.w + grid.h) * (TILE_H / 2) + 3 * TILE_Z;
+  camera.x = grid.w / 2;
+  camera.y = grid.h / 2;
+  camera.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, 0.9 * Math.min(W / bw, H / bh)));
 }
 
 /** Держит центр камеры в пределах поля, зум — в [0.5, 2]. */

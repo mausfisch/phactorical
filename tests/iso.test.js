@@ -1,6 +1,6 @@
 import { test, eq, close } from './lib.js';
 import { toScreen, toGrid, toWorld } from '../src/render/iso.js';
-import { zoomAt, clampCamera, panBy } from '../src/render/camera.js';
+import { zoomAt, clampCamera, panBy, fitCamera } from '../src/render/camera.js';
 
 const cam = { x: 0, y: 0, zoom: 1 };
 
@@ -39,4 +39,14 @@ test('camera: панорама сдвигает мир вместе с мышь�
   close(c.x, 4); close(c.y, 5);
   const after = toWorld(432, 316, c, 800, 600);
   close(after.wx, before.wx); close(after.wy, before.wy);
+});
+
+test('camera: вписать поле в экран при загрузке уровня', () => {
+  const c = { x: 0, y: 0, zoom: 1 };
+  fitCamera(c, { w: 10, h: 8 }, 1280, 720);
+  eq([c.x, c.y], [5, 4]);
+  close(c.zoom, (0.9 * 720) / (18 * 16 + 48)); // ограничивает высота: (w+h)·TILE_H/2 + 3·TILE_Z
+  const d = { x: 0, y: 0, zoom: 1 };
+  fitCamera(d, { w: 40, h: 40 }, 400, 300);
+  eq(d.zoom, 0.5);
 });
