@@ -5,7 +5,7 @@ let root = null;
 let denyEl = null;
 let seenLevel = null;
 let firsts = new Set();
-const MAX = 3;
+const MAX = 2; // больше двух — шум (docs/DESIGN.md §2.5)
 
 export function initToasts() {
   if (typeof document === 'undefined') return;

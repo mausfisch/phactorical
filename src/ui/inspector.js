@@ -23,8 +23,8 @@ const STATUS = {
   coal_limited: 'Не хватает угля',
 };
 const STATUS_COLOR = {
-  ok: 'var(--source)', idle: 'var(--muted)', no_source: 'var(--muted)', no_drive: 'var(--muted)',
-  stalled: 'var(--danger)', jammed: 'var(--danger)', conflict: 'var(--danger)', loop: 'var(--danger)',
+  ok: 'var(--ok)', idle: 'var(--muted)', no_source: 'var(--muted)', no_drive: 'var(--muted)',
+  stalled: 'var(--stalled)', jammed: 'var(--stalled)', conflict: 'var(--stalled)', loop: 'var(--stalled)',
 };
 
 /** Подпись статуса решателя. */

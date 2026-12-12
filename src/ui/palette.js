@@ -9,19 +9,23 @@ let builtFor = null;
 let builtTheme = 0;
 let buttons = [];
 
+// Стиль палитры — язык DESIGN.md: скругления 12/8, выбор нейтральный (белая рамка),
+// цвет категории — только полоска-«краска» снизу кнопки.
 const STYLE = `
-#palette { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
-  display: flex; gap: 6px; padding: 8px; border-radius: 12px; background: var(--panel);
-  box-shadow: 0 6px 24px rgba(0,0,0,.35); }
-#palette .pal-btn { position: relative; width: 72px; padding: 6px 4px 5px; border-radius: 9px;
-  border: 2px solid transparent; background: rgba(255,255,255,.04); color: var(--text);
-  font: 11px var(--font-ui); display: flex; flex-direction: column; align-items: center; gap: 3px;
-  cursor: pointer; }
-#palette .pal-btn:hover { background: rgba(255,255,255,.09); }
-#palette .pal-btn.active { background: rgba(255,255,255,.12); }
+#palette { position: fixed; left: 50%; bottom: var(--edge); transform: translateX(-50%);
+  display: flex; gap: var(--s1); padding: var(--s1); border-radius: var(--r-panel); background: var(--panel);
+  box-shadow: 0 1px 0 var(--line) inset, 0 12px 32px rgba(0,0,0,.28); }
+#palette .pal-btn { position: relative; width: 72px; padding: var(--s2) var(--s1) var(--s2); border-radius: var(--r-inner);
+  border: 0; background: transparent; color: var(--muted);
+  font: var(--fs-11)/1.2 var(--font-ui); display: flex; flex-direction: column; align-items: center; gap: var(--s1);
+  cursor: pointer; transition: background .12s, color .12s; }
+#palette .pal-btn::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 16px; height: 2px;
+  margin-left: -8px; border-radius: 2px; background: var(--cat); opacity: .9; }
+#palette .pal-btn:hover { background: var(--line); color: var(--text); }
+#palette .pal-btn.active { background: var(--line); color: var(--text); box-shadow: 0 0 0 1.5px var(--text) inset; }
 #palette .pal-btn canvas { width: 44px; height: 44px; }
-#palette .pal-key { position: absolute; top: 3px; left: 5px; font-size: 10px; color: var(--muted); }
-#palette .pal-name { line-height: 1.15; text-align: center; }
+#palette .pal-key { position: absolute; top: var(--s1); left: 6px; font-size: var(--fs-11); color: var(--muted); }
+#palette .pal-name { text-align: center; }
 `;
 
 /** Выбрать инструмент (повторный выбор того же — снять). Поворот сохраняется. */
@@ -91,6 +95,5 @@ export function updatePalette(state) {
   for (const b of buttons) {
     const on = b.type === active;
     b.btn.classList.toggle('active', on);
-    b.btn.style.borderColor = on ? `var(--${b.category})` : 'transparent';
   }
 }
