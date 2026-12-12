@@ -12,6 +12,8 @@ import { C } from '../physics.js';
 import { DIRS } from '../dirs.js';
 
 const TAU = Math.PI * 2;
+// Шрифт подписей на холсте — тот же, что у интерфейса (docs/DESIGN.md §2.4).
+const FONT = "'Plex Sans', system-ui, sans-serif";
 const SOURCES = new Set(['crank', 'waterwheel', 'steam']);
 const BELTS = new Set(['belt', 'beltdrive', 'bridge']);
 
@@ -75,7 +77,7 @@ function arrow(ctx, x0, y0, x1, y1, color, width, head = 7) {
 }
 
 function pill(ctx, x, y, text, O) {
-  ctx.font = '600 12px system-ui, sans-serif';
+  ctx.font = `600 12px ${FONT}`;
   const w = ctx.measureText(text).width + 16;
   const h = 22;
   ctx.fillStyle = O.label;
@@ -119,9 +121,12 @@ function leverInset(ctx, state, view, O, tile, x, y, res) {
   const R0 = 62;
   ctx.save();
   ctx.fillStyle = O.inset;
+  ctx.strokeStyle = O.line;
+  ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.arc(cx, cy, R0, 0, TAU);
   ctx.fill();
+  ctx.stroke();
   const L = 16 + 30 * ((p.R - 0.2) / 0.6);
   const hx = cx - 22 + L;
   const hy = cy;
@@ -155,13 +160,13 @@ function leverInset(ctx, state, view, O, tile, x, y, res) {
   ctx.setLineDash([]);
   ctx.globalAlpha = 1;
   arrow(ctx, hx, hy, tipX, tipY, O.force, 3, 9);
-  ctx.strokeStyle = '#ffffff';
+  ctx.strokeStyle = O.text;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.arc(tipX, tipY, 6.5, 0, TAU);
   ctx.stroke();
   // подписи
-  ctx.font = '600 11px system-ui, sans-serif';
+  ctx.font = `600 11px ${FONT}`;
   ctx.fillStyle = O.text;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -184,6 +189,9 @@ function hoistInset(ctx, state, view, O, tile, x, y, res) {
   if (ctx.roundRect) ctx.roundRect(cx - 52, cy - 56, 104, 112, 14);
   else ctx.rect(cx - 52, cy - 56, 104, 112);
   ctx.fill();
+  ctx.strokeStyle = O.line;
+  ctx.lineWidth = 1;
+  ctx.stroke();
   ctx.fillStyle = O.text;
   ctx.fillRect(cx - 12, cy - 10, 24, 20);
   const mg = p.m * C.G;
@@ -191,7 +199,7 @@ function hoistInset(ctx, state, view, O, tile, x, y, res) {
   arrow(ctx, cx, cy - 10, cx, cy - 44, O.torque, 3);
   const v = (res && res.info && res.info.v) || 0;
   if (v > 0) arrow(ctx, cx + 30, cy + 20, cx + 30, cy + 20 - Math.min(40, 30 * (v / 0.3)), O.velocity, 2.5);
-  ctx.font = '600 10px system-ui, sans-serif';
+  ctx.font = `600 11px ${FONT}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = O.text;
@@ -254,8 +262,8 @@ function physicsLayer(ctx, state, view, O) {
       ctx.beginPath();
       ctx.arc(top.sx, top.sy - 14, 9, 0, TAU);
       ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '800 12px system-ui, sans-serif';
+      ctx.fillStyle = O.text;
+      ctx.font = `600 12px ${FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('!', top.sx, top.sy - 13.5);
@@ -295,7 +303,7 @@ function forEachTile(state, fn) {
 export function draw(ctx, state, view) {
   lever = null;
   if (!state.level || !state.grid) return;
-  const O = getTheme().overlay || { power: '#ffd84d', velocity: '#4fd1ff', force: '#ff7ad9', torque: '#b7ff4f', label: 'rgba(18,20,24,0.88)', text: '#f2f2ef', inset: 'rgba(18,20,24,0.82)' };
+  const O = getTheme().overlay;
   if (state.physicsView) physicsLayer(ctx, state, view, O);
   storageCounters(ctx, state, view, O);
   if (state.physicsView) hoverLabel(ctx, state, view, O);

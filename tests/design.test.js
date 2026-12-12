@@ -65,3 +65,10 @@ for (const [id, t] of Object.entries(THEMES)) {
     for (const k of VECS) eq(v[`--v-${k}`], t.overlay[k]);
   });
 }
+
+test('design: руда — упорядоченная решётка, одинаковая на любой клетке', async () => {
+  const { oreDots } = await import('../src/render/terrain.js');
+  const want = [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]];
+  eq(oreDots(0, 0), want);
+  eq(oreDots(7, 3), want);
+});

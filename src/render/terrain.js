@@ -46,13 +46,18 @@ function drawBoardEdges(ctx, view, w, h, normal, th) {
   ctx.fill();
 }
 
+/**
+ * Точки руды на клетке: решётка 2×2 в четвертях клетки (TZ-A6, docs/DESIGN.md §2.3).
+ * Тот же ритм, что у точечной сетки поля, без случайного разброса.
+ */
+export function oreDots() {
+  return [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]];
+}
+
 function drawOre(ctx, view, x, y, th) {
-  const n = 5 + Math.floor(hash(x, y, 1) * 3);
   ctx.fillStyle = th.terrain.ore.dot;
-  for (let i = 0; i < n; i++) {
-    const u = 0.15 + hash(x, y, i * 3 + 2) * 0.7;
-    const v = 0.15 + hash(x, y, i * 3 + 3) * 0.7;
-    const r = (0.035 + hash(x, y, i * 3 + 4) * 0.05) * view.scale * 32;
+  const r = 0.075 * view.scale * 32;
+  for (const [u, v] of oreDots(x, y)) {
     const p = view.toScreen(x + u, y + v, 0);
     ctx.beginPath();
     ctx.ellipse(p.sx, p.sy, r, r * 0.5, 0, 0, Math.PI * 2);
