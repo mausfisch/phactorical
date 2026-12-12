@@ -30,10 +30,20 @@ export function shortestAngle(from, to) {
 }
 
 /** Масштаб «пружинки» через t секунд после установки. */
+/**
+ * Появление детали (TZ-A10): с масштаба 0,97 и прозрачности, ease-out без перелёта —
+ * никогда «с нуля» и без пружинного отскока (отскок — примета дешёвой анимации).
+ */
 export function popScale(t, dur) {
   if (t >= dur) return 1;
   const k = Math.max(0, t / dur);
-  return 0.15 + 0.85 * ease.outBack(k, getTheme().anim.popOvershoot);
+  return 0.97 + 0.03 * (1 - (1 - k) ** 3);
+}
+
+/** Прозрачность появления: 0 → 1 за то же время (для растворения дизерингом). */
+export function popFade(t, dur) {
+  if (!(t < dur)) return undefined;
+  return Math.max(0.05, 1 - (1 - Math.max(0, t / dur)) ** 2);
 }
 
 function newEntry(tile) {
@@ -76,6 +86,7 @@ export function advanceAnim(state, dt) {
       prev[k] = newEntry(tile);
       prev[k].popT = 0;
       prev[k].scale = popScale(0, A.popDur);
+      prev[k].fade = popFade(0, A.popDur);
     } else if (ev.type === 'removed') {
       const old = prev[k];
       ghostList.push({ tile: (old && old.tile) || makeTile(ev.tileType || 'shaft'), x: ev.x, y: ev.y, age: 0, k: 1, angle: old ? old.angle : 0 });
@@ -131,7 +142,8 @@ export function advanceAnim(state, dt) {
       if (e.popT < Infinity) {
         e.popT += dt;
         e.scale = popScale(e.popT, A.popDur);
-        if (e.popT >= A.popDur) { e.popT = Infinity; e.scale = 1; }
+        e.fade = popFade(e.popT, A.popDur);
+        if (e.popT >= A.popDur) { e.popT = Infinity; e.scale = 1; e.fade = undefined; }
       }
       // поворот: и по событию, и если rot сменился без события (протягивание линии)
       const goal = tile.rot * (Math.PI / 2);

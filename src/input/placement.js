@@ -4,6 +4,12 @@ import { getTile, setTile, getTerrain, inBounds } from '../state.js';
 import { touch } from '../edit/history.js';
 
 const NEEDS = { ore: 'Нужна руда', river: 'Только на реке', dock: 'Только у пристани' };
+// TZ-A10: ошибка объясняет, куда можно (HIG: что случилось и как исправить)
+const WHERE = { ground: 'землю', ore: 'руду', river: 'реку', dock: 'пристань' };
+const whereList = (list) => {
+  const w = list.map((t) => WHERE[t]).filter(Boolean);
+  return w.length > 1 ? `${w.slice(0, -1).join(', ')} или ${w[w.length - 1]}` : w[0] || '';
+};
 
 /**
  * Можно ли поставить компонент. Проверки идут в порядке из TZ-A1, задача 2.
@@ -20,7 +26,7 @@ export function canPlace(state, type, x, y, rot) {
   if (terrain === 'rock') return { ok: false, reason: 'Здесь скала' };
   if (!def.placeOn.includes(terrain)) {
     const need = def.placeOn.find((t) => NEEDS[t]);
-    return { ok: false, reason: need && def.placeOn.length === 1 ? NEEDS[need] : 'Сюда нельзя' };
+    return { ok: false, reason: need && def.placeOn.length === 1 ? NEEDS[need] : `${def.name} ставится только на ${whereList(def.placeOn)}` };
   }
   return { ok: true, reason: '' };
 }

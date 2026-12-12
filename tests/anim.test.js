@@ -20,12 +20,17 @@ test('anim: функции плавности', () => {
   close(shortestAngle(3 * Math.PI / 2, 0), 2 * Math.PI);
 });
 
-test('anim: пружинка перелетает и успокаивается', () => {
+// TZ-A10: появление с 0,97 без перелёта (правило человека: «никогда с нуля», Apple: без отскока)
+test('anim: появление с 0,97, монотонно, без перелёта', () => {
   const d = A().popDur;
-  let max = 0;
-  for (let t = 0; t <= d; t += d / 50) max = Math.max(max, popScale(t, d));
-  ok(max > 1.02, `перелёт ${max}`);
-  close(popScale(d, d), 1); ok(popScale(0, d) < 0.5);
+  let prev = 0;
+  for (let t = 0; t <= d; t += d / 50) {
+    const v = popScale(t, d);
+    ok(v >= prev - 1e-12 && v <= 1 + 1e-12, `t ${t}: ${v}`);
+    prev = v;
+  }
+  close(popScale(0, d), 0.97);
+  close(popScale(d, d), 1);
 });
 
 test('anim: установка, удаление, поворот', () => {

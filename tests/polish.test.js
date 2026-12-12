@@ -72,3 +72,14 @@ test('отказ в установке: тряска по ключевым то�
   eq(shakeX(0.36), 0);
   eq(shakeX(-1), 0);
 });
+
+test('отказ объясняет, что не так и как исправить: «Вал — только на земле или руде»', async () => {
+  const { canPlace } = await import('../src/input/placement.js');
+  const { createState } = await import('../src/state.js');
+  const { loadLevel } = await import('../src/levels/levels.js');
+  const s = createState();
+  loadLevel(s, 'ch2');
+  const i = s.grid.terrain.indexOf('river');
+  const r = canPlace(s, 'shaft', i % s.grid.w, Math.floor(i / s.grid.w), 0).reason;
+  eq(r, 'Вал ставится только на землю или руду');
+});
