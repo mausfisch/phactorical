@@ -3,6 +3,11 @@ import { getTile, inBounds } from '../state.js';
 import { canPlace, place, remove } from '../input/placement.js';
 import { begin, commit } from './history.js';
 
+/** Левый верхний угол вставки: курсор — в центре буфера. */
+export function pasteOrigin(clip, gx, gy) {
+  return { x: gx - Math.floor((clip.w - 1) / 2), y: gy - Math.floor((clip.h - 1) / 2) };
+}
+
 /** Прямоугольник с упорядоченными углами. */
 export function normRect(r) {
   return { x0: Math.min(r.x0, r.x1), y0: Math.min(r.y0, r.y1), x1: Math.max(r.x0, r.x1), y1: Math.max(r.y0, r.y1) };

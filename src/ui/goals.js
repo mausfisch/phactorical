@@ -23,10 +23,10 @@ function build(state) {
   const lv = state.level;
   const t = document.createElement('div');
   t.className = 'goal-chapter';
-  t.textContent = `Глава ${lv.index} · ${lv.title}`;
+  t.textContent = lv.sandbox ? 'Свободный режим' : `Глава ${lv.index} · ${lv.title}`;
   const text = document.createElement('div');
   text.className = 'goal-text';
-  text.textContent = (lv.goal && lv.goal.text) || '';
+  text.textContent = lv.sandbox ? 'Песочница' : (lv.goal && lv.goal.text) || '';
   const bar = document.createElement('div');
   bar.className = 'goal-bar';
   const fill = document.createElement('div');
@@ -54,7 +54,13 @@ function build(state) {
   nums.append(value, unit, target);
   const held = document.createElement('div');
   held.className = 'goal-held';
-  root.append(t, text, nums, bar, dotsEl, held);
+  if (lv.sandbox) {
+    // целей нет — вместо прогресса подсказка по инструментам
+    const hint = document.createElement('div');
+    hint.className = 'goal-held';
+    hint.textContent = 'Ctrl+Z отмена, Shift + мышь выделение, Ctrl+C / Ctrl+V копия, B чертежи, T статистика';
+    root.append(t, text, hint);
+  } else root.append(t, text, nums, bar, dotsEl, held);
   els = { fill, nums, value, unit, target, held, dots };
   builtFor = lv;
 }

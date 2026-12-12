@@ -5,6 +5,8 @@ import { initInspector, updateInspector } from './inspector.js';
 import { initToasts, updateToasts } from './toasts.js';
 import { initOverlay } from '../render/overlay.js';
 import { initPvDiagram } from './pvDiagram.js';
+import { initBlueprints, updateBlueprints } from './blueprintsPanel.js';
+import { initStats, updateStats } from './statsPanel.js';
 
 const IDS = ['hud', 'goals', 'inspector', 'toasts'];
 
@@ -16,19 +18,32 @@ export function initUI(state) {
   initToasts(state);
   initOverlay(state);
   initPvDiagram();
+  initBlueprints(state);
+  initStats(state);
 }
 
 /** Каждый кадр на сцене уровня. */
+let lastNow = 0;
+
 export function update(state) {
   if (typeof document === 'undefined') return;
+  const now = performance.now();
+  const dt = lastNow ? Math.min(0.1, (now - lastNow) / 1000) : 0;
+  lastNow = now;
   const show = state.scene === 'level' && !!state.level;
   for (const id of IDS) {
     const e = document.getElementById(id);
     if (e && id !== 'inspector') e.style.display = show ? '' : 'none';
   }
-  if (!show) return;
+  if (!show) {
+    updateBlueprints(state);
+    updateStats(state, 0);
+    return;
+  }
   updateHud(state);
   updateGoals(state);
   updateInspector(state);
   updateToasts(state);
+  updateBlueprints(state);
+  updateStats(state, state.paused ? 0 : dt);
 }

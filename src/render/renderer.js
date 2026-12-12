@@ -10,6 +10,7 @@ setGrainSource(grainDataURL);
 import { paintGlow } from './painter.js';
 import { initLighting, lightingActive, renderLightMap, renderGlow } from './lighting.js';
 import { paintGrain, grainDataURL } from './grain.js';
+import { drawEditOverlay } from './editOverlay.js';
 import * as overlay from './overlay.js';
 import * as effects from './effects.js';
 import { canPlace } from '../input/placement.js';
@@ -152,6 +153,7 @@ function drawWorld(ctx, view, state, withUi) {
     ctx.restore();
   }
   if (withUi) drawToolGhost(ctx, view, state);
+  if (withUi) drawEditOverlay(ctx, view, state, realTime);
 }
 
 /** Кольцо вокруг клетки — подсветка «Оп-арта» вместо ромба-блока (TZ-A7 §2.3). */

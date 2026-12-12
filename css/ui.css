@@ -183,3 +183,27 @@
 [data-theme="opart"] .insp-range { accent-color: var(--e5); }
 [data-theme="opart"] .insp-dot { box-shadow: none; }
 [data-theme="opart"] .toast { position: relative; }
+
+/* ── Боковые панели песочницы (TZ-A8): левая колонка под целью ── */
+.side-panel {
+  position: fixed; top: calc(var(--goals-bottom, 160px) + var(--gap)); left: var(--edge); width: var(--col);
+  max-height: calc(100vh - var(--goals-bottom, 160px) - var(--gap) - 140px); overflow-y: auto;
+  padding: var(--s4); background: var(--panel); border-radius: var(--r-panel);
+  box-shadow: 0 1px 0 var(--line) inset, 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+.side-title { font-size: var(--fs-16); font-weight: 600; margin-bottom: var(--s2); }
+.side-hint { color: var(--muted); font-size: var(--fs-11); line-height: 1.4; }
+.side-msg { margin: var(--s2) 0; font-size: var(--fs-13); }
+.bp-form { display: flex; gap: var(--s1); margin: var(--s2) 0; }
+.bp-input { flex: 1; min-width: 0; border: 0; border-radius: var(--r-inner); padding: 6px 8px; background: var(--line); color: var(--text); font: var(--fs-13) var(--font-ui); outline: none; }
+.bp-btn { border: 0; border-radius: 999px; padding: 5px 10px; background: var(--line); color: var(--text); font: 600 var(--fs-11) var(--font-ui); cursor: pointer; }
+.bp-btn.on { background: var(--text); color: var(--on-text); }
+.bp-row { display: flex; gap: var(--s3); padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.bp-row canvas { flex: none; }
+.bp-info { flex: 1; min-width: 0; }
+.bp-name { font-weight: 600; }
+.bp-acts { display: flex; flex-wrap: wrap; gap: var(--s1); margin-top: var(--s1); }
+.stats-spark { display: block; margin-top: var(--s1); }
+#ui > #toasts { top: calc(max(var(--goals-bottom, 160px), var(--side-bottom, 0px)) + var(--gap)); }
+[data-theme="opart"] .side-panel { border-radius: 0 0 20px 0; box-shadow: 0 0 0 1px var(--line) inset; }
+[data-theme="opart"] .bp-btn.on { background: var(--e6); }

@@ -8,7 +8,7 @@ import { getTile } from '../state.js';
 import { toggleMute } from '../audio/audio.js';
 import { initPalette, updatePalette, selectTool, visibleTools, focusSearch } from '../ui/palette.js';
 import { begin, commit, flush, undo, redo } from '../edit/history.js';
-import { copyRegion, rotateClip, canPaste, paste, removeArea } from '../edit/selection.js';
+import { copyRegion, rotateClip, canPaste, paste, removeArea, pasteOrigin } from '../edit/selection.js';
 import { togglePanel } from '../ui/panels.js';
 
 const LINE_TYPES = new Set(['shaft', 'belt']);
@@ -211,11 +211,6 @@ function onKeyDown(ev) {
         if (type) selectTool(s, type);
       }
   }
-}
-
-/** Левый верхний угол вставки: курсор — в центре буфера. */
-export function pasteOrigin(clip, gx, gy) {
-  return { x: gx - Math.floor((clip.w - 1) / 2), y: gy - Math.floor((clip.h - 1) / 2) };
 }
 
 /** Ctrl/Cmd-сочетания песочницы (TZ-A8): отмена, повтор, буфер, чертёж. true — обработано. */
