@@ -33,7 +33,7 @@ export function createState() {
     unlockedFormulas: new Set(),
     progress: { completed: [], volume: 0.8 },
     events: [],
-    settings: { volume: 0.8, muted: false },
+    settings: { volume: 0.8, muted: false, theme: 'abstract', lighting: true },
     ui: {},
   };
 }

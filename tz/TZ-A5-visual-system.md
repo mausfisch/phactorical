@@ -80,15 +80,15 @@ listThemes() → [{ id, name }]
 faceColors(mat) → { top, left, right }   // если у материала нет left/right — затемнение base по theme.faceShade
 ```
 
-- [ ] Шаг 1. Тест: у каждой темы есть все ключи схемы
+- [x] Шаг 1. Тест: у каждой темы есть все ключи схемы
   (`bg, ground, terrain, materials, categories, status, stroke, anim, light`);
   у `materials` есть `body, body2, dark, belt, metal, hole, coal, glass, off`;
   `setTheme('nope').id === 'abstract'`; `faceColors({base:'#808080'})`
   даёт `left`/`right` темнее `top`; `themeVersion()` растёт после `setTheme`.
-- [ ] Шаг 2. Падает → реализовать темы `abstract` (графитовый фон, белые
+- [x] Шаг 2. Падает → реализовать темы `abstract` (графитовый фон, белые
   матовые тела, цветные акценты категорий) и `blueprint` (тёмно-синий фон,
   светлые голубые тела, тонкие светлые кромки) → проходит.
-- [ ] Шаг 3. Коммит `[TZ-A5] T1: темы`.
+- [x] Шаг 3. Коммит `[TZ-A5] T1: темы`.
 
 ### Задача 2: художник примитивов
 

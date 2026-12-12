@@ -1,4 +1,5 @@
 // Размеры изометрии и палитра (docs/GDD.md §8). Владелец — TZ-A1.
+// Цвета мира и материалов теперь в render/theme.js (TZ-A5); COLORS ниже — для простых экранов и заглушек.
 
 export const TILE_W = 64;
 export const TILE_H = 32;
