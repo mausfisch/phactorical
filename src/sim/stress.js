@@ -1,10 +1,11 @@
 // Физика меняет детали (TZ-B8): нагрузка, нагрев, колебания, усталость, поломки, ремонт.
+import { parseKey } from '../state.js';
 // Владелец — TZ-B8. Формулы — physics.js и docs/PHYSICS.md §16.
 import {
   C, shaftTau, shaftTwist, lewisStress, hoopStress, shaftCriticalSpeed, resonanceAmp, thermalStep, minerDamage, beltSag,
 } from '../physics.js';
 import { MATERIALS, GEOM } from '../materials.js';
-import { defaultParams } from '../components.js';
+import { defaultParams, tileParams } from '../components.js';
 import { tileMass } from './dynamics.js';
 import { boilerPressure, BOILER } from './boiler.js';
 
@@ -28,7 +29,7 @@ const TWIST_VIS = 40; // во сколько раз утрирована вид�
 const SHAFTLIKE = new Set(['shaft', 'bridge', 'tee', 'flywheel', 'bevel']);
 const GEARED = new Set(['gearbox', 'bevel', 'tee']);
 
-const params = (t) => ({ ...defaultParams(t.type), ...(t.params || {}) });
+const params = (t) => tileParams(t);
 
 /** Режим хрупкости: settings → уровень → песочница real, главы warn. */
 export function fragility(state) {
@@ -135,7 +136,7 @@ function measure(tile, res, net, prevLoad, dt) {
 
 /** Починить деталь: 3 с игрового времени. */
 export function repairTile(state, k) {
-  const [x, y] = k.split(',').map(Number);
+  const [x, y] = parseKey(k);
   const t = state.grid.tiles[y * state.grid.w + x];
   if (!t || !(t.broken || t.seized || t.cracked)) return false;
   t.repairT = 3;

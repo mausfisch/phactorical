@@ -1,8 +1,8 @@
 // Стационарные потоки предметов (docs/PHYSICS.md §6, TZ-B2 задача 3). Владелец — TZ-B2.
 // Все потоки — кг/с по видам: ore, coal, parts (деталь = ORE_PER_PART кг).
 import { C, hoistRate, drillRate, pressRate, beltSpeed, beltCapacity } from '../physics.js';
-import { defaultParams } from '../components.js';
-import { getTile } from '../state.js';
+import { defaultParams, tileParams } from '../components.js';
+import { getTile, parseKey } from '../state.js';
 import { itemTarget, BELT_TYPES } from './topology.js';
 import { ITEMS_ALL, recipeFor } from '../recipes.js';
 
@@ -13,7 +13,7 @@ const zero = () => Object.fromEntries(ITEMS.map((it) => [it, 0]));
 const sum = (v) => ITEMS.reduce((a, it) => a + (v[it] || 0), 0);
 const scale = (v, k) => Object.fromEntries(ITEMS.map((it) => [it, (v[it] || 0) * k]));
 const HEADS = new Set(['ram', 'hammerhead', 'bit']);
-const xy = (k) => k.split(',').map(Number);
+const xy = (k) => parseKey(k);
 const tileAt = (state, k) => {
   const [x, y] = xy(k);
   return getTile(state, x, y);
@@ -101,7 +101,7 @@ export function solveFlow(state, belts, omegaOf, machines = []) {
   for (const [k, t, x, y] of all) {
     let item = null;
     let potential = 0;
-    const p = { ...defaultParams(t.type), ...(t.params || {}) };
+    const p = tileParams(t);
     if (t.type === 'hoist') { item = 'ore'; potential = hoistRate(p.m, p.r, omegaOf(k), depth); }
     else if (t.type === 'drill') { item = 'ore'; potential = drillRate(omegaOf(k)); }
     else if (t.type === 'coaldock') { item = 'coal'; potential = C.COALDOCK_RATE; }

@@ -215,7 +215,7 @@ export function mechPorts(tile) {
   for (const [side, g] of Object.entries(def.mech.ports)) {
     let gv = g;
     if (g === 'ratio') {
-      const p = { ...defaultParams(tile.type), ...(tile.params || {}) };
+      const p = tileParams(tile);
       gv = p.z1 / p.z2;
     }
     out.push({ dir: sideToDir(side, tile.rot), g: gv });
@@ -249,13 +249,37 @@ export function linPorts(tile) {
   };
 }
 
-/** Значения параметров по умолчанию: { ключ: default }. */
+/** Значения параметров по умолчанию: { ключ: default }. Объект общий на тип — не менять (TZ-A9). */
+const DEFAULTS = new Map();
 export function defaultParams(type) {
+  let out = DEFAULTS.get(type);
+  if (out) return out;
   const def = COMPONENTS[type];
-  const out = {};
-  if (!def) return out;
-  for (const [k, p] of Object.entries(def.params)) out[k] = p.default;
+  out = {};
+  if (def) for (const [k, p] of Object.entries(def.params)) out[k] = p.default;
+  DEFAULTS.set(type, out);
   return out;
+}
+
+/**
+ * Параметры тайла с умолчаниями: { ...defaultParams(type), ...tile.params }. Кэш по объекту tile.params
+ * (параметры заменяются целиком, а не правятся на месте), чтобы горячие циклы не создавали объекты (TZ-A9).
+ * Результат только читать.
+ */
+const MERGED = new WeakMap();
+const MERGED_NONE = new Map();
+export function tileParams(tile) {
+  const own = tile.params;
+  if (!own) {
+    let m = MERGED_NONE.get(tile.type);
+    if (!m) MERGED_NONE.set(tile.type, (m = { ...defaultParams(tile.type) }));
+    return m;
+  }
+  const c = MERGED.get(own);
+  if (c && c.type === tile.type) return c.p;
+  const p = { ...defaultParams(tile.type), ...own };
+  MERGED.set(own, { type: tile.type, p });
+  return p;
 }
 
 /** Новый тайл с параметрами по умолчанию. */

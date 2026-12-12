@@ -1,4 +1,5 @@
 // Машины из модулей (TZ-B7 §3, §5). Владелец — TZ-B7.
+import { parseKey } from '../state.js';
 // Машина = рабочая головка + цепочка штоков до преобразователя (кривошип, кулачок, винт).
 // Резец — головка прямо на валу. Рецепт — физический порог (recipes.js).
 //
@@ -7,7 +8,7 @@
 // где M₀_c — момент трогания источника, приведённый к преобразователю, M̄_c — средняя нагрузка
 // сети там же, J_c — приведённая инерция (маховик!), 0,75 — маховик отдаёт энергию, пока
 // скорость падает вдвое. Средняя нагрузка преобразователя: M̄ = W·(операций за оборот)/(2π·η).
-import { defaultParams } from '../components.js';
+import { defaultParams, tileParams } from '../components.js';
 import { C, crankWorkAngle, screwEta } from '../physics.js';
 import { recipeFor } from '../recipes.js';
 import { fmt } from '../fmt.js';
@@ -19,9 +20,9 @@ const SCREW_D = 0.05; // диаметр винта, м
 const SCREW_MU = 0.1; // трение в резьбе (сталь по бронзе со смазкой)
 const FLY_SHARE = 0.75; // доля энергии маховика при падении скорости вдвое: 1 − 0,5²
 
-const params = (t) => ({ ...defaultParams(t.type), ...(t.params || {}) });
+const params = (t) => tileParams(t);
 const at = (state, k) => {
-  const [x, y] = k.split(',').map(Number);
+  const [x, y] = parseKey(k);
   return state.grid.tiles[y * state.grid.w + x];
 };
 

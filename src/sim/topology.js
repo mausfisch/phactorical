@@ -1,6 +1,6 @@
 // Топология: соединения валов и группы лент (TZ-B2, задача 1). Владелец — TZ-B2.
 import { mechPorts, itemPorts } from '../components.js';
-import { getTile, key } from '../state.js';
+import { getTile, key, parseKey } from '../state.js';
 import { neighbor, opposite } from '../dirs.js';
 
 export const BELT_TYPES = new Set(['belt', 'beltdrive', 'bridge']);
@@ -61,7 +61,7 @@ export function mechComponents(state, graph) {
       }
     }
     const sources = tiles.filter((k) => {
-      const [x, y] = k.split(',').map(Number);
+      const [x, y] = parseKey(k);
       return SOURCE_TYPES.has(getTile(state, x, y).type);
     });
     comps.push({ id: comps.length, tiles, sources });
@@ -84,7 +84,7 @@ export function itemTarget(state, x, y) {
 }
 
 function isBelt(state, k) {
-  const [x, y] = k.split(',').map(Number);
+  const [x, y] = parseKey(k);
   const t = getTile(state, x, y);
   return !!t && BELT_TYPES.has(t.type);
 }
@@ -129,14 +129,14 @@ export function buildBelts(state) {
       }
     }
     const drives = tiles.filter((k) => {
-      const [x, y] = k.split(',').map(Number);
+      const [x, y] = parseKey(k);
       return getTile(state, x, y).type === 'beltdrive';
     });
     const exits = tiles.filter((k) => !next.get(k));
     const exit = exits.length ? exits[0] : null;
     let target = null;
     if (exit) {
-      const [x, y] = exit.split(',').map(Number);
+      const [x, y] = parseKey(exit);
       target = itemTarget(state, x, y);
     }
     groups.push({

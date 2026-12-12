@@ -43,6 +43,18 @@ export function key(x, y) {
   return `${x},${y}`;
 }
 
+/** Обратное к key: 'x,y' → [x, y]. Кэш — без аллокаций в горячих циклах (TZ-A9); массив только читать. */
+const XY = new Map();
+export function parseKey(k) {
+  let v = XY.get(k);
+  if (!v) {
+    const i = k.indexOf(',');
+    v = [Number(k.slice(0, i)), Number(k.slice(i + 1))];
+    XY.set(k, v);
+  }
+  return v;
+}
+
 /** Клетка внутри поля? */
 export function inBounds(state, x, y) {
   const g = state.grid;

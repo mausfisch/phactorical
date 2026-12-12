@@ -3,7 +3,7 @@
 // постоянны, поэтому ОДУ линейно и решается точно: ω(t) = ω_уст + (ω₀ − ω_уст)·e^(−t/τ).
 import { GEOM, MATERIALS, FRICTION, R_JOURNAL } from '../materials.js';
 import { inertiaDisc, inertiaRing, rodMass, C } from '../physics.js';
-import { defaultParams } from '../components.js';
+import { defaultParams, tileParams } from '../components.js';
 
 const MU_S = FRICTION.steel_steel_oiled.muS;
 const MU_K = FRICTION.steel_steel_oiled.muK;
@@ -29,7 +29,7 @@ function partJ(p) {
 export function tileInertia(tile, beltTiles = 0) {
   const g = GEOM[tile.type];
   if (!g) return 0;
-  const p = { ...defaultParams(tile.type), ...(tile.params || {}) };
+  const p = tileParams(tile);
   let J = 0;
   for (const part of g.parts) {
     let j = partJ(part);

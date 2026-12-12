@@ -2,14 +2,14 @@
 import {
   C, steamM0, steamWork, satSteam, thermalEfficiency, carnot, optimalCutoff, coalSpeedCap,
 } from '../physics.js';
-import { defaultParams } from '../components.js';
+import { defaultParams, tileParams } from '../components.js';
 
 /**
  * Источник «паровая машина» при приходе угля coalIn (кг/с; Infinity — без ограничения).
  * @returns {{M0:number, w0:number, wCap:number, info:object}}
  */
 export function steamSource(tile, coalIn, pBoiler) {
-  const p = { ...defaultParams('steam'), ...(tile.params || {}) };
+  const p = tileParams(tile);
   const { cutoff } = p;
   // в динамике давление даёт котёл (TZ-B4), уголь ограничивает его, а не скорость
   const boiler = Number.isFinite(pBoiler);

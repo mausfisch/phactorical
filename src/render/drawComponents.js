@@ -1,7 +1,7 @@
 // Переходник: тайл → модель (render/models) → художник (render/painter). API не меняется:
 // drawTile, getAnchors, drawIcon. Внешний вид правится в theme.js и models/<тип>.js.
 // Параметр t в drawTile/getAnchors — число (фаза, рад) или состояние из animOf(state, key).
-import { COMPONENTS, defaultParams, itemPorts } from '../components.js';
+import { COMPONENTS, defaultParams, itemPorts, tileParams } from '../components.js';
 import { DIRS, opposite } from '../dirs.js';
 import { C } from '../physics.js';
 import { getTheme } from './theme.js';
@@ -99,7 +99,7 @@ export function drawTile(ctx, view, tile, x, y, res, t, state) {
   const def = COMPONENTS[tile.type];
   if (!def) return;
   const model = modelFor(tile.type);
-  const params = { ...defaultParams(tile.type), ...(tile.params || {}) };
+  const params = tileParams(tile);
   const a = animState(t, tile);
   const { status, dim } = statusOf(res, def);
   // хуки нагрузки TZ-B8: дрожание сдвигает кадр, остальное применяет painter
@@ -123,7 +123,7 @@ export function drawTile(ctx, view, tile, x, y, res, t, state) {
 /** Мировые опорные точки компонента: { имя: { x, y, z } }. */
 export function getAnchors(tile, x, y, res, t) {
   const model = modelFor(tile.type);
-  const params = { ...defaultParams(tile.type), ...(tile.params || {}) };
+  const params = tileParams(tile);
   const a = animState(t, tile);
   const frame = makeFrame(x, y, a.angle, { lift: a.lift ?? 0 });
   const out = {};

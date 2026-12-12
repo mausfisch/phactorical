@@ -3,17 +3,17 @@ import {
   C, crankSource, operatingPoint, reflectedTorque, hoistTorque, beltTorque, waterWheelChar,
 } from '../physics.js';
 import { WATER_WHEEL } from '../materials.js';
-import { COMPONENTS, mechPorts, defaultParams } from '../components.js';
-import { getTile } from '../state.js';
+import { COMPONENTS, mechPorts, defaultParams, tileParams } from '../components.js';
+import { getTile, parseKey } from '../state.js';
 import { steamSource } from './steam.js';
 import { tileInertia, bearingFriction, stepSourced, stepCoast } from './dynamics.js';
 
 const tileAt = (state, k) => {
-  const [x, y] = k.split(',').map(Number);
+  const [x, y] = parseKey(k);
   return getTile(state, x, y);
 };
 
-const paramsOf = (tile) => ({ ...defaultParams(tile.type), ...(tile.params || {}) });
+const paramsOf = (tile) => tileParams(tile);
 
 /** КПД прохождения мощности через тайл (источник и станки — 1). */
 function etaOf(tile) {

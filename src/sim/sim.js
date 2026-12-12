@@ -1,8 +1,8 @@
 // Решатель целиком: топология → механика ⇄ потоки (итерация по углю) → события.
 // docs/PHYSICS.md §7, TZ-B2 задача 4. Владелец — TZ-B2.
-import { emptySim } from '../state.js';
+import { emptySim, parseKey } from '../state.js';
 import { coalRate, coalSpeedCap, C } from '../physics.js';
-import { defaultParams } from '../components.js';
+import { defaultParams, tileParams } from '../components.js';
 import { buildMechGraph, mechComponents, buildBelts } from './topology.js';
 import { solveMech } from './mech.js';
 import { solveFlow } from './flow.js';
@@ -17,8 +17,64 @@ const ITEMS = ITEMS_ALL;
 
 function capOf(tile, coal) {
   if (coal === undefined || coal === Infinity) return Infinity;
-  const p = { ...defaultParams('steam'), ...(tile.params || {}) };
+  const p = tileParams(tile);
   return coalSpeedCap(p.pBar, p.cutoff, coal);
+}
+
+// ── кэш топологии (TZ-A9): граф валов, сети, ленты, машины пересчитываются только при изменении сетки ──
+// Подпись сетки — хэш (клетка, тип, поворот, объект параметров, поломка/муфта/заклинивание) за один проход.
+const TYPE_ID = new Map();
+const PARAM_ID = new WeakMap();
+let paramSeq = 1;
+let topoCache = null;
+
+function topoSig(state) {
+  const { w, h, tiles } = state.grid;
+  let a = 2166136261 ^ w;
+  let b = 0x9e3779b9 ^ h;
+  for (let i = 0; i < tiles.length; i++) {
+    const t = tiles[i];
+    if (!t) continue;
+    let ty = TYPE_ID.get(t.type);
+    if (ty === undefined) TYPE_ID.set(t.type, (ty = TYPE_ID.size + 1));
+    let pid = 0;
+    if (t.params) {
+      pid = PARAM_ID.get(t.params);
+      if (pid === undefined) PARAM_ID.set(t.params, (pid = paramSeq++));
+    }
+    const v = (ty << 3) ^ (t.rot << 1) ^ (t.broken ? 0x10000 : 0) ^ (t.open > 0 ? 0x20000 : 0) ^ (t.seized ? 0x40000 : 0);
+    a = Math.imul(a ^ i, 16777619) ^ v;
+    a = Math.imul(a ^ pid, 16777619);
+    b = Math.imul(b + v + i * 31 + pid * 131, 2654435761) >>> 0;
+  }
+  return `${a >>> 0}:${b}:${tiles.length}`;
+}
+
+/** Статичная часть решения: зависит только от сетки (с параметрами и поломками), не от времени. */
+export function topology(state) {
+  const sig = topoSig(state);
+  if (topoCache && topoCache.sig === sig && topoCache.grid === state.grid) return topoCache;
+  const graph = buildMechGraph(state);
+  const comps = mechComponents(state, graph);
+  const belts = buildBelts(state);
+  const beltOf = {};
+  for (const g of belts) for (const d of g.drives) beltOf[d] = g.tiles.length;
+  const steams = [];
+  const { w, h, tiles: grid } = state.grid;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const t = grid[y * w + x];
+    if (t && t.type === 'steam') steams.push([`${x},${y}`, t]);
+  }
+  // модульные станки (TZ-B7): машины статичны по сетке, их средние нагрузки — в решатель валов
+  const linGraph = buildLinGraph(state);
+  const machinesStatic = findMachines(state, linGraph);
+  // клетка линейной машины → её головка (вместо поиска по всем машинам для каждой клетки)
+  const linHead = new Map();
+  for (const m of machinesStatic) if (m.kind === 'lin') for (const k of m.tiles) if (!linHead.has(k)) linHead.set(k, m.head);
+  const keys = new Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) keys[y * w + x] = `${x},${y}`;
+  topoCache = { sig, grid: state.grid, graph, comps, belts, beltOf, steams, linGraph, machinesStatic, linHead, keys };
+  return topoCache;
 }
 
 /**
@@ -28,23 +84,10 @@ function capOf(tile, coal) {
  * @returns {object} SimResult (ARCHITECTURE §7)
  */
 export function solve(state, dyn = null) {
-  const graph = buildMechGraph(state);
-  const comps = mechComponents(state, graph);
-  const belts = buildBelts(state);
-  const beltOf = {};
-  for (const g of belts) for (const d of g.drives) beltOf[d] = g.tiles.length;
+  const { graph, comps, belts, beltOf, steams, linGraph, machinesStatic, linHead, keys } = topology(state);
   const oreDepth = (state.level && state.level.oreDepth) || C.ORE_DEPTH_DEFAULT;
-
-  const steams = [];
   const { w, h, tiles: grid } = state.grid;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const t = grid[y * w + x];
-    if (t && t.type === 'steam') steams.push([`${x},${y}`, t]);
-  }
 
-  // модульные станки (TZ-B7): машины статичны по сетке, их средние нагрузки — в решатель валов
-  const linGraph = buildLinGraph(state);
-  const machinesStatic = findMachines(state, linGraph);
   // в динамике головка, которой не хватило энергии, пропускает ход и не грузит вал —
   // источник успевает раскрутить маховик, и следующий удар проходит (работа рывками)
   const idle = new Set();
@@ -72,6 +115,8 @@ export function solve(state, dyn = null) {
     machines = evaluateMachines(machinesStatic, mech.tiles, mech.networks);
     flow = solveFlow(state, belts, (k) => (mech.tiles[k] ? mech.tiles[k].omega : 0), machines);
     if (!steams.length) break;
+    // в динамике давление даёт котёл (TZ-B4): приход угля не влияет на валы — вторая итерация ничего не меняет (TZ-A9)
+    if (steamP) break;
     const next = {};
     let converged = it > 1;
     for (const [k, t] of steams) {
@@ -93,23 +138,23 @@ export function solve(state, dyn = null) {
   out.machines = machines;
   // штоки и головки крутят анимацию с частотой своего преобразователя
   const convOmega = new Map(machines.map((m) => [m.head, m.delivers.omega || 0]));
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const t = grid[y * w + x];
+  for (let i = 0; i < grid.length; i++) {
+    const t = grid[i];
     if (!t) continue;
-    const k = `${x},${y}`;
+    const k = keys[i];
     const m = mech.tiles[k];
     const f = flow.tiles[k];
     const r = {
       net: m ? m.net : -1,
       belt: f && f.belt != null ? f.belt : -1,
-      omega: m ? m.omega : linOmega(machinesStatic, convOmega, k),
+      omega: m ? m.omega : linHead.has(k) ? convOmega.get(linHead.get(k)) || 0 : 0,
       portOmega: m ? m.portOmega : {},
       torque: m ? m.torque : 0,
       power: m ? m.power : 0,
       flowDirs: m ? m.flowDirs : [],
       status: m ? m.status : (f && f.status) || 'idle',
       rate: f && f.rate != null ? f.rate : 0,
-      info: { ...(m ? m.info : {}), ...(f ? f.info : {}) },
+      info: m && f ? { ...m.info, ...f.info } : m ? { ...m.info } : f ? { ...f.info } : {},
       // динамика (TZ-B6): ускорение, приведённая инерция, потери; k и η пути — для машин (TZ-B7)
       alpha: m && m.alpha != null ? m.alpha : 0,
       inertia: m && m.inertia != null ? m.inertia : 0,
@@ -119,7 +164,7 @@ export function solve(state, dyn = null) {
     };
     if (m && m.status === 'ok' && f && f.status) r.status = f.status;
     if (t.type === 'steam') {
-      const p = { ...defaultParams('steam'), ...(t.params || {}) };
+      const p = tileParams(t);
       r.info.coalNeed = coalRate(r.info.pBoiler || p.pBar, p.cutoff, r.omega);
       // котёл просел ниже клапана — значит, угля меньше, чем пара уходит (TZ-B4)
       if (r.info.pBoiler < 0.95 * p.pBar && (r.status === 'ok' || r.status === 'stalled' || r.status === 'idle')) r.status = 'coal_limited';
@@ -130,16 +175,11 @@ export function solve(state, dyn = null) {
   return out;
 }
 
-/** ω штока или головки = ω их преобразователя (для анимации и инспектора). */
-function linOmega(machinesStatic, convOmega, k) {
-  for (const m of machinesStatic) if (m.kind === 'lin' && m.tiles.includes(k)) return convOmega.get(m.head) || 0;
-  return 0;
-}
 
 const netId = (n) => n.source || n.tiles[0];
 const beltId = (b) => b.exit || b.tiles[0];
 const xy = (k) => {
-  const [x, y] = k.split(',').map(Number);
+  const [x, y] = parseKey(k);
   return { x, y };
 };
 
@@ -177,7 +217,8 @@ export function step(state, dt) {
   for (const it of ITEMS) {
     next.storage.totals[it] = (prev.storage.totals[it] || 0) + next.storage.rates[it] * dt;
   }
-  for (const [k, r] of Object.entries(next.tiles)) {
+  for (const k in next.tiles) {
+    const r = next.tiles[k];
     if (!r.info.rates) continue;
     const before = prev.tiles[k] && prev.tiles[k].info && prev.tiles[k].info.totals;
     r.info.totals = {};
