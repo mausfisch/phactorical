@@ -40,7 +40,7 @@
 | 6 | [TZ-B3 Главы 1–2, формулы](TZ-B3-levels-formulas.md) | B | P0 | B2 | ✅ |
 | 7 | [TZ-A2 Интерфейс уровня](TZ-A2-ui-formulas-vectors.md) | A | P0 | A1, B3 | ✅ |
 | 8 | [TZ-A6 Дизайн-проход](TZ-A6-design-pass.md) | A | P1 | A2, A5 | ✅ |
-| 9 | [TZ-A7 Стиль «Оп-арт» по постерам](TZ-A7-poster-style.md) | A | P1 | A6 | ⏳ Claude 12.12 |
+| 9 | [TZ-A7 Стиль «Оп-арт» по постерам](TZ-A7-poster-style.md) | A | P1 | A6 | ✅ |
 | 10 | [TZ-B6 Дотошная физика ядра](TZ-B6-physics-core.md) | B | P1 | B3 | ☐ |
 | 11 | [TZ-B7 Модульные станки](TZ-B7-modular-machines.md) | B | P1 | B6 | ☐ |
 | 12 | [TZ-A8 Песочница](TZ-A8-sandbox.md) | A | P1 | A7 | ☐ |
