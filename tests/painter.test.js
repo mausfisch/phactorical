@@ -24,3 +24,10 @@ test('painter: кодирование нормали', () => {
   eq(normalColor(1, 0, 0), 'rgb(255,128,128)');
   eq(normalColor(0, 0, 0), 'rgb(128,128,128)');
 });
+
+test('lighting: вне браузера выключено и не падает', async () => {
+  const L = await import('../src/render/lighting.js');
+  eq(L.initLighting(), false);
+  eq(L.lightingActive({ settings: { lighting: true } }), false);
+  eq(L.renderLightMap({ width: 1, height: 1 }, {}), null);
+});

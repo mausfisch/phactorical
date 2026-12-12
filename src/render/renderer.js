@@ -1,20 +1,25 @@
-// Отрисовка мира уровня (TZ-A1, задача 3). Порядок: фон → земля → подсветка →
-// объекты (по диагоналям x+y) → призрак инструмента → overlay (A2) → effects (A3).
-import { COLORS } from '../config.js';
+// Отрисовка мира уровня. Конвейер кадра (TZ-A5):
+// цвет мира → [буфер нормалей → карта света (шейдер) × multiply → свечения] → overlay (A2) → effects (A3).
 import { toScreen } from './iso.js';
 import { drawTerrain, drawRock, cellPath } from './terrain.js';
-import { drawTile, advanceAnim, animPhase } from './drawComponents.js';
+import { drawTile } from './drawComponents.js';
+import { advanceAnim, animOf, ghosts } from './anim.js';
+import { getTheme, setTheme } from './theme.js';
+import { paintGlow } from './painter.js';
+import { initLighting, lightingActive, renderLightMap } from './lighting.js';
 import * as overlay from './overlay.js';
 import * as effects from './effects.js';
 import { canPlace } from '../input/placement.js';
 import { key } from '../state.js';
 
-let canvasRef = null;
 let lastNow = 0;
 let realTime = 0;
+let urlChecked = false;
+let normalCanvas = null;
+let normalCtx = null;
 
 export function initRenderer(canvas) {
-  canvasRef = canvas;
+  initLighting();
 }
 
 /** Размер экрана в CSS-пикселях (main.js выставил transform под devicePixelRatio). */
@@ -24,7 +29,7 @@ export function screenSize(ctx) {
 }
 
 /** Вид для текущей камеры: его получают overlay.draw и effects.draw. */
-export function makeView(state, W, H) {
+export function makeView(state, W, H, extra = {}) {
   const cam = state.camera;
   return {
     toScreen: (wx, wy, wz) => toScreen(wx, wy, wz, cam, W, H),
@@ -33,7 +38,24 @@ export function makeView(state, W, H) {
     realTime,
     W,
     H,
+    pass: 'color',
+    ...extra,
   };
+}
+
+function syncTheme(state) {
+  if (!urlChecked) {
+    urlChecked = true;
+    try {
+      const t = globalThis.location && new URLSearchParams(location.search).get('theme');
+      if (t) state.settings.theme = t;
+    } catch { /* не в браузере */ }
+  }
+  const want = state.settings.theme || 'abstract';
+  if (getTheme().id !== want) {
+    const got = setTheme(want);
+    state.settings.theme = got.id;
+  }
 }
 
 export function draw(ctx, state) {
@@ -41,20 +63,59 @@ export function draw(ctx, state) {
   const dt = lastNow ? Math.min(0.1, (now - lastNow) / 1000) : 0;
   lastNow = now;
   realTime += dt;
+  syncTheme(state);
+  const th = getTheme();
 
   const { W, H } = screenSize(ctx);
-  ctx.fillStyle = COLORS.bg;
+  ctx.fillStyle = th.bg;
   ctx.fillRect(0, 0, W, H);
   if (!state.level || !state.grid) return;
 
   advanceAnim(state, dt);
-  const view = makeView(state, W, H);
+  const lit = lightingActive(state);
+  const view = makeView(state, W, H, { flat: lit, glows: lit ? [] : null });
+
+  drawWorld(ctx, view, state, true);
+
+  if (lit) {
+    const res = th.light.resolution;
+    const nw = Math.max(1, Math.round(W * res));
+    const nh = Math.max(1, Math.round(H * res));
+    if (!normalCanvas) {
+      normalCanvas = document.createElement('canvas');
+      normalCtx = normalCanvas.getContext('2d');
+    }
+    if (normalCanvas.width !== nw || normalCanvas.height !== nh) {
+      normalCanvas.width = nw;
+      normalCanvas.height = nh;
+    }
+    normalCtx.setTransform(res, 0, 0, res, 0, 0);
+    normalCtx.fillStyle = 'rgb(128,128,128)';
+    normalCtx.fillRect(0, 0, W, H);
+    drawWorld(normalCtx, makeView(state, W, H, { pass: 'normal' }), state, false);
+    const map = renderLightMap(normalCanvas, th.light);
+    if (map) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(map, 0, 0, W, H);
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const g of view.glows) paintGlow(ctx, g);
+    ctx.restore();
+  }
+
+  overlay.draw(ctx, state, makeView(state, W, H));
+  effects.draw(ctx, state, makeView(state, W, H));
+}
+
+/** Земля, подсветка, объекты по диагоналям, призраки удалённых и инструмента. */
+function drawWorld(ctx, view, state, withUi) {
   const { w, h } = state.grid;
-
   drawTerrain(ctx, view, state);
-  drawHighlights(ctx, view, state);
-
-  // Объекты в порядке художника: дальние диагонали первыми.
+  if (withUi) drawHighlights(ctx, view, state);
   for (let s = 0; s <= w + h - 2; s++) {
     for (let x = Math.max(0, s - h + 1); x <= Math.min(w - 1, s); x++) {
       const y = s - x;
@@ -63,17 +124,22 @@ export function draw(ctx, state) {
       const tile = state.grid.tiles[i];
       if (tile) {
         const k = key(x, y);
-        drawTile(ctx, view, tile, x, y, state.sim.tiles[k], animPhase(state, k), state);
+        drawTile(ctx, view, tile, x, y, state.sim.tiles[k], animOf(state, k), state);
       }
     }
   }
-
-  drawGhost(ctx, view, state);
-  overlay.draw(ctx, state, view);
-  effects.draw(ctx, state, view);
+  for (const g of ghosts(state)) {
+    ctx.save();
+    ctx.globalAlpha = g.k;
+    drawTile(ctx, view, g.tile, g.x, g.y, { status: 'ok', omega: 0, info: {} },
+      { tile: g.tile, angle: g.angle, scale: 0.55 + 0.45 * g.k, lift: (1 - g.k) * 0.4, phase: 0, belt: 0, strike: 0, t: 0 }, null);
+    ctx.restore();
+  }
+  if (withUi) drawToolGhost(ctx, view, state);
 }
 
 function drawHighlights(ctx, view, state) {
+  const th = getTheme();
   const hv = state.hover;
   if (hv && hv.x >= 0 && hv.y >= 0 && hv.x < state.grid.w && hv.y < state.grid.h) {
     cellPath(ctx, view, hv.x, hv.y, 0.01, 0.03);
@@ -88,25 +154,27 @@ function drawHighlights(ctx, view, state) {
   }
   const sel = state.selected;
   if (sel) {
+    const pulse = 0.55 + 0.45 * Math.sin(realTime * Math.PI * 2 * 0.8);
     cellPath(ctx, view, sel.x, sel.y, 0.01, 0.02);
     ctx.save();
-    ctx.shadowColor = 'rgba(255,255,255,0.8)';
-    ctx.shadowBlur = 8;
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.6 + 0.4 * pulse;
+    ctx.strokeStyle = th.stroke.edge.startsWith('rgba') ? '#ffffff' : th.stroke.edge;
+    ctx.lineWidth = Math.max(1.5, 2 * view.scale);
     ctx.stroke();
     ctx.restore();
   }
 }
 
-function drawGhost(ctx, view, state) {
+function drawToolGhost(ctx, view, state) {
   const hv = state.hover;
   if (!state.tool || !hv) return;
   if (hv.x < 0 || hv.y < 0 || hv.x >= state.grid.w || hv.y >= state.grid.h) return;
   if (state.grid.tiles[hv.y * state.grid.w + hv.x]) return;
   ctx.save();
-  ctx.globalAlpha = 0.55;
+  ctx.globalAlpha = 0.5;
+  const bob = 0.12 + 0.06 * Math.sin(realTime * 4);
   drawTile(ctx, view, { type: state.tool.type, rot: state.tool.rot, params: {} }, hv.x, hv.y,
-    { status: 'ok', omega: 0, info: {} }, 0, state);
+    { status: 'ok', omega: 0, info: {} },
+    { tile: true, angle: state.tool.rot * (Math.PI / 2), scale: 1, lift: bob, phase: realTime * 2, belt: realTime, strike: 0, t: realTime }, state);
   ctx.restore();
 }

@@ -1,5 +1,11 @@
-// Земля: клетки, руда, река, пристань, края поля, скалы. Владелец — TZ-A1.
-import { COLORS } from '../config.js';
+// Земля: клетки, руда, река, пристань, края поля, скалы. Цвета — из темы (render/theme.js).
+// В проходе 'normal' рисует нормали поверхностей для шейдера освещения.
+import { getTheme, shade } from './theme.js';
+import { normalColor } from './painter.js';
+
+const UP = normalColor(0, 0, 1);
+const N_Y = normalColor(0, 1, 0);
+const N_X = normalColor(1, 0, 0);
 
 /** Детерминированный «шум» 0..1 от клетки и номера. */
 function hash(x, y, k) {
@@ -29,21 +35,20 @@ function quad(ctx, p) {
   ctx.closePath();
 }
 
-/** Края поля — «плита» толщиной 0.6 единицы высоты. */
-function drawBoardEdges(ctx, view, w, h) {
+function drawBoardEdges(ctx, view, w, h, normal, th) {
   const t = -0.6;
   const s = view.toScreen;
-  ctx.fillStyle = '#26282c';
+  ctx.fillStyle = normal ? N_Y : th.ground.edgeLeft;
   quad(ctx, [s(0, h, 0), s(w, h, 0), s(w, h, t), s(0, h, t)]);
   ctx.fill();
-  ctx.fillStyle = '#212327';
+  ctx.fillStyle = normal ? N_X : th.ground.edgeRight;
   quad(ctx, [s(w, 0, 0), s(w, h, 0), s(w, h, t), s(w, 0, t)]);
   ctx.fill();
 }
 
-function drawOre(ctx, view, x, y) {
+function drawOre(ctx, view, x, y, th) {
   const n = 5 + Math.floor(hash(x, y, 1) * 3);
-  ctx.fillStyle = COLORS.ore;
+  ctx.fillStyle = th.terrain.ore.dot;
   for (let i = 0; i < n; i++) {
     const u = 0.15 + hash(x, y, i * 3 + 2) * 0.7;
     const v = 0.15 + hash(x, y, i * 3 + 3) * 0.7;
@@ -55,13 +60,14 @@ function drawOre(ctx, view, x, y) {
   }
 }
 
-function drawRiver(ctx, view, x, y, time) {
-  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-  ctx.lineWidth = Math.max(1, view.scale);
+function drawRiver(ctx, view, x, y, time, th) {
+  ctx.strokeStyle = th.terrain.river.streak;
+  ctx.lineWidth = Math.max(1, 1.4 * view.scale);
+  ctx.lineCap = 'round';
   for (let i = 0; i < 2; i++) {
     const u = 0.25 + i * 0.45 + (hash(x, y, i + 9) - 0.5) * 0.15;
-    const off = ((time * 0.35 + hash(x, y, i + 20)) % 1);
-    const v0 = off * 1.0 - 0.15;
+    const off = (time * 0.35 + hash(x, y, i + 20)) % 1;
+    const v0 = off - 0.15;
     const v1 = Math.min(1, v0 + 0.3);
     if (v1 <= 0) continue;
     const a = view.toScreen(x + u, y + Math.max(0, v0), 0.01);
@@ -73,8 +79,8 @@ function drawRiver(ctx, view, x, y, time) {
   }
 }
 
-function drawDock(ctx, view, x, y) {
-  ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+function drawDock(ctx, view, x, y, th) {
+  ctx.strokeStyle = th.terrain.dock.plank;
   ctx.lineWidth = Math.max(1, view.scale);
   for (let i = 1; i < 5; i++) {
     const a = view.toScreen(x + i / 5, y, 0.01);
@@ -86,46 +92,64 @@ function drawDock(ctx, view, x, y) {
   }
 }
 
-const TOP = {
-  ground: COLORS.groundTop,
-  ore: COLORS.groundTop,
-  river: COLORS.river,
-  rock: '#2c2e33',
-  dock: COLORS.dock,
-};
+function topColor(t, th) {
+  if (t === 'river') return th.terrain.river.base;
+  if (t === 'dock') return th.terrain.dock.base;
+  if (t === 'ore') return th.terrain.ore.base;
+  if (t === 'rock') return shade(th.terrain.rock.top, 0.9);
+  return th.ground.top;
+}
 
 /** Плоский слой земли (скалы-блоки рисуются в проходе объектов — drawRock). */
 export function drawTerrain(ctx, view, state) {
+  const th = getTheme();
+  const normal = view.pass === 'normal';
   const { w, h, terrain } = state.grid;
-  drawBoardEdges(ctx, view, w, h);
+  // края поля в буфер нормалей не пишем: иначе они «отбрасывают» тени на землю у кромки
+  if (!normal) drawBoardEdges(ctx, view, w, h, normal, th);
   const time = view.realTime || 0;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const t = terrain[y * w + x];
       cellPath(ctx, view, x, y, 0);
-      ctx.fillStyle = TOP[t] || COLORS.groundTop;
+      ctx.fillStyle = normal ? UP : topColor(t, th);
       ctx.fill();
-      ctx.strokeStyle = COLORS.gridLine;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      if (t === 'ore') drawOre(ctx, view, x, y);
-      else if (t === 'river') drawRiver(ctx, view, x, y, time);
-      else if (t === 'dock') drawDock(ctx, view, x, y);
+      if (normal) continue;
+      if (th.ground.grid === 'lines') {
+        ctx.strokeStyle = th.ground.line;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      if (t === 'ore') drawOre(ctx, view, x, y, th);
+      else if (t === 'river') drawRiver(ctx, view, x, y, time, th);
+      else if (t === 'dock') drawDock(ctx, view, x, y, th);
+    }
+  }
+  if (!normal && th.ground.grid === 'dots') {
+    ctx.fillStyle = th.ground.line;
+    const r = Math.max(0.8, 1.3 * view.scale);
+    for (let y = 1; y < h; y++) {
+      for (let x = 1; x < w; x++) {
+        const p = view.toScreen(x, y, 0);
+        ctx.fillRect(p.sx - r, p.sy - r / 2, r * 2, r);
+      }
     }
   }
 }
 
 /** Скала — тёмный блок высотой 0.6. */
 export function drawRock(ctx, view, x, y) {
+  const th = getTheme();
+  const normal = view.pass === 'normal';
   const s = view.toScreen;
   const z = 0.6;
-  ctx.fillStyle = '#1f2124';
+  ctx.fillStyle = normal ? N_Y : th.terrain.rock.side;
   quad(ctx, [s(x, y + 1, 0), s(x + 1, y + 1, 0), s(x + 1, y + 1, z), s(x, y + 1, z)]);
   ctx.fill();
-  ctx.fillStyle = '#1b1c1f';
+  ctx.fillStyle = normal ? N_X : shade(th.terrain.rock.side, 0.85);
   quad(ctx, [s(x + 1, y, 0), s(x + 1, y + 1, 0), s(x + 1, y + 1, z), s(x + 1, y, z)]);
   ctx.fill();
   cellPath(ctx, view, x, y, z);
-  ctx.fillStyle = COLORS.rockTop;
+  ctx.fillStyle = normal ? UP : th.terrain.rock.top;
   ctx.fill();
 }

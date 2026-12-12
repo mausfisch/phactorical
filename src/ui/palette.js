@@ -2,9 +2,11 @@
 // updatePalette — input.update, поэтому палитра работает и без интерфейса A2.
 import { COMPONENTS } from '../components.js';
 import { drawIcon } from '../render/drawComponents.js';
+import { themeVersion } from '../render/theme.js';
 
 let root = null;
 let builtFor = null;
+let builtTheme = 0;
 let buttons = [];
 
 const STYLE = `
@@ -80,9 +82,10 @@ export function updatePalette(state) {
   const show = state.scene === 'level' && !!state.level;
   root.style.display = show ? '' : 'none';
   if (!show) return;
-  if (builtFor !== state.level) {
+  if (builtFor !== state.level || builtTheme !== themeVersion()) {
     build(state);
     builtFor = state.level;
+    builtTheme = themeVersion();
   }
   const active = state.tool && state.tool.type;
   for (const b of buttons) {

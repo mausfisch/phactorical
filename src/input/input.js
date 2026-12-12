@@ -148,6 +148,9 @@ function onKeyDown(ev) {
     case 'KeyF':
       s.physicsView = !s.physicsView;
       break;
+    case 'KeyL':
+      s.settings.lighting = s.settings.lighting === false;
+      break;
     case 'Space':
       s.paused = !s.paused;
       ev.preventDefault();
