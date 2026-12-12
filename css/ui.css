@@ -213,3 +213,16 @@
 .insp-machine-state.ok { color: var(--ok); }
 .insp-machine-state.bad { color: var(--text); padding-left: var(--s2); box-shadow: 2px 0 0 var(--danger) inset; }
 .insp-machine .insp-seg-btn { width: 100%; margin-top: var(--s2); background: var(--line); }
+
+/* pV-диаграмма паровой машины (TZ-B4) */
+.pv { margin: var(--s2) 0 var(--s4); }
+.pv-canvas { display: block; touch-action: none; border-radius: 6px; background: rgba(255, 255, 255, 0.02); }
+.pv-bar { display: grid; grid-template-columns: 1fr 96px; align-items: center; gap: var(--s2); margin-top: var(--s2); }
+.pv-track { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.pv-fill { height: 100%; border-radius: 3px; transition: width 0.2s ease; }
+.pv-eta { background: var(--e5, var(--source)); }
+.pv-carnot { background: var(--muted); opacity: 0.6; }
+.pv-val { font-size: var(--fs-11); color: var(--text); font-variant-numeric: tabular-nums; }
+.pv-coal { margin-top: var(--s2); font-size: var(--fs-11); color: var(--muted); font-variant-numeric: tabular-nums; }
+.pv-coal.pv-short { color: var(--accent, var(--danger)); }
+@media (prefers-reduced-motion: reduce) { .pv-fill { transition: none; } }

@@ -46,3 +46,28 @@ test('глава 3 — режим real: эталон 10 минут ничего 
   for (const [k, r] of Object.entries(s.sim.tiles)) if (r.load && r.load.u > worst.u) worst = { k, ...r.load };
   ok(worst.u < 0.7, `u = ${worst.u} у ${worst.k} (${worst.limit})`);
 });
+
+test('pV: cyclePoint — прямой ход по верхней ветви, обратный по выхлопу', async () => {
+  const { cyclePoint } = await import('../src/ui/pvDiagram.js');
+  const pts = pvCycle(4, 0.25);
+  eq(cyclePoint(pts, 0), { V: 0, p: 4e5 });
+  close(cyclePoint(pts, Math.PI / 2).V, 0.01);
+  close(cyclePoint(pts, Math.PI / 2).p, (4e5 * 0.25 * 0.02) / 0.01); // на гиперболе: 2e5
+  close(cyclePoint(pts, 1.5 * Math.PI).p, 1e5); // обратный ход — выхлоп
+  close(cyclePoint(pts, 2 * Math.PI + Math.PI / 2).V, 0.01); // фаза по модулю 2π
+  close(cyclePoint(pts, -Math.PI / 2).p, 1e5);
+});
+
+test('pV: отсечка с графика — шаг 0,05, зажим [0,10; 1,00]', async () => {
+  const { cutoffFromV } = await import('../src/ui/pvDiagram.js');
+  eq(cutoffFromV(0.0051, 0.02), 0.25);
+  eq(cutoffFromV(0, 0.02), 0.1);
+  eq(cutoffFromV(0.05, 0.02), 1);
+  eq(cutoffFromV(0.0149, 0.02), 0.75);
+});
+
+test('pV: подпись работы — «W ≤ 0: машина не тянет» при вывернутой петле, без NaN', async () => {
+  const { workLabel } = await import('../src/ui/pvDiagram.js');
+  ok(workLabel(2, 0.1).includes('не тянет'));
+  ok(/W = 2,\d+\sкДж/.test(workLabel(4, 0.25)), workLabel(4, 0.25));
+});
