@@ -20,7 +20,12 @@ export function fmt(value, unit = '', digits = 3) {
   else if (value === 0) s = '0';
   else {
     s = value.toPrecision(digits);
-    if (s.includes('e')) s = String(Number(s));
+    if (s.includes('e')) {
+      const n = Number(s);
+      const mag = Math.floor(Math.log10(Math.abs(n)));
+      // малые: столько знаков после запятой, сколько нужно для digits значащих; большие — целые
+      s = mag < 0 ? n.toFixed(Math.min(20, digits - 1 - mag)) : n.toFixed(0);
+    }
     const neg = s.startsWith('-');
     if (neg) s = s.slice(1);
     let [int, frac] = s.split('.');
