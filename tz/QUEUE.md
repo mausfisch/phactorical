@@ -43,7 +43,7 @@
 | 9 | [TZ-A7 Стиль «Оп-арт» по постерам](TZ-A7-poster-style.md) | A | P1 | A6 | ✅ |
 | 10 | [TZ-B6 Дотошная физика ядра](TZ-B6-physics-core.md) | B | P1 | B3 | ☐ |
 | 11 | [TZ-B7 Модульные станки](TZ-B7-modular-machines.md) | B | P1 | B6 | ☐ |
-| 12 | [TZ-A8 Песочница](TZ-A8-sandbox.md) | A | P1 | A7 | ☐ |
+| 12 | [TZ-A8 Песочница](TZ-A8-sandbox.md) | A | P1 | A7 | ⏳ Claude 12.12 |
 | 13 | [TZ-A4 Меню, окна, сохранение, сборка](TZ-A4-menus-release.md) | A | P0 | A2 | ☐ |
 | 14 | [TZ-B8 Физика меняет элементы](TZ-B8-physics-impacts.md) | B | P1 | B6, A7 | ☐ |
 | 15 | [TZ-B4 Глава 3 «Пар»](TZ-B4-steam-chapter.md) | B | P1 | B6 | ☐ |
