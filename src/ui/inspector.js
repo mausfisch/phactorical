@@ -130,6 +130,29 @@ export function loadRows(load) {
   return rows;
 }
 
+export const MAIN_ROWS = 7;
+
+/**
+ * Разбивка строк (Миллер): на виду — основные строки детали (до 7), предупреждение о нагрузке,
+ * если деталь напряжена (u ≥ 0,7); остальное (динамика, прочность в норме) — в «Подробнее».
+ */
+export function splitRows(base, dyn, load, loadObj) {
+  const urgent = loadObj && loadObj.u >= 0.7 ? load : [];
+  const calm = urgent.length ? [] : load;
+  const main = [...base.slice(0, MAIN_ROWS - urgent.length), ...urgent];
+  const more = [...base.slice(MAIN_ROWS - urgent.length), ...dyn, ...calm];
+  return { main, more };
+}
+
+/** Перезаписать таблицу, только если строки изменились (DOM — по изменению, TZ-A10). */
+function fillTable(node, rows) {
+  const sig = rows.map((r) => r.join('\u0001')).join('\u0002');
+  if (node.dataset.sig === sig) return;
+  node.dataset.sig = sig;
+  node.innerHTML = '';
+  for (const [label, value] of rows) node.append(el('div', 'insp-k', label), el('div', 'insp-v', value));
+}
+
 /** Машина, в которую входит клетка (головка, шток, рычаг или преобразователь). */
 export function machineOf(state, k) {
   const list = (state.sim && state.sim.machines) || [];
@@ -254,6 +277,14 @@ function build(state, x, y, tile) {
   }
   els.table = el('div', 'insp-table');
   root.append(els.table);
+  // Миллер (TZ-A10): на виду до 7 строк, остальное — в «Подробнее» (раскрытие держится между обновлениями)
+  els.more = el('details', 'insp-more');
+  els.more.append(el('summary', null, 'Подробнее'));
+  els.moreTable = el('div', 'insp-table');
+  els.more.append(els.moreTable);
+  root.append(els.more);
+  els.actions = el('div', 'insp-actions');
+  root.append(els.actions);
   els.machine = el('div', 'insp-machine');
   root.append(els.machine);
   els.custom = el('div', 'insp-custom');
@@ -265,6 +296,14 @@ function build(state, x, y, tile) {
   if (panel && panel.mount) panel.mount(els.custom, state, x, y);
   built = { key: key(x, y), tile, levelId: state.level && state.level.id, unlockedSize: -1, els, panel };
   root.style.display = 'block';
+}
+
+/** «Ещё 3 формулы откроются по ходу игры». */
+export function lockedLine(n) {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  const w = m10 === 1 && m100 !== 11 ? 'формула откроется' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'формулы откроются' : 'формул откроются';
+  return `Ещё ${n} ${w} по ходу игры`;
 }
 
 function renderFormulas(state, x, y) {
@@ -286,11 +325,8 @@ function renderFormulas(state, x, y) {
     els.formulas.append(card);
     els.formulaVals.push([f, vals]);
   }
-  for (const f of locked) {
-    const card = el('div', 'formula-card locked');
-    card.append(el('div', 'formula-title', '???'), el('div', 'formula-hint', `Откроется ${unlockHint(f.unlock)}`));
-    els.formulas.append(card);
-  }
+  // закрытые формулы — одной строкой, а не стопкой пустых карточек
+  if (locked.length) els.formulas.append(el('div', 'insp-locked', lockedLine(locked.length)));
   built.unlockedSize = state.unlockedFormulas.size;
 }
 
@@ -302,14 +338,20 @@ function refreshNumbers(state, x, y) {
   const dot = el('span', 'insp-dot');
   dot.style.background = STATUS_COLOR[st] || (st ? 'var(--warn)' : 'var(--muted)');
   els.status.append(dot, el('span', null, statusText(st)));
-  els.table.innerHTML = '';
-  for (const [label, value] of [...rowsFor(tile, res, state), ...dynamicRows(res), ...loadRows(res && res.load)]) {
-    els.table.append(el('div', 'insp-k', label), el('div', 'insp-v', value));
-  }
-  if ((tile.broken || tile.seized || tile.cracked) && !(tile.repairT > 0)) {
-    const b = el('button', 'insp-seg-btn insp-repair', tile.broken ? 'Починить (3 с)' : tile.seized ? 'Расклинить (3 с)' : 'Заменить деталь с трещиной (3 с)');
-    b.addEventListener('click', () => repairTile(state, key(x, y)));
-    els.table.append(el('div', 'insp-k', ''), b);
+  const { main, more } = splitRows(rowsFor(tile, res, state), dynamicRows(res), loadRows(res && res.load), res && res.load);
+  fillTable(els.table, main);
+  fillTable(els.moreTable, more);
+  els.more.style.display = more.length ? '' : 'none';
+  const need = (tile.broken || tile.seized || tile.cracked) && !(tile.repairT > 0);
+  const label = !need ? '' : tile.broken ? 'Починить (3 с)' : tile.seized ? 'Расклинить (3 с)' : 'Заменить деталь с трещиной (3 с)';
+  if (els.actions.dataset.label !== label) {
+    els.actions.dataset.label = label;
+    els.actions.innerHTML = '';
+    if (label) {
+      const b = el('button', 'insp-repair', label);
+      b.addEventListener('click', () => repairTile(state, key(x, y)));
+      els.actions.append(b);
+    }
   }
   renderMachine(state, els.machine, key(x, y));
   const ctx = { tile, res, C, state };

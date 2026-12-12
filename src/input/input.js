@@ -2,7 +2,7 @@
 // Обработчики указателя вызываются по убыванию priority до первого true;
 // встроенный обработчик установки — priority 0 (A2 ставит свои выше).
 import { toGrid } from '../render/iso.js';
-import { panBy, zoomAt, clampCamera, fitCamera } from '../render/camera.js';
+import { panBy, zoomAt, clampCamera, fitCamera, rubberClamp, stepCamera } from '../render/camera.js';
 import { place, remove, rotate, lineCells, canPlace } from './placement.js';
 import { getTile } from '../state.js';
 import { toggleMute } from '../audio/audio.js';
@@ -54,11 +54,30 @@ function active() {
   return !!(stateRef && stateRef.scene === 'level' && stateRef.level);
 }
 
+/** Начать перетаскивание карты. */
+function startPan(state, ev) {
+  const c = state.camera;
+  c.vx = 0;
+  c.vy = 0;
+  drag = { kind: 'pan', lastX: ev.clientX, lastY: ev.clientY, raw: { x: c.x, y: c.y, zoom: c.zoom }, samples: [[performance.now(), c.x, c.y]] };
+}
+
+/** Отпустили: камера получает скорость последних 100 мс и едет дальше (инерция stepCamera). */
+function releasePan(state) {
+  const s = drag.samples;
+  const a = s[0];
+  const b = s[s.length - 1];
+  const dt = (b[0] - a[0]) / 1000;
+  const fresh = performance.now() - b[0] < 80; // замер — только если мышь двигалась перед отпусканием
+  state.camera.vx = dt > 0.01 && fresh ? (b[1] - a[1]) / dt : 0;
+  state.camera.vy = dt > 0.01 && fresh ? (b[2] - a[2]) / dt : 0;
+}
+
 const builtin = {
   priority: 0,
   down(ev, state, hit) {
     if (ev.button === 1) {
-      drag = { kind: 'pan', lastX: ev.clientX, lastY: ev.clientY };
+      startPan(state, ev);
       return true;
     }
     if (ev.button === 2) {
@@ -99,16 +118,24 @@ const builtin = {
       state.events.push({ type: 'selected', x: hit.gx, y: hit.gy });
     } else {
       state.selected = null;
+      // Якоб/Постел (TZ-A10): тянуть пустое место левой кнопкой — двигать карту, как в любых картах
+      startPan(state, ev);
     }
     return true;
   },
   move(ev, state, hit) {
     if (!drag) return false;
     if (drag.kind === 'pan') {
-      panBy(state.camera, ev.clientX - drag.lastX, ev.clientY - drag.lastY);
+      // камера идёт за «сырой» точкой; за краем поля — резинка
+      panBy(drag.raw, ev.clientX - drag.lastX, ev.clientY - drag.lastY);
       drag.lastX = ev.clientX;
       drag.lastY = ev.clientY;
-      clampCamera(state.camera, state.grid);
+      const c = state.camera;
+      c.x = rubberClamp(drag.raw.x, 0, state.grid.w);
+      c.y = rubberClamp(drag.raw.y, 0, state.grid.h);
+      const t = performance.now();
+      drag.samples.push([t, c.x, c.y]);
+      while (drag.samples.length > 2 && t - drag.samples[0][0] > 100) drag.samples.shift();
       return true;
     }
     if (drag.kind === 'select') {
@@ -137,6 +164,7 @@ const builtin = {
   },
   up(ev, state) {
     const was = !!drag;
+    if (drag && drag.kind === 'pan') releasePan(state);
     if (drag && drag.kind === 'line') commit(state);
     drag = null;
     return was;
@@ -303,8 +331,12 @@ export function update(state) {
       dx += PAN_KEYS[k][0];
       dy += PAN_KEYS[k][1];
     }
-    if (dx || dy) panBy(state.camera, dx * PAN_SPEED * dt, dy * PAN_SPEED * dt);
-    clampCamera(state.camera, state.grid);
+    if (dx || dy) {
+      panBy(state.camera, dx * PAN_SPEED * dt, dy * PAN_SPEED * dt);
+      clampCamera(state.camera, state.grid);
+    }
+    // инерция и возврат из-за края, пока карту не держат
+    if (!(drag && drag.kind === 'pan')) stepCamera(state.camera, state.grid, dt);
   }
   updatePalette(state);
 }

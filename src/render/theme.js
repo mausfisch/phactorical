@@ -42,13 +42,15 @@ const BLUE_STALLED = oklch(0.68, 0.2, 25);
 const BLUE_ORE = oklch(0.8, 0.11, 60);
 
 // Палитра «Оп-арт»: фон и 7 ступеней E0…E6 — постер 2, акцент — постер 1 (TZ-A7 §1).
-const OP_BG = '#101518';
-const OP_RAMP = ['#3b2862', '#613690', '#4955a0', '#2a76b5', '#229aac', '#70c4be', '#b3dcd8'];
-const OP_ACCENT = '#f30655';
-const OP_WHITE = '#e8f8f2';
-const OP_ORE = oklch(0.62, 0.13, 330);
-const OP_COAL = oklch(0.42, 0.02, 270);
-const OP_OFF = oklch(0.35, 0.03, 280);
+// TZ-A10: без фиолета (главная примета «ИИ-интерфейса»). Нижние ступени — холодная сталь,
+// верхние — синий, бирюза и мята постера 2. Акцент тревоги — системный розовый Apple. Руда — медь.
+const OP_BG = '#0e1012';
+const OP_RAMP = [oklch(0.31, 0.025, 250), oklch(0.39, 0.045, 245), oklch(0.47, 0.075, 242), '#2a76b5', '#229aac', '#70c4be', '#cfe9e4'];
+const OP_ACCENT = '#ff375f';
+const OP_WHITE = '#f2f7f5';
+const OP_ORE = oklch(0.72, 0.12, 55);
+const OP_COAL = oklch(0.4, 0.008, 250);
+const OP_OFF = oklch(0.36, 0.01, 250);
 
 export const THEMES = {
   // «Оп-арт» (TZ-A7): палитра постера-референса 2 (снята k-средними с изображения),
@@ -67,10 +69,10 @@ export const THEMES = {
     },
     grain: 0.07,
     ground: {
-      top: oklch(0.225, 0.03, 268),
-      // поле — полутоновая решётка дисков с концентрическим ритмом (постеры 2 и 3), без градиента
-      dots: [oklch(0.255, 0.045, 272), oklch(0.29, 0.06, 276)],
-      edge: oklch(0.43, 0.144, 303, 0.7),
+      top: oklch(0.21, 0.006, 250),
+      // поле — полутоновая решётка дисков с концентрическим ритмом (постеры 2 и 3), без градиента; графит, без фиолета
+      dots: [oklch(0.24, 0.008, 250), oklch(0.27, 0.012, 248)],
+      edge: oklch(1, 0, 0, 0.14),
       line: OP_RAMP[0],
       edgeLeft: OP_BG,
       edgeRight: OP_BG,
@@ -78,10 +80,10 @@ export const THEMES = {
       corner: 1.5,
     },
     terrain: {
-      ore: { base: oklch(0.225, 0.03, 268), dot: OP_ORE },
-      river: { base: oklch(0.3, 0.08, 255), streak: OP_RAMP[4] },
+      ore: { base: oklch(0.21, 0.006, 250), dot: OP_ORE },
+      river: { base: oklch(0.29, 0.07, 245), streak: OP_RAMP[4] },
       rock: { top: OP_BG, side: OP_BG },
-      dock: { base: oklch(0.27, 0.03, 270), plank: OP_RAMP[0] },
+      dock: { base: oklch(0.26, 0.01, 250), plank: OP_RAMP[0] },
     },
     faceShade: { left: 0.86, right: 0.72 },
     materials: {
@@ -104,24 +106,25 @@ export const THEMES = {
       velocity: '#15b9f2',
       force: OP_ACCENT,
       torque: OP_RAMP[5],
-      label: oklch(0.13, 0.01, 270, 0.92),
+      label: oklch(0.13, 0.004, 250, 0.92),
       text: OP_WHITE,
-      inset: oklch(0.13, 0.01, 270, 0.86),
+      inset: oklch(0.13, 0.004, 250, 0.86),
       line: OP_RAMP[1],
     },
+    // интерфейс — тёмный материал Apple: нейтральная подложка, волосяная кромка, вторичный текст 60 %
     ui: {
-      panel: oklch(0.16, 0.012, 270, 0.92),
-      line: oklch(0.43, 0.144, 303, 0.5),
-      text: OP_WHITE,
-      muted: oklch(0.76, 0.035, 240),
-      onText: OP_BG,
+      panel: 'rgba(28, 28, 30, 0.74)',
+      line: 'rgba(255, 255, 255, 0.09)',
+      text: '#f5f5f7',
+      muted: 'rgba(235, 235, 245, 0.6)',
+      onText: '#0b0d0e',
       danger: OP_ACCENT,
     },
     anim: { ...ANIM },
     light: {
       enabled: true,
       mode: 'glow',
-      glow: 0.6,
+      glow: 0.38, // TZ-A10: свечение — только намёк на энергию, не неон на всём
       dir: [-0.2, 0.5, 0.85],
       ambient: 1,
       intensity: 0,
@@ -287,6 +290,11 @@ export function themeCssVars(t = active) {
 export function applyCssVars(t = active) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
+  // TZ-A10: на время смены темы переходы выключены, иначе интерфейс «переливается»
+  root.classList.add('theme-switching');
+  const off = () => root.classList.remove('theme-switching');
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(off));
+  else off();
   root.dataset.theme = t.id; // CSS тем: [data-theme="opart"] …
   for (const [k, c] of Object.entries(themeCssVars(t))) root.style.setProperty(k, c);
   if (t.grain && grainUrl) root.style.setProperty('--grain', `url(${grainUrl()})`);

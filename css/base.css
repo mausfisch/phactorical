@@ -45,16 +45,19 @@
   --warn: #ffc251;
   --danger: var(--stalled);
 
-  --font-ui: 'Plex Sans', system-ui, 'Segoe UI', Roboto, sans-serif;
+  /* TZ-A10: системный шрифт Apple (SF на Mac/iOS), Plex — запасной для остальных */
+  --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Plex Sans', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Plex Sans', system-ui, sans-serif;
   --font-math: 'STIX Two Text', 'Cambria Math', 'STIX Two Math', 'Times New Roman', serif;
 
-  /* шкала 1,25 от 13 px */
+  /* шкала Apple HIG: caption 11, footnote 13, subhead 15, body 17, title2 22, title1 28, large 34 (имена старые) */
   --fs-11: 11px;
   --fs-13: 13px;
-  --fs-16: 16px;
-  --fs-20: 20px;
-  --fs-25: 25px;
-  --fs-31: 31px;
+  --fs-16: 15px;
+  --fs-20: 17px;
+  --fs-25: 22px;
+  --fs-31: 28px;
+  --fs-34: 34px;
 
   /* модуль 4 px */
   --s1: 4px;
@@ -67,8 +70,19 @@
   --edge: 16px; /* поле экрана */
   --gap: 8px; /* между панелями */
   --col: 320px; /* ширина боковой колонки */
-  --r-panel: 12px;
-  --r-inner: 8px;
+  --r-panel: 14px; /* одно скругление на все панели */
+  --r-inner: 10px; /* вложенное: 14 − 4 отступа */
+
+  /* заливки и разделители тёмной темы Apple */
+  --fill: rgba(120, 120, 128, 0.24);
+  --fill-2: rgba(120, 120, 128, 0.16);
+  --separator: rgba(84, 84, 88, 0.6);
+  --tint: var(--e5, #70c4be);
+  --material: blur(24px) saturate(160%);
+  --shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.1) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  interpolate-size: allow-keywords; /* height: auto анимируется (аккордеоны) */
 }
 
 *,
@@ -132,13 +146,49 @@ kbd {
   opacity: 0.6;
 }
 
+/* ── Движение (TZ-A10, правила человека + HIG: кратко, по делу, отключаемо) ── */
+/* кнопки: нажатие — 0,97, 150 мс ease-out; частые действия больше не анимируются */
+button { transition: scale 150ms ease-out, background-color 0.15s, color 0.15s, opacity 0.15s; }
+button:active:not(:disabled) { scale: 0.97; }
+/* смена темы — без переходов, иначе всё «переливается» */
+.theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }
+/* появления — с 0,97 и прозрачности, никогда с нуля */
+@keyframes enter { from { opacity: 0; scale: 0.97; } to { opacity: 1; scale: 1; } }
+/* ошибка: тряска 0, −10, 10, −6, 6, −3, 0 px за 360 мс */
+@keyframes shake {
+  0% { translate: 0; } 17% { translate: -10px; } 33% { translate: 10px; } 50% { translate: -6px; }
+  67% { translate: 6px; } 83% { translate: -3px; } 100% { translate: 0; }
+}
+/* аккордеоны: плавная высота details */
+details::details-content {
+  block-size: 0; overflow: hidden;
+  transition: block-size 0.25s var(--ease-out), content-visibility 0.25s allow-discrete;
+}
+details[open]::details-content { block-size: auto; }
+summary { cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 8px 2px 1px;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; rotate: -45deg; transition: rotate 0.2s var(--ease-out); }
+details[open] > summary::before { rotate: 45deg; }
+
+/* подсказка (ui/tooltip.js): задержка только у первой */
+.tip {
+  position: fixed; z-index: 30; pointer-events: none; max-width: 260px;
+  padding: 5px 9px; border-radius: 8px; background: rgba(44, 44, 46, 0.96); color: var(--text);
+  font: var(--fs-13) / 1.3 var(--font-ui); box-shadow: var(--shadow);
+  opacity: 0; scale: 0.97; transition: opacity 0.12s ease-out, scale 0.12s ease-out;
+}
+.tip.in { opacity: 1; scale: 1; }
+.tip kbd { margin-left: 6px; }
+
 /* Видимый фокус клавиатуры (Apple HIG: дизайн для всех). */
 button:focus-visible,
 input:focus-visible,
 summary:focus-visible {
-  outline: 2px solid var(--text);
+  outline: 2px solid var(--tint);
   outline-offset: 2px;
 }
+button:focus:not(:focus-visible) { outline: none; }
 
 /* Формулы: настоящий математический набор. */
 .math {

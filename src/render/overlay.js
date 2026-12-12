@@ -108,8 +108,8 @@ function storageCounters(ctx, state, view, O) {
     const r = I.rates || {};
     const t = I.totals || {};
     const text = parts
-      ? `⚙ ${fmtPerMin((r.parts || 0) / k, 'дет/мин')} · ${fmt((t.parts || 0) / k, 'шт', 3)}`
-      : `⛏ ${fmt(r.ore || 0, 'кг/с')} · ${fmt(t.ore || 0, 'кг')}`;
+      ? `${fmtPerMin((r.parts || 0) / k, 'дет/мин')} · ${fmt((t.parts || 0) / k, 'шт', 3)}`
+      : `${fmt(r.ore || 0, 'кг/с')} · ${fmt(t.ore || 0, 'кг')}`; // без эмодзи-значков (TZ-A10)
     const top = scr(view, getAnchors(tile, x, y, res, animOf(state, key(x, y))).top);
     pill(ctx, top.sx, top.sy - 18, text, O);
   });

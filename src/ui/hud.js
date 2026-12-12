@@ -29,7 +29,7 @@ export function initHud(state) {
     const b = document.createElement('button');
     b.className = 'hud-btn';
     b.innerHTML = label;
-    b.title = title;
+    b.dataset.tip = title; // подсказка tooltip.js (клавиша в [ ] уходит в kbd)
     b.addEventListener('click', () => {
       onClick();
       state.events.push({ type: 'ui_click' });

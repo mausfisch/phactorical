@@ -9,31 +9,31 @@ let builtFor = null;
 let builtTheme = 0;
 let buttons = [];
 
-// Стиль палитры — язык DESIGN.md: скругления 12/8, выбор нейтральный (белая рамка),
-// цвет категории — только полоска-«краска» снизу кнопки.
+// Стиль палитры (TZ-A10): док Apple — материал, крупные зоны нажатия (Фиттс), выбранное — подложка tint.
+// Цветные черты категорий убраны: это шум; номер клавиши — в подсказке.
 const STYLE = `
 #palette { position: fixed; left: 50%; bottom: var(--edge); transform: translateX(-50%);
-  display: flex; gap: var(--s1); padding: var(--s1); border-radius: var(--r-panel); background: var(--panel);
-  box-shadow: 0 1px 0 var(--line) inset, 0 12px 32px rgba(0,0,0,.28); }
-#palette .pal-btn { position: relative; width: 72px; padding: var(--s2) var(--s1) var(--s2); border-radius: var(--r-inner);
+  display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 20px; background: var(--panel);
+  -webkit-backdrop-filter: var(--material); backdrop-filter: var(--material); box-shadow: var(--shadow); }
+#palette .pal-btn { position: relative; width: 76px; min-height: 76px; padding: 8px 4px 6px; border-radius: 14px;
   border: 0; background: transparent; color: var(--muted);
-  font: var(--fs-11)/1.2 var(--font-ui); display: flex; flex-direction: column; align-items: center; gap: var(--s1);
-  cursor: pointer; transition: background .12s, color .12s; }
-#palette .pal-btn::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 16px; height: 2px;
-  margin-left: -8px; border-radius: 2px; background: var(--cat); opacity: .9; }
-#palette .pal-btn:hover { background: var(--line); color: var(--text); }
-#palette .pal-btn.active { background: var(--line); color: var(--text); box-shadow: 0 0 0 1.5px var(--text) inset; }
-#palette .pal-btn canvas { width: 44px; height: 44px; }
-#palette .pal-key { position: absolute; top: var(--s1); left: 6px; font-size: var(--fs-11); color: var(--muted); }
+  font: 500 var(--fs-11)/1.2 var(--font-ui); display: flex; flex-direction: column; align-items: center; gap: 4px;
+  cursor: pointer; }
+#palette .pal-btn:hover { background: var(--fill-2); color: var(--text); }
+#palette .pal-btn.active { background: color-mix(in srgb, var(--tint) 22%, transparent); color: var(--text); }
+#palette .pal-btn canvas { width: 44px; height: 44px; transition: translate .15s var(--ease-out); }
+#palette .pal-btn:hover canvas { translate: 0 -2px; }
+#palette .pal-key { display: none; }
 #palette .pal-name { text-align: center; }
-#palette { flex-direction: column; }
-#palette .pal-row { display: flex; gap: var(--s1); }
-#palette .pal-groups { display: flex; gap: var(--s1); align-items: center; padding: 0 var(--s1) var(--s1); }
-#palette .pal-group { border: 0; border-radius: 999px; padding: 4px 10px; background: transparent; color: var(--muted);
-  font: 600 var(--fs-11) var(--font-ui); cursor: pointer; box-shadow: 0 -2px 0 var(--cat) inset; }
-#palette .pal-group.on { background: var(--line); color: var(--text); }
-#palette .pal-search { margin-left: auto; width: 140px; border: 0; border-radius: 999px; padding: 4px 10px;
-  background: var(--line); color: var(--text); font: var(--fs-11) var(--font-ui); outline: none; }
+#palette .pal-row { display: flex; gap: 2px; }
+#palette .pal-groups { display: flex; gap: 8px; align-items: center; padding: 2px 2px 6px; }
+#palette .pal-groups .pal-seg { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--fill-2); }
+#palette .pal-group { border: 0; border-radius: 7px; padding: 4px 10px; min-height: 26px; background: transparent; color: var(--text);
+  font: 500 var(--fs-13) var(--font-ui); cursor: pointer; }
+#palette .pal-group.on { background: rgba(99,99,102,.9); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+#palette .pal-search { margin-left: auto; width: 160px; border: 0; border-radius: 8px; padding: 5px 10px;
+  background: var(--fill); color: var(--text); font: var(--fs-13) var(--font-ui); outline: none; }
+#palette .pal-search:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--tint) 50%, transparent); }
 `;
 
 // ── Большая палитра (песочница, TZ-A8): группы по категориям и поиск ──
@@ -93,7 +93,8 @@ function toolButton(state, type, i) {
   const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
   const btn = document.createElement('button');
   btn.className = 'pal-btn';
-  btn.title = def.desc || def.name;
+  btn.dataset.tip = def.desc || def.name;
+  if (i < 9) btn.dataset.key = String(i + 1);
   btn.style.setProperty('--cat', `var(--${def.category})`);
   const cv = document.createElement('canvas');
   cv.width = Math.round(44 * dpr);
@@ -123,6 +124,9 @@ function build(state) {
   if (pal.length > BIG) {
     const bar = document.createElement('div');
     bar.className = 'pal-groups';
+    const seg = document.createElement('div');
+    seg.className = 'pal-seg'; // сегментный переключатель групп (Хик: выбор по частям)
+    bar.append(seg);
     for (const g of GROUPS) {
       const n = pal.filter((t) => COMPONENTS[t] && COMPONENTS[t].category === g.id).length;
       if (!n) continue;
@@ -136,11 +140,11 @@ function build(state) {
         if (searchEl) searchEl.value = '';
         build(state);
       });
-      bar.append(b);
+      seg.append(b);
     }
     searchEl = document.createElement('input');
     searchEl.className = 'pal-search';
-    searchEl.placeholder = 'Поиск  /';
+    searchEl.placeholder = 'Поиск';
     searchEl.value = query;
     searchEl.addEventListener('input', () => {
       query = searchEl.value;

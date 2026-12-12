@@ -106,15 +106,21 @@ function topColor(t, th) {
 }
 
 /** Контур доски «Оп-арта»: прямые углы и один скруглённый (ближний к зрителю), как панель постера 1. */
+// TZ-A10: скруглены все четыре угла одинаково (было — один, «оп-арт»-приём читался как случайность)
 function boardPath(ctx, view, w, h, R) {
   const s = view.toScreen;
-  const pts = [s(0, 0, 0), s(w, 0, 0)];
   const r = Math.min(R, w / 2, h / 2);
-  for (let i = 0; i <= 8; i++) {
-    const t = (i / 8) * (Math.PI / 2);
-    pts.push(s(w - r + Math.cos(t) * r, h - r + Math.sin(t) * r, 0));
-  }
-  pts.push(s(0, h, 0));
+  const pts = [];
+  const arc = (cx, cy, a0) => {
+    for (let i = 0; i <= 6; i++) {
+      const t = a0 + (i / 6) * (Math.PI / 2);
+      pts.push(s(cx + Math.cos(t) * r, cy + Math.sin(t) * r, 0));
+    }
+  };
+  arc(r, r, Math.PI); // (0,0)
+  arc(w - r, r, -Math.PI / 2); // (w,0)
+  arc(w - r, h - r, 0); // (w,h)
+  arc(r, h - r, Math.PI / 2); // (0,h)
   ctx.beginPath();
   ctx.moveTo(pts[0].sx, pts[0].sy);
   for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].sx, pts[i].sy);
@@ -129,7 +135,7 @@ function drawOpartTerrain(ctx, view, state, th) {
   const { w, h, terrain } = state.grid;
   const s = view.toScreen;
   const time = view.realTime || 0;
-  boardPath(ctx, view, w, h, th.ground.corner || 1.5);
+  boardPath(ctx, view, w, h, Math.min(0.6, th.ground.corner || 0.6));
   ctx.fillStyle = th.ground.top;
   ctx.fill();
   ctx.strokeStyle = th.ground.edge;

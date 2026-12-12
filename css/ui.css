@@ -3,14 +3,19 @@
    Цвет: интерфейс нейтрален — выбранное белым; краска категорий, свет статусов
    и чернила векторов в интерфейсе не используются как акцент. */
 
+/* TZ-A10: тёмный материал Apple — полупрозрачно, размытие, волосяная кромка; одно скругление. */
 #hud,
 #goals,
-#inspector {
+#inspector,
+.side-panel,
+.toast {
   position: fixed;
   width: var(--col);
   background: var(--panel);
+  -webkit-backdrop-filter: var(--material);
+  backdrop-filter: var(--material);
   border-radius: var(--r-panel);
-  box-shadow: 0 1px 0 var(--line) inset, 0 12px 32px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--shadow);
 }
 
 /* ── верхняя панель кнопок: правая колонка ── */
@@ -31,19 +36,18 @@
   height: 32px;
   min-width: 32px;
   border: 0;
-  border-radius: var(--r-inner);
-  padding: 0 var(--s2);
+  border-radius: 999px;
+  padding: 0 10px;
   background: transparent;
   color: var(--muted);
-  font: 600 var(--fs-13) var(--font-ui);
+  font: 590 var(--fs-13) var(--font-ui);
   cursor: pointer;
-  transition: background 0.12s, color 0.12s;
 }
-.hud-btn:hover { background: var(--line); color: var(--text); }
-.hud-btn.on { background: var(--text); color: var(--on-text); }
+.hud-btn:hover { background: var(--fill-2); color: var(--text); }
+.hud-btn.on { background: var(--fill); color: var(--text); }
 .hud-btn .ico { width: 16px; height: 16px; fill: currentColor; }
 .hud-btn .ico .st { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
-.hud-btn kbd { opacity: 0.55; }
+.hud-btn kbd { display: none; } /* клавиши — в подсказке, не на кнопке (меньше шума) */
 .hud-btn:nth-child(5) { margin-left: var(--s2); } /* отступ после группы скоростей */
 
 /* ── цель: левая колонка ── */
@@ -52,14 +56,16 @@
   left: var(--edge);
   padding: var(--s4);
 }
-.goal-chapter { color: var(--muted); font-size: var(--fs-11); }
-.goal-text { font-size: var(--fs-16); font-weight: 600; line-height: 1.25; margin-top: 2px; }
+.goal-chapter { color: var(--muted); font-size: var(--fs-13); }
+.goal-text { font-size: var(--fs-16); font-weight: 600; line-height: 1.3; margin-top: 2px; letter-spacing: -0.01em; }
 .goal-nums { display: flex; align-items: baseline; gap: 6px; margin-top: var(--s3); }
-.goal-value { font-size: var(--fs-31); font-weight: 600; line-height: 1; letter-spacing: -0.01em; }
+.goal-value { font: 600 var(--fs-34) / 1 var(--font-display); letter-spacing: -0.02em; }
 .goal-unit { font-size: var(--fs-13); color: var(--muted); }
 .goal-target { margin-left: auto; font-size: var(--fs-13); color: var(--muted); }
-.goal-bar { height: 4px; margin-top: var(--s3); border-radius: 2px; background: var(--line); overflow: hidden; }
-.goal-fill { height: 100%; width: 0; border-radius: 2px; background: var(--text); transition: width 0.25s ease-out, background 0.3s; }
+.goal-bar { height: 6px; margin-top: var(--s3); border-radius: 3px; background: var(--fill); overflow: hidden; }
+/* полоса двигается transform, а не width — без перерисовки разметки */
+.goal-fill { height: 100%; width: 100%; border-radius: 3px; background: var(--tint); transform-origin: left; scale: 0 1;
+  transition: scale 0.3s var(--ease-out), background-color 0.3s; }
 .goal-fill.done { background: var(--ok); }
 .goal-held { color: var(--muted); font-size: var(--fs-11); margin-top: var(--s2); }
 
@@ -71,49 +77,55 @@
   overflow-y: auto;
   padding: var(--s4);
   display: none;
-  animation: insp-in 0.18s ease-out;
+  animation: enter 0.2s var(--ease-out);
+  transform-origin: top right;
   scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
+  scrollbar-color: var(--fill) transparent;
 }
-@keyframes insp-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
 .insp-head { display: flex; align-items: center; gap: var(--s3); }
-.insp-strip { width: 3px; align-self: stretch; border-radius: 2px; }
+.insp-strip { display: none; } /* полоска-категория: декор, по смыслу не нужна */
 .insp-icon { width: 48px; height: 48px; flex: none; }
-.insp-name { font-weight: 600; font-size: var(--fs-16); line-height: 1.25; }
+.insp-name { font-weight: 600; font-size: var(--fs-20); line-height: 1.25; letter-spacing: -0.01em; }
 .insp-desc { color: var(--muted); font-size: var(--fs-13); margin-top: 2px; line-height: 1.35; }
 .insp-status { display: flex; align-items: center; gap: var(--s2); margin: var(--s4) 0 var(--s2); font-weight: 600; }
-.insp-dot { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 8px currentColor; }
+.insp-dot { width: 8px; height: 8px; border-radius: 50%; }
 .insp-params { display: flex; flex-direction: column; gap: var(--s3); margin: var(--s3) 0; }
 .insp-param-head { display: flex; justify-content: space-between; margin-bottom: var(--s1); }
 .insp-param-val { color: var(--text); font-weight: 600; }
-.insp-range { width: 100%; margin: 0; accent-color: var(--text); }
+.insp-range { width: 100%; margin: 0; accent-color: var(--tint); }
 .insp-hint { color: var(--muted); font-size: var(--fs-11); margin-top: var(--s1); }
-.insp-seg { display: flex; gap: 2px; padding: 2px; border-radius: var(--r-inner); background: var(--line); }
+.insp-seg { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--fill-2); }
+/* сегментный переключатель как в macOS: выбранное — светлая плашка с тенью */
 .insp-seg-btn {
-  flex: 1; border: 0; border-radius: 6px; padding: 6px 0;
-  background: transparent; color: var(--muted); font: 600 var(--fs-13) var(--font-ui); cursor: pointer;
+  flex: 1; border: 0; border-radius: 7px; padding: 5px 0; min-height: 28px;
+  background: transparent; color: var(--text); font: 500 var(--fs-13) var(--font-ui); cursor: pointer;
 }
-.insp-seg-btn.on { background: var(--text); color: var(--on-text); }
+.insp-seg-btn.on { background: rgba(99, 99, 102, 0.9); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
 .insp-table {
-  display: grid; grid-template-columns: auto 1fr; gap: var(--s1) var(--s3);
-  margin: var(--s3) 0; padding-top: var(--s3); border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: auto 1fr; gap: 6px var(--s3);
+  margin: var(--s3) 0; padding-top: var(--s3); border-top: 0.5px solid var(--separator);
 }
 .insp-k { color: var(--muted); }
-.insp-v { text-align: right; font-weight: 600; }
-.insp-sub { color: var(--muted); font-size: var(--fs-11); margin: var(--s4) 0 var(--s2); }
+.insp-v { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+.insp-sub { color: var(--muted); font-size: var(--fs-13); font-weight: 600; margin: var(--s4) 0 var(--s2); }
+/* «Подробнее» (Миллер: до 7 строк на виду, остальное по запросу) */
+.insp-more { margin: var(--s1) 0 var(--s2); }
+.insp-more > summary { color: var(--tint); font-size: var(--fs-13); padding: 4px 0; }
+.insp-more .insp-table { border-top: 0; padding-top: var(--s1); margin-top: 0; }
+.insp-locked { color: var(--muted); font-size: var(--fs-13); padding: var(--s2) 0; }
 
 /* Формула — главный элемент игры: крупный математический набор и живые числа. */
 .formula-card {
-  border-radius: var(--r-inner); padding: var(--s3); margin-bottom: var(--s2);
-  border: 1px solid var(--line);
+  border-radius: var(--r-inner); padding: var(--s3) var(--s3) var(--s2); margin-bottom: var(--s2);
+  background: var(--fill-2);
 }
-.formula-card.locked { opacity: 0.5; border-style: dashed; }
-.formula-title { font-size: var(--fs-11); color: var(--muted); }
-.formula-html { font: var(--fs-25) / 1.2 var(--font-math); margin: var(--s1) 0; }
-.formula-values { font-size: var(--fs-13); font-weight: 600; color: var(--text); opacity: 0.85; }
+.formula-card.locked { opacity: 0.5; }
+.formula-title { font-size: var(--fs-13); color: var(--muted); }
+.formula-html { font: 24px / 1.25 var(--font-math); margin: var(--s1) 0 6px; }
+.formula-values { font-size: var(--fs-13); font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
 .formula-hint { font-size: var(--fs-13); margin-top: var(--s1); }
-.formula-why { margin-top: var(--s2); font-size: var(--fs-13); color: var(--muted); line-height: 1.4; }
-.formula-why summary { cursor: pointer; color: var(--text); }
+.formula-why { margin-top: var(--s2); font-size: var(--fs-13); color: var(--muted); line-height: 1.45; }
+.formula-why summary { color: var(--tint); }
 
 /* ── уведомления: левая колонка под целью ── */
 #ui > #toasts {
@@ -121,104 +133,65 @@
   display: flex; flex-direction: column; gap: var(--gap); pointer-events: none;
 }
 .toast {
-  background: var(--panel); border-radius: var(--r-panel); padding: var(--s3) var(--s4);
-  box-shadow: 0 1px 0 var(--line) inset, 0 12px 32px rgba(0, 0, 0, 0.28);
-  opacity: 0; transform: translateY(-4px);
-  transition: opacity 0.25s, transform 0.25s; pointer-events: none;
+  position: relative; width: auto; padding: var(--s3) var(--s4);
+  opacity: 0; scale: 0.97; transform-origin: top left;
+  transition: opacity 0.25s var(--ease-out), scale 0.25s var(--ease-out); pointer-events: none;
 }
-.toast.in { opacity: 1; transform: none; }
+.toast.in { opacity: 1; scale: 1; }
 .toast-hint { line-height: 1.4; }
-.toast-title { color: var(--muted); font-size: var(--fs-11); }
+.toast-title { color: var(--muted); font-size: var(--fs-13); }
 .toast-name { font-weight: 600; margin-top: 2px; }
 .toast-html { font: var(--fs-20) / 1.25 var(--font-math); margin-top: var(--s1); }
 .toast-deny {
-  position: fixed; left: 50%; bottom: 112px; transform: translate(-50%, 8px);
+  position: fixed; left: 50%; bottom: 124px; transform: translateX(-50%);
   display: flex; align-items: center; gap: var(--s2);
-  background: var(--panel); color: var(--text); font-weight: 600;
-  box-shadow: 0 0 0 1px var(--danger) inset, 0 12px 32px rgba(0, 0, 0, 0.28);
-  padding: var(--s2) var(--s3); border-radius: var(--r-inner);
-  opacity: 0; transition: opacity 0.2s, transform 0.2s; pointer-events: none;
+  background: var(--panel); -webkit-backdrop-filter: var(--material); backdrop-filter: var(--material);
+  color: var(--text); font-weight: 500;
+  box-shadow: 0 0 0 1px var(--danger) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
+  padding: var(--s2) var(--s4); border-radius: 999px;
+  opacity: 0; scale: 0.97; transition: opacity 0.2s var(--ease-out), scale 0.2s var(--ease-out); pointer-events: none;
 }
 .toast-deny::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
-.toast-deny.in { opacity: 1; transform: translate(-50%, 0); }
+/* ошибка — красная и трясётся (преувеличенная обратная связь) */
+.toast-deny.in { opacity: 1; scale: 1; animation: shake 360ms ease-out; }
 
-/* ── «Оп-арт» (TZ-A7 §2.12): один скруглённый угол к центру экрана, волосяная кромка,
-      зерно на панелях, выбранное — светлая ступень E6, прогресс цели — точки E0→E6 ── */
+/* ── «Оп-арт» в интерфейсе (TZ-A7) снят в TZ-A10: асимметричные углы, зерно и точки-градиент
+      читались как «ИИ-шный» декор. Цвет энергии остаётся только в мире и в числах. ── */
 .goal-dots { display: none; }
-[data-theme="opart"] .goal-bar { display: none; }
-[data-theme="opart"] .goal-dots { display: flex; gap: 6px; margin-top: var(--s3); }
-[data-theme="opart"] .goal-dots span {
-  width: 10px; height: 10px; border-radius: 50%;
-  background: transparent; box-shadow: 0 0 0 1px var(--e0) inset; transition: background 0.3s;
-}
-[data-theme="opart"] .goal-dots span.on { background: var(--c); box-shadow: none; }
-[data-theme="opart"] .goal-value { color: var(--e6); }
-
-[data-theme="opart"] #hud,
-[data-theme="opart"] #goals,
-[data-theme="opart"] #inspector,
-[data-theme="opart"] .toast,
-[data-theme="opart"] #palette {
-  border-radius: 0;
-  box-shadow: 0 0 0 1px var(--line) inset;
-}
-/* зерно панелей — отдельным слоем с малой прозрачностью, чтобы не шумел текст */
-[data-theme="opart"] #hud::before,
-[data-theme="opart"] #goals::before,
-[data-theme="opart"] .toast::before,
-[data-theme="opart"] #palette::before {
-  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background-image: var(--grain, none); opacity: 0.06; mix-blend-mode: overlay;
-}
-[data-theme="opart"] #goals,
-[data-theme="opart"] .toast { border-bottom-right-radius: 20px; }
-[data-theme="opart"] #hud,
-[data-theme="opart"] #inspector { border-bottom-left-radius: 20px; }
-[data-theme="opart"] #palette { border-top-left-radius: 20px; }
-[data-theme="opart"] .hud-btn.on,
-[data-theme="opart"] .insp-seg-btn.on { background: var(--e6); color: var(--on-text); }
-[data-theme="opart"] .hud-btn,
-[data-theme="opart"] .insp-seg-btn { border-radius: 999px; }
-[data-theme="opart"] .formula-card { border-radius: 0 0 12px 0; border-color: var(--line); }
-[data-theme="opart"] .insp-range { accent-color: var(--e5); }
-[data-theme="opart"] .insp-dot { box-shadow: none; }
-[data-theme="opart"] .toast { position: relative; }
+[data-theme="opart"] .goal-value { color: var(--text); }
 
 /* ── Боковые панели песочницы (TZ-A8): левая колонка под целью ── */
 .side-panel {
-  position: fixed; top: calc(var(--goals-bottom, 160px) + var(--gap)); left: var(--edge); width: var(--col);
+  top: calc(var(--goals-bottom, 160px) + var(--gap)); left: var(--edge);
   max-height: calc(100vh - var(--goals-bottom, 160px) - var(--gap) - 140px); overflow-y: auto;
-  padding: var(--s4); background: var(--panel); border-radius: var(--r-panel);
-  box-shadow: 0 1px 0 var(--line) inset, 0 12px 32px rgba(0, 0, 0, 0.28);
+  padding: var(--s4); animation: enter 0.2s var(--ease-out); transform-origin: top left;
 }
 .side-title { font-size: var(--fs-16); font-weight: 600; margin-bottom: var(--s2); }
 .side-hint { color: var(--muted); font-size: var(--fs-11); line-height: 1.4; }
 .side-msg { margin: var(--s2) 0; font-size: var(--fs-13); }
 .bp-form { display: flex; gap: var(--s1); margin: var(--s2) 0; }
-.bp-input { flex: 1; min-width: 0; border: 0; border-radius: var(--r-inner); padding: 6px 8px; background: var(--line); color: var(--text); font: var(--fs-13) var(--font-ui); outline: none; }
-.bp-btn { border: 0; border-radius: 999px; padding: 5px 10px; background: var(--line); color: var(--text); font: 600 var(--fs-11) var(--font-ui); cursor: pointer; }
-.bp-btn.on { background: var(--text); color: var(--on-text); }
-.bp-row { display: flex; gap: var(--s3); padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.bp-input { flex: 1; min-width: 0; border: 0; border-radius: 8px; padding: 6px 8px; background: var(--fill); color: var(--text); font: var(--fs-13) var(--font-ui); outline: none; }
+.bp-btn { border: 0; border-radius: 999px; padding: 6px 12px; min-height: 28px; background: var(--fill); color: var(--text); font: 500 var(--fs-13) var(--font-ui); cursor: pointer; }
+.bp-btn.on { background: var(--tint); color: var(--on-text); }
+.bp-row { display: flex; gap: var(--s3); padding: var(--s2) 0; border-top: 0.5px solid var(--separator); }
 .bp-row canvas { flex: none; }
 .bp-info { flex: 1; min-width: 0; }
 .bp-name { font-weight: 600; }
 .bp-acts { display: flex; flex-wrap: wrap; gap: var(--s1); margin-top: var(--s1); }
 .stats-spark { display: block; margin-top: var(--s1); }
 #ui > #toasts { top: calc(max(var(--goals-bottom, 160px), var(--side-bottom, 0px)) + var(--gap)); }
-[data-theme="opart"] .side-panel { border-radius: 0 0 20px 0; box-shadow: 0 0 0 1px var(--line) inset; }
-[data-theme="opart"] .bp-btn.on { background: var(--e6); }
 /* карточка машины (TZ-A8 T5) */
 .insp-machine:empty { display: none; }
 .insp-machine-state { font-weight: 600; margin: var(--s1) 0 var(--s2); line-height: 1.35; }
 .insp-machine-state.ok { color: var(--ok); }
 .insp-machine-state.bad { color: var(--text); padding-left: var(--s2); box-shadow: 2px 0 0 var(--danger) inset; }
-.insp-machine .insp-seg-btn { width: 100%; margin-top: var(--s2); background: var(--line); }
+.insp-machine .insp-seg-btn, .insp-repair { width: 100%; margin-top: var(--s2); background: var(--fill); border-radius: 999px; min-height: 32px; }
 
 /* pV-диаграмма паровой машины (TZ-B4) */
 .pv { margin: var(--s2) 0 var(--s4); }
-.pv-canvas { display: block; touch-action: none; border-radius: 6px; background: rgba(255, 255, 255, 0.02); }
+.pv-canvas { display: block; touch-action: none; border-radius: var(--r-inner); background: var(--fill-2); }
 .pv-bar { display: grid; grid-template-columns: 1fr 96px; align-items: center; gap: var(--s2); margin-top: var(--s2); }
-.pv-track { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.pv-track { height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }
 .pv-fill { height: 100%; border-radius: 3px; transition: width 0.2s ease; }
 .pv-eta { background: var(--e5, var(--source)); }
 .pv-carnot { background: var(--muted); opacity: 0.6; }

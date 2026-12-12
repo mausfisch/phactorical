@@ -43,3 +43,54 @@ export function clampCamera(camera, grid) {
   camera.y = Math.min(grid.h, Math.max(0, camera.y));
   camera.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, camera.zoom));
 }
+
+// ── Инерция и «резинка» (TZ-A10): после броска камера едет дальше со скоростью отпускания и плавно
+//    затухает; за краем поля — сопротивление, растущее с расстоянием, затем пружина назад без отскока. ──
+
+export const PAN_TAU = 0.32; // с: постоянная затухания инерции (без отскока)
+export const RUBBER_DIM = 4; // клеток: масштаб сопротивления за краем
+const SPRING_W = (2 * Math.PI) / 0.5; // рад/с: пружина возврата ≈ 0,5 с, критическое затухание (bounce 0)
+
+/** Сопротивление за краем, как у прокрутки Apple: (1 − 1/(x·c/d + 1))·d — растёт всё медленнее. */
+export function rubber(over, dim = RUBBER_DIM, c = 0.55) {
+  if (!(over > 0)) return 0;
+  return (1 - 1 / ((over * c) / dim + 1)) * dim;
+}
+
+/** Положение с резинкой: внутри [lo, hi] — как есть, за краем — сжато. */
+export function rubberClamp(v, lo, hi, dim = RUBBER_DIM) {
+  if (v < lo) return lo - rubber(lo - v, dim);
+  if (v > hi) return hi + rubber(v - hi, dim);
+  return v;
+}
+
+function axisStep(x, v, lo, hi, dt) {
+  const b = x < lo ? lo : x > hi ? hi : null;
+  if (b === null) {
+    // свободная инерция: x(t) = x₀ + v·τ·(1 − e^(−t/τ))
+    const k = Math.exp(-dt / PAN_TAU);
+    x += v * PAN_TAU * (1 - k);
+    v *= k;
+    if (Math.abs(v) < 0.02) v = 0;
+    return [x, v];
+  }
+  // за краем: критически затухающая пружина к краю с текущей скоростью (точное решение за шаг)
+  const w = SPRING_W;
+  const d0 = x - b;
+  const c2 = v + w * d0;
+  const e = Math.exp(-w * dt);
+  const d = (d0 + c2 * dt) * e;
+  v = (c2 - w * (d0 + c2 * dt)) * e;
+  if (Math.abs(d) < 1e-3 && Math.abs(v) < 0.02) return [b, 0];
+  return [b + d, v];
+}
+
+/** Шаг камеры без перетаскивания: инерция и возврат за край. camera.vx, vy — клеток/с. */
+export function stepCamera(camera, grid, dt) {
+  const vx = camera.vx || 0;
+  const vy = camera.vy || 0;
+  const out = camera.x < 0 || camera.x > grid.w || camera.y < 0 || camera.y > grid.h;
+  if (!vx && !vy && !out) return;
+  [camera.x, camera.vx] = axisStep(camera.x, vx, 0, grid.w, dt);
+  [camera.y, camera.vy] = axisStep(camera.y, vy, 0, grid.h, dt);
+}

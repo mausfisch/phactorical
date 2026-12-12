@@ -5,6 +5,7 @@ import { initInspector, updateInspector } from './inspector.js';
 import { initToasts, updateToasts } from './toasts.js';
 import { initOverlay } from '../render/overlay.js';
 import { initPvDiagram } from './pvDiagram.js';
+import { initTooltips } from './tooltip.js';
 import { initBlueprints, updateBlueprints } from './blueprintsPanel.js';
 import { initStats, updateStats } from './statsPanel.js';
 
@@ -18,6 +19,7 @@ export function initUI(state) {
   initToasts(state);
   initOverlay(state);
   initPvDiagram();
+  initTooltips();
   initBlueprints(state);
   initStats(state);
 }

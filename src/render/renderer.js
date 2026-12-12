@@ -170,14 +170,47 @@ function cellRing(ctx, view, x, y, r, color, width, dash) {
   ctx.setLineDash([]);
 }
 
+// ── Отказ в установке (TZ-A10): кольцо клетки и призрак трясутся 0, −10, 10, −6, 6, −3, 0 px за 360 мс ──
+const SHAKE = [0, -10, 10, -6, 6, -3, 0];
+const SHAKE_T = 0.36;
+let denyAt = -1;
+let denyCell = null;
+
+/** Смещение тряски, px, через t секунд после отказа (0 вне окна). */
+export function shakeX(t) {
+  if (!(t >= 0) || t >= SHAKE_T) return 0;
+  const f = (t / SHAKE_T) * (SHAKE.length - 1);
+  const i = Math.floor(f);
+  return SHAKE[i] + (SHAKE[i + 1] - SHAKE[i]) * (f - i);
+}
+
+function noteDeny(state) {
+  for (const e of state.events || []) {
+    if (e.type === 'place_denied') {
+      denyAt = realTime;
+      denyCell = { x: e.x, y: e.y };
+    }
+  }
+}
+
+function denyShake(x, y) {
+  return denyCell && denyCell.x === x && denyCell.y === y ? shakeX(realTime - denyAt) : 0;
+}
+
 function drawHighlights(ctx, view, state) {
   const th = getTheme();
+  noteDeny(state);
   if (th.modelSet === 'opart') {
     const hv = state.hover;
     if (hv && hv.x >= 0 && hv.y >= 0 && hv.x < state.grid.w && hv.y < state.grid.h) {
       let col = th.energy[3];
+      const sx = denyShake(hv.x, hv.y);
       if (state.tool) col = canPlace(state, state.tool.type, hv.x, hv.y, state.tool.rot).ok ? th.energy[5] : th.accent;
-      cellRing(ctx, view, hv.x, hv.y, 0.62, col, Math.max(1, 1.2 * view.scale), [3, 4]);
+      if (sx) col = th.accent;
+      ctx.save();
+      ctx.translate(sx, 0);
+      cellRing(ctx, view, hv.x, hv.y, 0.62, col, Math.max(1, (sx ? 2 : 1.2) * view.scale), sx ? [] : [3, 4]);
+      ctx.restore();
     }
     const sel = state.selected;
     if (sel) {
@@ -217,9 +250,10 @@ function drawToolGhost(ctx, view, state) {
   if (hv.x < 0 || hv.y < 0 || hv.x >= state.grid.w || hv.y >= state.grid.h) return;
   if (state.grid.tiles[hv.y * state.grid.w + hv.x]) return;
   ctx.save();
+  ctx.translate(denyShake(hv.x, hv.y), 0); // призрак трясётся при отказе
   const dither = !!getTheme().modelSet;
   if (!dither) ctx.globalAlpha = 0.5;
-  const bob = 0.12 + 0.06 * Math.sin(realTime * 4);
+  const bob = 0.12 + 0.04 * Math.sin(realTime * 3); // спокойнее: частое действие не должно мельтешить
   drawTile(ctx, view, { type: state.tool.type, rot: state.tool.rot, params: {} }, hv.x, hv.y,
     { status: 'ok', omega: 0, info: {} },
     { tile: true, angle: state.tool.rot * (Math.PI / 2), scale: 1, lift: bob, phase: realTime * 2, belt: realTime, strike: 0, t: realTime, fade: dither ? 0.5 : undefined, es: 3 }, state);
