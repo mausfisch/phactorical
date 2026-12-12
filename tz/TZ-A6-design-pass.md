@@ -28,13 +28,13 @@
   Обратное преобразование и контраст: чёрный на белом = 21.
 
 ### T2. Темы на токенах OKLCH
-- [ ] Обе темы задаются через `oklch()`. Значения «Абстракции» берутся из
+- [x] Обе темы задаются через `oklch()`. Значения «Абстракции» берутся из
   DESIGN.md §3, «Чертёж» подобрать по тем же правилам.
-- [ ] Новый блок темы `ui: { panel, line, text, muted, onText, danger }`.
-- [ ] Функция `themeCssVars(theme)` → `{ '--bg': …, … }` и
+- [x] Новый блок темы `ui: { panel, line, text, muted, onText, danger }`.
+- [x] Функция `themeCssVars(theme)` → `{ '--bg': …, … }` и
   `applyCssVars(theme)` (DOM — только внутри функции). `syncTheme` вызывает их
   при смене темы и на первом кадре.
-- [ ] `tests/design.test.js` проверяет правила DESIGN.md §3 для каждой темы.
+- [x] `tests/design.test.js` проверяет правила DESIGN.md §3 для каждой темы.
 
 ### T3. Шрифты и токены CSS
 - [ ] IBM Plex Sans 400/600 и STIX Two Text 400 normal/italic лежат в

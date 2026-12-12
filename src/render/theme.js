@@ -1,5 +1,6 @@
 // Темы оформления: все цвета, материалы, параметры анимаций и света (docs/STYLE.md).
-// Владелец — TZ-A5. Чтобы поменять внешний вид — правь значения здесь.
+// Владелец — TZ-A5 (цвета переведены на OKLCH в TZ-A6). Чтобы поменять внешний вид — правь значения здесь.
+import { oklch } from './color.js';
 
 const ANIM = {
   omegaTau: 0.3, // с — разгон/торможение вращения на экране
@@ -16,46 +17,87 @@ const ANIM = {
   pulseHz: 1.5, // пульс индикатора «встал»
 };
 
+// Цвета задаются в OKLCH (L 0..1, C хрома, H тон°) — см. docs/DESIGN.md §2.2, §3.
+// Три роли цвета: краска (categories), свет (status), чернила (overlay-векторы).
+const GRAPHITE = 255; // тон нейтральных серых «Абстракции»
+const g = (L, a) => oklch(L, 0.006, GRAPHITE, a);
+const BLUE = 258; // тон «Чертежа»
+const bp = (L, C, a) => oklch(L, C, BLUE, a);
+
+/** Пять категорий одной светлоты и хромы — меняется только тон. */
+const cats = (L, C) => ({
+  source: oklch(L, C, 160),
+  transmission: oklch(L, C, 85),
+  consumer: oklch(L, C, 40),
+  logistics: oklch(L, C, 235),
+  storage: oklch(L, C, 300),
+});
+
+const ABSTRACT_TEXT = oklch(0.96, 0.004, 90);
+const ABSTRACT_STALLED = oklch(0.66, 0.22, 27);
+const ABSTRACT_ORE = oklch(0.7, 0.12, 50);
+
+const BLUE_TEXT = oklch(0.95, 0.02, 250);
+const BLUE_STALLED = oklch(0.68, 0.2, 25);
+const BLUE_ORE = oklch(0.8, 0.11, 60);
+
 export const THEMES = {
   abstract: {
     id: 'abstract',
     name: 'Абстракция',
-    bg: '#23252a',
-    ground: { top: '#30333a', line: 'rgba(255,255,255,0.05)', edgeLeft: '#1d1f23', edgeRight: '#18191c', grid: 'dots' },
+    bg: g(0.3),
+    ground: { top: g(0.355), line: oklch(1, 0, 0, 0.07), edgeLeft: g(0.25), edgeRight: g(0.22), grid: 'dots' },
     terrain: {
-      ore: { base: '#30333a', dot: '#d0804f' },
-      river: { base: '#2d5f8f', streak: 'rgba(255,255,255,0.2)' },
-      rock: { top: '#2a2d33', side: '#1c1e22' },
-      dock: { base: '#4a4038', plank: 'rgba(0,0,0,0.22)' },
+      ore: { base: g(0.355), dot: ABSTRACT_ORE },
+      river: { base: oklch(0.5, 0.09, 245), streak: oklch(1, 0, 0, 0.22) },
+      rock: { top: g(0.32), side: g(0.25) },
+      dock: { base: oklch(0.42, 0.03, 60), plank: oklch(0, 0, 0, 0.22) },
     },
     faceShade: { left: 0.86, right: 0.72 },
     materials: {
-      body: { base: '#f0efeb' },
-      body2: { base: '#d6d5d0' },
-      dark: { base: '#454951' },
-      belt: { base: '#4b4f57' },
-      metal: { base: '#c9cbd0' },
-      hole: { base: '#121316' },
-      coal: { base: '#18181a' },
+      body: { base: ABSTRACT_TEXT },
+      body2: { base: oklch(0.86, 0.004, 90) },
+      dark: { base: g(0.42) },
+      belt: { base: g(0.45) },
+      metal: { base: oklch(0.84, 0.006, GRAPHITE) },
+      hole: { base: g(0.16) },
+      coal: { base: oklch(0.17, 0.002, 90) },
       glass: { base: '#ffffff' },
-      fire: { base: '#ff9a3c' },
-      off: { base: '#8e9096' },
+      fire: { base: oklch(0.8, 0.16, 60) },
+      off: { base: g(0.64) },
     },
-    categories: { source: '#4cc38a', transmission: '#f0b429', consumer: '#ef6f4a', logistics: '#4fa3e0', storage: '#a78bfa' },
-    items: { ore: '#d0804f', coal: '#141414', parts: '#f7f7f2' },
-    status: { ok: '#4cd98f', stalled: '#ff4d4d', warn: '#ffb020', off: '#6b6e75' },
-    stroke: { edge: 'rgba(255,255,255,0.55)', edgeWidth: 1, line: 1.6 },
-    overlay: { power: '#ffd84d', velocity: '#4fd1ff', force: '#ff7ad9', torque: '#b7ff4f', label: 'rgba(18,20,24,0.88)', text: '#f2f2ef', inset: 'rgba(18,20,24,0.82)' },
+    categories: cats(0.8, 0.1),
+    items: { ore: ABSTRACT_ORE, coal: oklch(0.17, 0.002, 90), parts: oklch(0.97, 0.004, 90) },
+    status: { ok: oklch(0.8, 0.17, 150), stalled: ABSTRACT_STALLED, warn: oklch(0.85, 0.16, 80), off: g(0.55) },
+    stroke: { edge: oklch(1, 0, 0, 0.55), edgeWidth: 1, line: 1.6 },
+    overlay: {
+      power: oklch(0.9, 0.15, 100),
+      velocity: oklch(0.82, 0.14, 215),
+      force: oklch(0.72, 0.21, 350),
+      torque: oklch(0.87, 0.18, 128),
+      label: g(0.2, 0.9),
+      text: ABSTRACT_TEXT,
+      inset: g(0.2, 0.84),
+      line: oklch(1, 0, 0, 0.18),
+    },
+    ui: {
+      panel: g(0.215, 0.94),
+      line: oklch(1, 0, 0, 0.08),
+      text: ABSTRACT_TEXT,
+      muted: oklch(0.74, 0.008, GRAPHITE),
+      onText: g(0.22),
+      danger: ABSTRACT_STALLED,
+    },
     anim: { ...ANIM },
     light: {
       enabled: true,
       dir: [-0.2, 0.5, 0.85],
-      ambient: 0.64,
+      ambient: 0.66,
       intensity: 0.4,
       tint: [1.0, 0.98, 0.95],
       shadow: 0.28,
       shadowLen: 26,
-      vignette: 0.28,
+      vignette: 0.26,
       resolution: 0.5,
     },
   },
@@ -63,32 +105,49 @@ export const THEMES = {
   blueprint: {
     id: 'blueprint',
     name: 'Чертёж',
-    bg: '#0f1f3a',
-    ground: { top: '#16294a', line: 'rgba(140,190,255,0.14)', edgeLeft: '#0b1830', edgeRight: '#081226', grid: 'lines' },
+    bg: bp(0.26, 0.06),
+    ground: { top: bp(0.31, 0.06), line: oklch(0.8, 0.08, 250, 0.16), edgeLeft: bp(0.22, 0.06), edgeRight: bp(0.19, 0.06), grid: 'lines' },
     terrain: {
-      ore: { base: '#16294a', dot: '#ffb36b' },
-      river: { base: '#1b3f70', streak: 'rgba(160,210,255,0.3)' },
-      rock: { top: '#0f1d38', side: '#081022' },
-      dock: { base: '#2e3a52', plank: 'rgba(0,0,0,0.25)' },
+      ore: { base: bp(0.31, 0.06), dot: BLUE_ORE },
+      river: { base: oklch(0.4, 0.09, 250), streak: oklch(0.88, 0.06, 240, 0.3) },
+      rock: { top: bp(0.24, 0.05), side: bp(0.18, 0.05) },
+      dock: { base: oklch(0.36, 0.03, 260), plank: oklch(0, 0, 0, 0.25) },
     },
     faceShade: { left: 0.84, right: 0.68 },
     materials: {
-      body: { base: '#cfe3ff' },
-      body2: { base: '#a9c7f0' },
-      dark: { base: '#29426b' },
-      belt: { base: '#22385c' },
-      metal: { base: '#e6f1ff' },
-      hole: { base: '#060c18' },
-      coal: { base: '#0b0f18' },
+      body: { base: oklch(0.91, 0.04, 250) },
+      body2: { base: oklch(0.82, 0.06, 250) },
+      dark: { base: bp(0.4, 0.07) },
+      belt: { base: bp(0.36, 0.07) },
+      metal: { base: oklch(0.95, 0.02, 250) },
+      hole: { base: bp(0.14, 0.03) },
+      coal: { base: bp(0.15, 0.02) },
       glass: { base: '#ffffff' },
-      fire: { base: '#ffcf7a' },
-      off: { base: '#5d6f8c' },
+      fire: { base: oklch(0.87, 0.12, 75) },
+      off: { base: bp(0.55, 0.05) },
     },
-    categories: { source: '#5ef2b0', transmission: '#ffd66b', consumer: '#ff8a6b', logistics: '#7cc8ff', storage: '#c3a6ff' },
-    items: { ore: '#ffb36b', coal: '#0b0f18', parts: '#ffffff' },
-    status: { ok: '#5ef2b0', stalled: '#ff5c5c', warn: '#ffd66b', off: '#5d6f8c' },
-    stroke: { edge: 'rgba(220,238,255,0.8)', edgeWidth: 1.2, line: 1.4 },
-    overlay: { power: '#ffe27a', velocity: '#8fe0ff', force: '#ff9be3', torque: '#c8ff7a', label: 'rgba(6,14,30,0.88)', text: '#e8f2ff', inset: 'rgba(6,14,30,0.85)' },
+    categories: cats(0.84, 0.1),
+    items: { ore: BLUE_ORE, coal: bp(0.15, 0.02), parts: '#ffffff' },
+    status: { ok: oklch(0.86, 0.16, 160), stalled: BLUE_STALLED, warn: oklch(0.88, 0.14, 85), off: bp(0.55, 0.05) },
+    stroke: { edge: oklch(0.93, 0.04, 245, 0.8), edgeWidth: 1.2, line: 1.4 },
+    overlay: {
+      power: oklch(0.92, 0.14, 100),
+      velocity: oklch(0.85, 0.13, 210),
+      force: oklch(0.76, 0.19, 345),
+      torque: oklch(0.9, 0.17, 130),
+      label: bp(0.18, 0.05, 0.9),
+      text: BLUE_TEXT,
+      inset: bp(0.18, 0.05, 0.86),
+      line: oklch(0.85, 0.06, 250, 0.22),
+    },
+    ui: {
+      panel: bp(0.2, 0.05, 0.94),
+      line: oklch(0.85, 0.06, 250, 0.12),
+      text: BLUE_TEXT,
+      muted: oklch(0.76, 0.05, 250),
+      onText: bp(0.2, 0.05),
+      danger: BLUE_STALLED,
+    },
     anim: { ...ANIM },
     light: {
       enabled: true,
@@ -103,6 +162,30 @@ export const THEMES = {
     },
   },
 };
+
+/** CSS-переменные интерфейса из темы (docs/DESIGN.md §3). */
+export function themeCssVars(t = active) {
+  const v = {
+    '--bg': t.bg,
+    '--panel': t.ui.panel,
+    '--line': t.ui.line,
+    '--text': t.ui.text,
+    '--muted': t.ui.muted,
+    '--on-text': t.ui.onText,
+    '--danger': t.ui.danger,
+  };
+  for (const [k, c] of Object.entries(t.categories)) v[`--${k}`] = c;
+  for (const k of ['ok', 'stalled', 'warn', 'off']) v[`--${k}`] = t.status[k];
+  for (const k of ['power', 'velocity', 'force', 'torque']) v[`--v-${k}`] = t.overlay[k];
+  return v;
+}
+
+/** Записать переменные темы в :root (только в браузере). */
+export function applyCssVars(t = active) {
+  if (typeof document === 'undefined') return;
+  const st = document.documentElement.style;
+  for (const [k, c] of Object.entries(themeCssVars(t))) st.setProperty(k, c);
+}
 
 const DEFAULT = 'abstract';
 let active = THEMES[DEFAULT];

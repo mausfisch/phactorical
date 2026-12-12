@@ -4,7 +4,7 @@ import { toScreen } from './iso.js';
 import { drawTerrain, drawRock, cellPath } from './terrain.js';
 import { drawTile } from './drawComponents.js';
 import { advanceAnim, animOf, ghosts } from './anim.js';
-import { getTheme, setTheme } from './theme.js';
+import { getTheme, setTheme, themeVersion, applyCssVars } from './theme.js';
 import { paintGlow } from './painter.js';
 import { initLighting, lightingActive, renderLightMap } from './lighting.js';
 import * as overlay from './overlay.js';
@@ -43,6 +43,8 @@ export function makeView(state, W, H, extra = {}) {
   };
 }
 
+let cssThemeVersion = 0;
+
 function syncTheme(state) {
   if (!urlChecked) {
     urlChecked = true;
@@ -55,6 +57,11 @@ function syncTheme(state) {
   if (getTheme().id !== want) {
     const got = setTheme(want);
     state.settings.theme = got.id;
+  }
+  // Интерфейс (CSS) красится той же темой — при первом кадре и при смене (TZ-A6).
+  if (cssThemeVersion !== themeVersion()) {
+    cssThemeVersion = themeVersion();
+    applyCssVars(getTheme());
   }
 }
 
