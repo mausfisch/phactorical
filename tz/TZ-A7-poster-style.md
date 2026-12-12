@@ -196,14 +196,14 @@
   `shape` в теме).
 
 ### T2. Примитивы и дизеринг
-- [ ] `painter.js`: `capsule`, `disc`, `ring`, `arc`, `path`, `dot`, `slab`
+- [x] `painter.js`: `capsule`, `disc`, `ring`, `arc`, `path`, `dot`, `slab`
   в изометрии с поворотом клетки, в цветовом и нормальном проходах. Тест:
   каждый примитив рисуется в фейковый ctx без исключений, `bounds`
   примитива корректен.
-- [ ] `dither.js`: `ditherPattern(level 0..16, color)` возвращает
+- [x] `dither.js`: `ditherPattern(level 0..16, color)` возвращает
   CanvasPattern (кэш по ключу). Тест для Node: функция маски
   `bayer4(level)` даёт ровно `level` закрашенных ячеек из 16.
-- [ ] `grain.js`: `grainTexture(seed)` — детерминированный шум. Тест:
+- [x] `grain.js`: `grainTexture(seed)` — детерминированный шум. Тест:
   одинаковый seed даёт одинаковые байты, среднее ≈ 128 ± 10.
 
 ### T3. Модели без кубов

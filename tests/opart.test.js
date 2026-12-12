@@ -48,3 +48,74 @@ test('opart: energyStep — 0 без потока, 6 на 5 кВт, моното
     prev = s;
   }
 });
+
+// ── T2: примитивы, дизеринг, зерно ──
+import { drawPrims, makeFrame, hull } from '../src/render/painter.js';
+import { bayer4 } from '../src/render/dither.js';
+import { grainBytes } from '../src/render/grain.js';
+
+function fakeCtx() {
+  const calls = [];
+  const target = { calls };
+  return new Proxy(target, {
+    get(t, k) {
+      if (k in t) return t[k];
+      return (...args) => { calls.push(k); return { addColorStop() {} }; };
+    },
+    set(t, k, v) { t[k] = v; return true; },
+  });
+}
+const view = { toScreen: (x, y, z) => ({ sx: (x - y) * 32, sy: (x + y) * 16 - z * 16 }), scale: 1 };
+
+test('opart: новые примитивы рисуются и заливают/обводят', () => {
+  const prev = getTheme().id;
+  setTheme('opart');
+  const F = makeFrame(3, 2, Math.PI / 2);
+  const prims = {
+    capsule: { k: 'capsule', a: [-0.5, 0, 0.3], b: [0.5, 0, 0.3], w: 0.14, h: 0.1, mat: 'e' },
+    disc: { k: 'disc', c: [0, 0, 0.4], r: 0.3, plane: 'u', h: 0.08, mat: 'e+1' },
+    discH: { k: 'disc', c: [0, 0, 0.2], r: 0.3, plane: 'h', h: 0.1, mat: 'e' },
+    ring: { k: 'ring', c: [0, 0, 0.4], r: 0.35, w: 0.03, plane: 'v', ticks: 12, phase: 0.5, mat: 'e+2' },
+    arc: { k: 'arc', c: [0.5, 0.5, 0.3], r: 0.5, a0: Math.PI, a1: 1.5 * Math.PI, w: 0.14, mat: 'e' },
+    path: { k: 'path', pts: [[-0.5, -0.2, 0.05], [0, 0, 0.05], [0.5, 0.2, 0.05]], w: 0.03, mat: 'e+1' },
+    dot: { k: 'dot', c: [0.5, 0, 0.3], r: 0.07, mat: 'pink' },
+    slab: { k: 'slab', u: [-0.4, 0.4], v: [-0.3, 0.3], z: [0, 0.18], r: 0.12, mat: 'e', outline: true },
+  };
+  for (const [name, p] of Object.entries(prims)) {
+    const ctx = fakeCtx();
+    drawPrims(ctx, view, F, [p], { pass: 'color', step: 3 });
+    ok(ctx.calls.includes('fill') || ctx.calls.includes('stroke'), `${name}: ничего не нарисовано (${ctx.calls.join(',')})`);
+  }
+  // хуки нагрузки B8 не ломают отрисовку
+  const ctx = fakeCtx();
+  drawPrims(ctx, view, F, Object.values(prims), { pass: 'color', step: 4, load: { twist: 0.6, heat: 0.7, crack: 0.5, broken: false } });
+  ok(ctx.calls.length > 20);
+  setTheme(prev);
+});
+
+test('opart: выпуклая оболочка', () => {
+  const pts = [{ sx: 0, sy: 0 }, { sx: 2, sy: 0 }, { sx: 1, sy: 1 }, { sx: 2, sy: 2 }, { sx: 0, sy: 2 }, { sx: 1, sy: 0.5 }];
+  const h = hull(pts).map((p) => `${p.sx},${p.sy}`).sort();
+  eq(h, ['0,0', '0,2', '2,0', '2,2']);
+});
+
+test('opart: маска Байера 4×4 — ровно level клеток и вложенность уровней', () => {
+  eq(bayer4(0).filter(Boolean).length, 0);
+  eq(bayer4(16).filter(Boolean).length, 16);
+  for (let l = 0; l < 16; l++) {
+    const a = bayer4(l);
+    const b = bayer4(l + 1);
+    eq(a.filter(Boolean).length, l);
+    ok(a.every((v, i) => !v || b[i]), `уровень ${l} не вложен в ${l + 1}`);
+  }
+});
+
+test('opart: зерно детерминировано, среднее около 128', () => {
+  const a = grainBytes(7, 4096);
+  const b = grainBytes(7, 4096);
+  eq(a.length, 4096);
+  ok(a.every((v, i) => v === b[i]), 'разные байты при одном seed');
+  const mean = a.reduce((s, v) => s + v, 0) / a.length;
+  ok(Math.abs(mean - 128) < 10, `среднее ${mean}`);
+  ok(grainBytes(8, 64).some((v, i) => v !== a[i]), 'seed не влияет');
+});
