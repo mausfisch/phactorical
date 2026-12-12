@@ -1,5 +1,4 @@
-// STUB: заменит TZ-A1
-// Размеры изометрии и палитра (docs/GDD.md §8).
+// Размеры изометрии и палитра (docs/GDD.md §8). Владелец — TZ-A1.
 
 export const TILE_W = 64;
 export const TILE_H = 32;
