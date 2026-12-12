@@ -119,3 +119,15 @@ test('opart: зерно детерминировано, среднее окол�
   ok(Math.abs(mean - 128) < 10, `среднее ${mean}`);
   ok(grainBytes(8, 64).some((v, i) => v !== a[i]), 'seed не влияет');
 });
+
+// ── T4: непрерывные прогоны валов ──
+import { shaftRuns } from '../src/render/runs.js';
+import { mk } from './sim.test.js';
+
+test('opart: Г-цепочка валов с угловым редуктором — 2 капсулы и 1 дуга', () => {
+  const s = mk(3, 2, ['...', '...'], [['shaft', 0, 0, 0], ['shaft', 1, 0, 0], ['bevel', 2, 0, 0], ['shaft', 2, 1, 1]]);
+  const r = shaftRuns(s);
+  eq(r.filter((x) => x.kind === 'capsule').length, 2);
+  eq(r.filter((x) => x.kind === 'arc').length, 1);
+  eq(r.find((x) => x.kind === 'capsule' && x.tiles.length === 2).tiles, ['0,0', '1,0']);
+});

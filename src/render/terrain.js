@@ -105,9 +105,109 @@ function topColor(t, th) {
   return th.ground.top;
 }
 
+/** Контур доски «Оп-арта»: прямые углы и один скруглённый (ближний к зрителю), как панель постера 1. */
+function boardPath(ctx, view, w, h, R) {
+  const s = view.toScreen;
+  const pts = [s(0, 0, 0), s(w, 0, 0)];
+  const r = Math.min(R, w / 2, h / 2);
+  for (let i = 0; i <= 8; i++) {
+    const t = (i / 8) * (Math.PI / 2);
+    pts.push(s(w - r + Math.cos(t) * r, h - r + Math.sin(t) * r, 0));
+  }
+  pts.push(s(0, h, 0));
+  ctx.beginPath();
+  ctx.moveTo(pts[0].sx, pts[0].sy);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].sx, pts[i].sy);
+  ctx.closePath();
+}
+
+/**
+ * Поле «Оп-арта» (TZ-A7 §2.9): плоскость без боковых граней, градиент от чёрного к синему
+ * (постер 1), точки решётки в узлах, волосяная линия раз в 4 клетки, руда — решётка дисков.
+ */
+function drawOpartTerrain(ctx, view, state, th) {
+  const { w, h, terrain } = state.grid;
+  const s = view.toScreen;
+  const time = view.realTime || 0;
+  boardPath(ctx, view, w, h, th.ground.corner || 1.5);
+  const far = s(0, 0, 0);
+  const near = s(w, h, 0);
+  const g = ctx.createLinearGradient ? ctx.createLinearGradient(far.sx, far.sy, near.sx, near.sy) : null;
+  if (g) {
+    g.addColorStop(0, th.ground.far);
+    g.addColorStop(1, th.ground.near);
+  }
+  ctx.fillStyle = g || th.ground.top;
+  ctx.fill();
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const t = terrain[y * w + x];
+      if (t === 'river') {
+        cellPath(ctx, view, x, y, 0);
+        ctx.fillStyle = th.terrain.river.base;
+        ctx.fill();
+        drawRiver(ctx, view, x, y, time, th);
+      } else if (t === 'dock') {
+        cellPath(ctx, view, x, y, 0, 0.04);
+        ctx.fillStyle = th.terrain.dock.base;
+        ctx.fill();
+        drawDock(ctx, view, x, y, th);
+      } else if (t === 'ore') {
+        drawOreOpart(ctx, view, x, y, th, time);
+      }
+    }
+  }
+  // волосяная сетка раз в 4 клетки и точки в узлах
+  ctx.strokeStyle = th.ground.line;
+  ctx.globalAlpha = 0.45;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = 4; x < w; x += 4) {
+    const a = s(x, 0, 0);
+    const b = s(x, h, 0);
+    ctx.moveTo(a.sx, a.sy);
+    ctx.lineTo(b.sx, b.sy);
+  }
+  for (let y = 4; y < h; y += 4) {
+    const a = s(0, y, 0);
+    const b = s(w, y, 0);
+    ctx.moveTo(a.sx, a.sy);
+    ctx.lineTo(b.sx, b.sy);
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = th.ground.line;
+  const r = Math.max(0.9, 1.4 * view.scale);
+  for (let y = 1; y < h; y++) {
+    for (let x = 1; x < w; x++) {
+      const p = s(x, y, 0);
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+/** Руда «Оп-арта»: решётка дисков, по которой бежит слабая волна размера (карта интенсивности, постер 3). */
+function drawOreOpart(ctx, view, x, y, th, time) {
+  ctx.fillStyle = th.terrain.ore.dot;
+  for (const [u, v] of oreDots(x, y)) {
+    const k = 0.85 + 0.15 * Math.sin(time * 1.6 - (x + u + y + v) * 0.9);
+    const r = 0.1 * k * view.scale * 32;
+    const p = view.toScreen(x + u, y + v, 0);
+    ctx.beginPath();
+    ctx.ellipse(p.sx, p.sy, r, r * 0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 /** Плоский слой земли (скалы-блоки рисуются в проходе объектов — drawRock). */
 export function drawTerrain(ctx, view, state) {
   const th = getTheme();
+  if (th.modelSet === 'opart') {
+    if (view.pass !== 'normal') drawOpartTerrain(ctx, view, state, th);
+    return;
+  }
   const normal = view.pass === 'normal';
   const { w, h, terrain } = state.grid;
   // края поля в буфер нормалей не пишем: иначе они «отбрасывают» тени на землю у кромки
@@ -146,6 +246,23 @@ export function drawTerrain(ctx, view, state) {
 export function drawRock(ctx, view, x, y) {
   const th = getTheme();
   const normal = view.pass === 'normal';
+  if (th.modelSet === 'opart') {
+    // скала «Оп-арта» — не куб, а провал: пустота с концентрическими кольцами (постер 3)
+    if (normal) return;
+    cellPath(ctx, view, x, y, 0, 0.06);
+    ctx.fillStyle = th.bg;
+    ctx.fill();
+    ctx.strokeStyle = th.ground.line;
+    ctx.lineWidth = 1;
+    for (const k of [0.32, 0.2]) {
+      const c = view.toScreen(x + 0.5, y + 0.5, 0);
+      const r = k * view.scale * 64;
+      ctx.beginPath();
+      ctx.ellipse(c.sx, c.sy, r * 0.72, r * 0.36, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    return;
+  }
   const s = view.toScreen;
   const z = 0.6;
   ctx.fillStyle = normal ? N_Y : th.terrain.rock.side;
