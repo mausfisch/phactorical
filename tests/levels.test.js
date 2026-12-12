@@ -124,3 +124,8 @@ test('баланс главы 1: эталон проходит, наивное �
   ok(run('ch1', getLevel('ch1').solution, 12).goals[0].done);
   ok(!run('ch1', getLevel('ch1').naive, 12).goals[0].done);
 });
+
+test('баланс главы 2: эталон проходит, наивное — нет', () => {
+  ok(run('ch2', getLevel('ch2').solution, 12).goals[0].done);
+  ok(!run('ch2', getLevel('ch2').naive, 12).goals[0].done);
+});

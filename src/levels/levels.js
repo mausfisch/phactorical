@@ -1,10 +1,13 @@
 // Загрузчик уровней (docs/ARCHITECTURE.md §11). Владелец — TZ-B3.
 import ch1 from './ch1.js';
+import ch2 from './ch2.js';
+import ch3 from './ch3.js';
 import { resetLevelState, emptySim, setTile } from '../state.js';
 import { makeTile } from '../components.js';
 import { onLevelLoaded } from './progression.js';
 
-export const LEVELS = [ch1];
+/** Уровни по порядку; null — глава ещё не готова (её заполнит своё ТЗ). */
+export const LEVELS = [ch1, ch2, ch3];
 
 const TERRAIN = { '.': 'ground', '~': 'river', o: 'ore', '#': 'rock', D: 'dock', S: 'ground', C: 'dock' };
 const PREPLACED = { S: 'storage', C: 'coaldock' };

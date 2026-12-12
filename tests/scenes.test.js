@@ -39,7 +39,7 @@ test('levelScene: вход загружает уровень и снимает �
   eq(s.level.id, 'ch1'); eq(s.grid.w, 10); eq(s.paused, false);
 });
 
-test('levelScene: level_complete → переход дальше (нет следующего уровня → меню)', () => {
+test('levelScene: level_complete → следующая глава', () => {
   const log = [];
   const s = createState();
   registerScene('menu', fakeScene(log, 'menu'));
@@ -47,6 +47,17 @@ test('levelScene: level_complete → переход дальше (нет сле�
   setScene(s, 'level', 'ch1');
   eq(s.scene, 'level');
   s.events.push({ type: 'level_complete', levelId: 'ch1' });
+  levelScene.update(s, 0.016);
+  eq(s.scene, 'level'); eq(s.level.id, 'ch2');
+});
+
+test('levelScene: следующей главы ещё нет → меню', () => {
+  const log = [];
+  const s = createState();
+  registerScene('menu', fakeScene(log, 'menu'));
+  registerScene('level', levelScene);
+  setScene(s, 'level', 'ch2'); // ch2.next = 'ch3', а ch3 пока null
+  s.events.push({ type: 'level_complete', levelId: 'ch2' });
   levelScene.update(s, 0.016);
   eq(s.scene, 'menu');
 });
