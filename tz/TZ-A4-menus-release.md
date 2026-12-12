@@ -64,7 +64,7 @@
   повторов, сохраняет, `state.progress` обновлён,
   `isUnlocked(progress, levelId, order) → boolean`.
 
-- [ ] Шаг 1. Тесты (фейковое хранилище `{data:{}, getItem(k){…}, setItem(k,v){…}}`):
+- [x] Шаг 1. Тесты (фейковое хранилище `{data:{}, getItem(k){…}, setItem(k,v){…}}`):
 
 ```js
 eq(loadProgress(fake()), {completed:[], volume:0.8});
@@ -79,8 +79,8 @@ ok(isUnlocked({completed:[]}, 'ch1', order)); ok(!isUnlocked({completed:[]}, 'ch
 ok(isUnlocked({completed:['ch1','ch2']}, 'ch3', order));
 ```
 
-- [ ] Шаг 2. Падают → реализовать → проходят.
-- [ ] Шаг 3. Коммит `[TZ-A4] T1: сохранение`.
+- [x] Шаг 2. Падают → реализовать → проходят.
+- [x] Шаг 3. Коммит `[TZ-A4] T1: сохранение`.
 
 ### Задача 2: титульный экран и выбор глав
 
