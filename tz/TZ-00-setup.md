@@ -102,7 +102,7 @@ close(deg(Math.PI), 180); close(rad(90), Math.PI/2);
 `defaultParams`, `makeTile`. Поле `mech.eta` — строка-имя константы из
 PHYSICS §1 (или `null` для источников). `desc` — одна строка.
 
-- [ ] Шаг 1. Тесты:
+- [x] Шаг 1. Тесты:
 
 ```js
 const sortP = a => [...a].sort((p,q) => p.dir - q.dir);
@@ -120,8 +120,8 @@ eq(COMPONENTS.storage.placeable, false); eq(COMPONENTS.coaldock.placeable, false
 eq(Object.keys(COMPONENTS).length, 15);
 ```
 
-- [ ] Шаг 2. Убедиться, что падают; реализовать; убедиться, что проходят.
-- [ ] Шаг 3. Коммит `[TZ-00] T3: каталог компонентов`.
+- [x] Шаг 2. Убедиться, что падают; реализовать; убедиться, что проходят.
+- [x] Шаг 3. Коммит `[TZ-00] T3: каталог компонентов`.
 
 ### Задача 4: заглушки всех остальных модулей
 
