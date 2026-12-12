@@ -1,6 +1,7 @@
 // Правила установки, удаления и поворота (чистые функции). Владелец — TZ-A1.
 import { COMPONENTS, makeTile } from '../components.js';
 import { getTile, setTile, getTerrain, inBounds } from '../state.js';
+import { touch } from '../edit/history.js';
 
 const NEEDS = { ore: 'Нужна руда', river: 'Только на реке', dock: 'Только у пристани' };
 
@@ -31,6 +32,7 @@ export function place(state, type, x, y, rot) {
     state.events.push({ type: 'place_denied', x, y, reason: check.reason });
     return false;
   }
+  touch(state, x, y); // история отмены (TZ-A8)
   setTile(state, x, y, makeTile(type, rot));
   state.events.push({ type: 'placed', x, y, tileType: type });
   return true;
@@ -44,6 +46,7 @@ export function remove(state, x, y) {
     state.events.push({ type: 'place_denied', x, y, reason: 'Это часть карты' });
     return false;
   }
+  touch(state, x, y);
   setTile(state, x, y, null);
   if (state.selected && state.selected.x === x && state.selected.y === y) state.selected = null;
   state.events.push({ type: 'removed', x, y, tileType: tile.type });
@@ -54,6 +57,7 @@ export function remove(state, x, y) {
 export function rotate(state, x, y) {
   const tile = getTile(state, x, y);
   if (!tile || tile.locked) return false;
+  touch(state, x, y);
   tile.rot = (tile.rot + 1) % 4;
   state.events.push({ type: 'rotated', x, y });
   return true;
