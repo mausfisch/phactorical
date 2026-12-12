@@ -70,7 +70,7 @@ beltCapacity(v) → кг/с                       // LAMBDA_MAX·v
 pressRate(w) → дет/с                         // w/(2π·STRIKES_PER_PART)
 ```
 
-- [ ] Шаг 1. Тесты:
+- [x] Шаг 1. Тесты:
 
 ```js
 close(leverTorque(200, 0.4, Math.PI/2), 80);
@@ -93,10 +93,10 @@ close(pressRate(10), 0.397887);
 ok(Object.isFrozen(C)); eq(C.TILE_M, 5); eq(C.COALDOCK_RATE, 0.002);
 ```
 
-- [ ] Шаг 2. `node tests/run.js` → падают.
-- [ ] Шаг 3. Реализовать.
-- [ ] Шаг 4. `node tests/run.js` → ✓.
-- [ ] Шаг 5. Коммит `[TZ-B1] T1: механика`.
+- [x] Шаг 2. `node tests/run.js` → падают.
+- [x] Шаг 3. Реализовать.
+- [x] Шаг 4. `node tests/run.js` → ✓.
+- [x] Шаг 5. Коммит `[TZ-B1] T1: механика`.
 
 ### Задача 2: пар и термодинамика
 
