@@ -107,6 +107,12 @@ export function solve(state, dyn = null) {
       status: m ? m.status : (f && f.status) || 'idle',
       rate: f && f.rate != null ? f.rate : 0,
       info: { ...(m ? m.info : {}), ...(f ? f.info : {}) },
+      // динамика (TZ-B6): ускорение, приведённая инерция, потери; k и η пути — для машин (TZ-B7)
+      alpha: m && m.alpha != null ? m.alpha : 0,
+      inertia: m && m.inertia != null ? m.inertia : 0,
+      loss: m && m.loss != null ? m.loss : 0,
+      k: m ? m.k : undefined,
+      eta: m ? m.eta : undefined,
     };
     if (m && m.status === 'ok' && f && f.status) r.status = f.status;
     if (t.type === 'steam') {

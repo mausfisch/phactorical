@@ -177,3 +177,11 @@ test('B6 котёл: предохранительный клапан не даё
   ok(pSat(b.T) <= 10e5 * 1.001, `p = ${pSat(b.T)}`);
   ok(vented > 0);
 });
+
+test('B6 поля динамики доходят до state.sim.tiles: alpha, inertia, loss', () => {
+  const s = runLevel('ch2', 0.3);
+  const vals = Object.values(s.sim.tiles).filter((r) => r.net >= 0);
+  ok(vals.some((r) => r.inertia > 0), 'нет inertia');
+  ok(vals.some((r) => r.alpha > 0), 'нет alpha при разгоне');
+  ok(vals.some((r) => r.loss > 0), 'нет loss');
+});

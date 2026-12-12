@@ -30,6 +30,24 @@ function rectOutline(ctx, view, r, color) {
 
 export function drawEditOverlay(ctx, view, state, realTime = 0) {
   const c = themeColors();
+  // выбранная клетка — часть машины: подсветить всю машину кольцами
+  const sel = state.selected;
+  const ms = (state.sim && state.sim.machines) || [];
+  const m = sel && ms.find((q) => { const k = `${sel.x},${sel.y}`; return q.head === k || q.conv === k || (q.tiles || []).includes(k); });
+  if (m) {
+    for (const k of new Set([...(m.tiles || []), m.conv].filter(Boolean))) {
+      const [x, y] = k.split(',').map(Number);
+      const p = view.toScreen(x + 0.5, y + 0.5, 0.03);
+      const R = 0.56 * 64 * view.scale;
+      ctx.beginPath();
+      ctx.ellipse(p.sx, p.sy, R * 0.72, R * 0.36, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = c.line;
+      ctx.lineWidth = Math.max(1, 1.2 * view.scale);
+      ctx.setLineDash([2, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
   if (state.editSel) {
     const pts = rectOutline(ctx, view, normRect(state.editSel), c.line);
     ctx.fillStyle = c.dot;

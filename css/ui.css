@@ -207,3 +207,9 @@
 #ui > #toasts { top: calc(max(var(--goals-bottom, 160px), var(--side-bottom, 0px)) + var(--gap)); }
 [data-theme="opart"] .side-panel { border-radius: 0 0 20px 0; box-shadow: 0 0 0 1px var(--line) inset; }
 [data-theme="opart"] .bp-btn.on { background: var(--e6); }
+/* карточка машины (TZ-A8 T5) */
+.insp-machine:empty { display: none; }
+.insp-machine-state { font-weight: 600; margin: var(--s1) 0 var(--s2); line-height: 1.35; }
+.insp-machine-state.ok { color: var(--ok); }
+.insp-machine-state.bad { color: var(--text); padding-left: var(--s2); box-shadow: 2px 0 0 var(--danger) inset; }
+.insp-machine .insp-seg-btn { width: 100%; margin-top: var(--s2); background: var(--line); }

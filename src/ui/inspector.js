@@ -7,7 +7,9 @@ import { fmt, fmtPct, fmtPerMin } from '../fmt.js';
 import { getTile, key } from '../state.js';
 import { formulasFor } from '../formulas.js';
 import { drawIcon } from '../render/drawComponents.js';
-import { getPanel } from './panels.js';
+import { getPanel, togglePanel } from './panels.js';
+import { RECIPES, ITEM_NAMES } from '../recipes.js';
+import { copyRegion } from '../edit/selection.js';
 
 const STATUS = {
   ok: 'Работает',
@@ -85,13 +87,47 @@ export function rowsFor(tile, res, state) {
       const t = I.totals || {};
       const k = C.ORE_PER_PART || 2;
       return [['Руда', `${num(r.ore, 'кг/с')} · ${num(t.ore, 'кг')}`], ['Уголь', `${num(r.coal, 'кг/с')} · ${num(t.coal, 'кг')}`],
-        ['Детали', `${perMin((r.parts || 0) / k, 'дет/мин')} · ${num((t.parts || 0) / k, 'шт')}`]];
+        ['Детали', `${perMin((r.parts || 0) / k, 'дет/мин')} · ${num((t.parts || 0) / k, 'шт')}`],
+        ...['plate', 'gear', 'bar'].filter((it) => (r[it] || 0) > 0 || (t[it] || 0) > 0)
+          .map((it) => [ITEM_NAMES[it], `${num(r[it], 'кг/с')} · ${num(t[it], 'кг')}`])];
     }
     case 'coaldock':
       return [['Поставка', num(res ? res.rate : C.COALDOCK_RATE, 'кг/с')]];
+    case 'flywheel':
+      return [['ω', num(w, 'рад/с')], ['Энергия ½Jω²', num(res && res.inertia > 0 ? 0.5 * res.inertia * w * w : NaN, 'Дж')], ['Поток P', num(P, 'Вт')]];
+    case 'crankslider': case 'cam': case 'screw':
+      return [['ω', num(w, 'рад/с')], ['Средний момент', num(M, 'Н·м')], ['P', num(P, 'Вт')]];
     default:
       return [];
   }
+}
+
+/** Динамика (TZ-B6): инерция, угловое ускорение, потери — для деталей на валу. */
+export function dynamicRows(res) {
+  if (!res || !(res.inertia > 0)) return [];
+  const out = [['J (инерция)', num(res.inertia, 'кг·м²')]];
+  if (Math.abs(res.alpha || 0) > 1e-3) out.push(['ε (разгон)', num(res.alpha, 'рад/с²')]);
+  if ((res.loss || 0) > 1e-6) out.push(['Потери', num(res.loss, 'Вт')]);
+  return out;
+}
+
+/** Машина, в которую входит клетка (головка, шток, рычаг или преобразователь). */
+export function machineOf(state, k) {
+  const list = (state.sim && state.sim.machines) || [];
+  return list.find((m) => m.head === k || m.conv === k || (m.tiles || []).includes(k)) || null;
+}
+
+/** Строки карточки машины (TZ-A8 T5): что выдаёт головка и чего не хватает. */
+export function machineRows(m) {
+  const d = m.delivers || {};
+  const rows = [];
+  if (d.F != null) rows.push(['Усилие', num(d.F / 1000, 'кН')]);
+  if (d.E != null) rows.push(['Удар', num(d.E, 'Дж')]);
+  if (d.M != null) rows.push(['Момент на резце', num(d.M, 'Н·м')]);
+  if (d.omega != null) rows.push(['ω привода', num(d.omega, 'рад/с')]);
+  rows.push(['Операций', perMin(m.rate, 'в мин')]);
+  if (d.P != null) rows.push(['Мощность', num(d.P, 'Вт')]);
+  return rows;
 }
 
 // ───────────────────────── DOM ─────────────────────────
@@ -199,6 +235,8 @@ function build(state, x, y, tile) {
   }
   els.table = el('div', 'insp-table');
   root.append(els.table);
+  els.machine = el('div', 'insp-machine');
+  root.append(els.machine);
   els.custom = el('div', 'insp-custom');
   root.append(els.custom);
   els.formulas = el('div', 'insp-formulas');
@@ -246,11 +284,37 @@ function refreshNumbers(state, x, y) {
   dot.style.background = STATUS_COLOR[st] || (st ? 'var(--warn)' : 'var(--muted)');
   els.status.append(dot, el('span', null, statusText(st)));
   els.table.innerHTML = '';
-  for (const [label, value] of rowsFor(tile, res, state)) {
+  for (const [label, value] of [...rowsFor(tile, res, state), ...dynamicRows(res)]) {
     els.table.append(el('div', 'insp-k', label), el('div', 'insp-v', value));
   }
+  renderMachine(state, els.machine, key(x, y));
   const ctx = { tile, res, C, state };
   for (const [f, node] of els.formulaVals || []) node.textContent = f.values(ctx);
+}
+
+/** Карточка машины: рецепт, что выдаёт, узкое место словами и числом, сохранить чертёж. */
+function renderMachine(state, box, k) {
+  box.innerHTML = '';
+  const m = machineOf(state, k);
+  if (!m) return;
+  const r = (m.recipes || [])[0];
+  const rec = r && RECIPES[r.id];
+  box.append(el('div', 'insp-sub', rec ? `Машина: ${rec.name.toLowerCase()}` : 'Машина'));
+  const line = el('div', `insp-machine-state ${r && r.ok ? 'ok' : 'bad'}`);
+  line.textContent = !r ? 'Головке нужен рецепт' : r.ok ? `Работает: ${ITEM_NAMES[rec.input.item].toLowerCase()} → ${ITEM_NAMES[rec.output.item].toLowerCase()}` : r.limit;
+  box.append(line);
+  const t = el('div', 'insp-table');
+  for (const [a, b] of machineRows(m)) t.append(el('div', 'insp-k', a), el('div', 'insp-v', b));
+  box.append(t);
+  const save = el('button', 'insp-seg-btn', 'Сохранить машину как чертёж');
+  save.addEventListener('click', () => {
+    const keys = [...new Set([...(m.tiles || []), m.conv].filter(Boolean))].map((q) => q.split(',').map(Number));
+    const xs = keys.map((q) => q[0]);
+    const ys = keys.map((q) => q[1]);
+    state.blueprintDraft = copyRegion(state, { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) });
+    togglePanel('blueprints', true);
+  });
+  box.append(save);
 }
 
 /** Каждый кадр: следит за выбором, перестраивает при смене, числа — до 10 раз в секунду. */

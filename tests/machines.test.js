@@ -113,3 +113,15 @@ test('B7 потоки: руда идёт в плиту сбоку, пласти�
   close(g.storage.rates.plate, 0.1 * 0.8, 1e-9);
   eq(g.tiles['2,1'].status, 'ok'); // упирается в скорость машины, вход в избытке
 });
+
+test('B7 карточка машины: находится по любой клетке, строки с числами', async () => {
+  const { machineOf, machineRows, dynamicRows } = await import('../src/ui/inspector.js');
+  const s = mk(3, 1, ['~..'], [['waterwheel', 0, 0, 0], ['crankslider', 1, 0, 0], ['ram', 2, 0, 0]]);
+  s.sim = solve(s);
+  const m = machineOf(s, '1,0');
+  ok(m && m.head === '2,0');
+  eq(machineOf(s, '0,0'), null);
+  const rows = machineRows(m);
+  ok(rows.some(([k, v]) => k === 'Усилие' && /кН/.test(v)), JSON.stringify(rows));
+  ok(dynamicRows(s.sim.tiles['0,0']).some(([k]) => k.startsWith('J')));
+});
