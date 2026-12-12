@@ -20,7 +20,7 @@
 
 ## Глобальные ограничения
 
-- Никаких npm-зависимостей; `package.json` = `{"name":"deltav","private":true,"type":"module"}`.
+- Никаких npm-зависимостей; `package.json` = `{"name":"phactorical","private":true,"type":"module"}`.
 - Ни один модуль не трогает DOM на верхнем уровне.
 - Каждая заглушка начинается строкой `// STUB: заменит TZ-XX` с номером
   ТЗ-владельца из ARCHITECTURE §3.
@@ -138,7 +138,7 @@ eq(Object.keys(COMPONENTS).length, 15);
 | `sim/sim.js` (B2) | `step` ничего не делает; `solve` → `emptySim()` |
 | `sim/topology.js`, `mech.js`, `flow.js` (B2) | пустой модуль с комментарием |
 | `sim/steam.js` (B2) | `steamSource` → `{M0:0, w0:1, wCap:Infinity, info:{}}` |
-| `render/renderer.js` (A1) | `draw` заливает фон `COLORS.bg` и пишет по центру «Δv — каркас работает» |
+| `render/renderer.js` (A1) | `draw` заливает фон `COLORS.bg` и пишет по центру «Phactorical — каркас работает» |
 | `render/iso.js`, `camera.js`, `terrain.js`, `drawComponents.js` (A1) | функции-пустышки с правильными именами |
 | `render/overlay.js` (A2), `render/effects.js` (A3) | пустые `draw`/`update`/`spawn` |
 | `input/input.js`, `input/placement.js` (A1) | пустышки; `canPlace` → `{ok:false, reason:'STUB'}` |
@@ -165,7 +165,7 @@ eq(Object.keys(COMPONENTS).length, 15);
 - [ ] Шаг 1. `index.html`: `<canvas id="game">` и над ним
   `<div id="ui">` с пустыми контейнерами `#hud #goals #inspector #palette
   #toasts #modals #menu #rocket-ui`. Подключить 4 css и
-  `<script type="module" src="src/main.js">`. `lang="ru"`, title «Δv».
+  `<script type="module" src="src/main.js">`. `lang="ru"`, title «Phactorical».
 - [ ] Шаг 2. `css/base.css`: сброс, фон `#2b2d31`, канвас на всё окно,
   `#ui` поверх с `pointer-events:none`, дети — `auto`. CSS-переменные
   цветов из GDD §8 (`--bg`, `--panel: rgba(30,32,36,.92)`, `--text:#e8e8e6`,
@@ -185,7 +185,7 @@ eq(Object.keys(COMPONENTS).length, 15);
   `window.__state = state`, цикл кадра, очистка событий.
 - [ ] Шаг 5. `node tests/run.js` → всё ✓.
 - [ ] Шаг 6. Проверка человеком: `python -m http.server 8000`, открыть
-  http://localhost:8000 → серый экран с надписью «Δv — каркас работает»,
+  http://localhost:8000 → серый экран с надписью «Phactorical — каркас работает»,
   в консоли нет ошибок, `__state.scene === 'level'`, `__state.grid.w === 10`.
 - [ ] Шаг 7. Коммит `[TZ-00] T5: страница и цикл`, затем
   `git push`. Сообщить человеку: «Каркас готов, остальные ТЗ можно запускать».

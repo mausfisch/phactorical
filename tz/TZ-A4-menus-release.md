@@ -22,7 +22,7 @@
 
 ## Глобальные ограничения
 
-- Ключ хранилища: `deltav.progress`, значение
+- Ключ хранилища: `phactorical.progress`, значение
   `{"completed":["ch1",…],"volume":0.8}`.
 - Любой доступ к `localStorage` — в `try/catch` (itch.io в iframe,
   приватный режим): при ошибке игра работает без сохранения.
@@ -34,7 +34,7 @@
 
 ## Что проверить особо (Review Focus)
 
-1. Повреждённый JSON в `deltav.progress` → чистый прогресс, без ошибки.
+1. Повреждённый JSON в `phactorical.progress` → чистый прогресс, без ошибки.
 2. `localStorage` бросает исключение → меню работает, ничего не
    сохраняется.
 3. Окно победы показано, игрок выбрал «Остаться» → уровень играется
@@ -61,12 +61,12 @@
 
 ```js
 eq(loadProgress(fake()), {completed:[], volume:0.8});
-const f = fake(); f.setItem('deltav.progress','{bad json'); eq(loadProgress(f).completed, []);
+const f = fake(); f.setItem('phactorical.progress','{bad json'); eq(loadProgress(f).completed, []);
 const thrower = {getItem(){throw new Error('x')}, setItem(){throw new Error('x')}};
 eq(loadProgress(thrower).completed, []); saveProgress({completed:['ch1']}, thrower); // не бросает
 const s = {progress:{completed:[], volume:0.8}}; const g = fake();
 markCompleted(s,'ch1',g); markCompleted(s,'ch1',g); eq(s.progress.completed, ['ch1']);
-eq(JSON.parse(g.getItem('deltav.progress')).completed, ['ch1']);
+eq(JSON.parse(g.getItem('phactorical.progress')).completed, ['ch1']);
 const order = ['ch1','ch2','ch3','rocket'];
 ok(isUnlocked({completed:[]}, 'ch1', order)); ok(!isUnlocked({completed:[]}, 'ch2', order));
 ok(isUnlocked({completed:['ch1','ch2']}, 'ch3', order));
@@ -83,7 +83,7 @@ ok(isUnlocked({completed:['ch1','ch2']}, 'ch3', order));
   контурных шестерён разного размера медленно вращаются в зацеплении
   (скорости по z₁/z₂ — пусть и меню «по физике»), внизу тонкая
   дуга планеты и точка спутника на орбите.
-- [ ] Шаг 2. HTML в `#menu`: заголовок «Δv», подзаголовок
+- [ ] Шаг 2. HTML в `#menu`: заголовок «Phactorical», подзаголовок
   «от рычага до орбиты», кнопки «Играть» (первая непройденная
   глава), «Главы», «Об игре», ползунок громкости (сохраняется).
 - [ ] Шаг 3. «Главы»: 4 карточки — по одной на уровень из `LEVELS`
@@ -129,7 +129,7 @@ ok(isUnlocked({completed:['ch1','ch2']}, 'ch3', order));
 
 - [ ] Шаг 1. `tools/build.sh`: `node tests/run.js` (стоп при провале) →
   проверка `grep -rn "from '/" src` и `src="/` в `index.html` (стоп,
-  если нашлось) → `dist/deltav-jam.zip` с `index.html`, `css/`, `src/`
+  если нашлось) → `dist/phactorical.zip` с `index.html`, `css/`, `src/`
   (без `tests/`, `docs/`, `tz/`).
 - [ ] Шаг 2. `docs/ITCH_PAGE.md`: название, описание в 3 предложения
   (обе темы джема), управление, авторы, настройки itch: Kind of
