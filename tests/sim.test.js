@@ -5,6 +5,7 @@ import { buildMechGraph, mechComponents, buildBelts, itemTarget } from '../src/s
 import { solveMech } from '../src/sim/mech.js';
 import { steamSource } from '../src/sim/steam.js';
 import { solveFlow } from '../src/sim/flow.js';
+import { solve, step } from '../src/sim/sim.js';
 
 const TERRAIN = { '.': 'ground', o: 'ore', '~': 'river', D: 'dock', '#': 'rock' };
 
@@ -156,4 +157,46 @@ test('flow: уголь доходит до паровой машины', () => {
   const s = mk(4, 1, ['D...'], [['coaldock', 0, 0, 0], ['beltdrive', 1, 0, 0], ['belt', 2, 0, 0], ['steam', 3, 0, 0]]);
   const f = solveFlow(s, buildBelts(s), w10);
   close(f.coalIn['3,0'], 0.002);
+});
+
+test('sim: паровая машина сама крутит ленту своей подачи угля', () => {
+  const sS = mk(5, 3, ['.....', 'D....', '.....'], [
+    ['coaldock', 0, 1, 0], ['belt', 1, 1, 0], ['beltdrive', 2, 1, 0], ['steam', 3, 1, 0, { pBar: 4, cutoff: 1 }],
+    ['bevel', 4, 1, 0], ['bevel', 4, 2, 1], ['shaft', 3, 2, 0], ['bevel', 2, 2, 2]]);
+  const r = solve(sS);
+  const net = r.networks.find((n) => n.source === '3,1');
+  close(net.omega, 0.957702); eq(net.status, 'coal_limited'); close(r.tiles['3,1'].info.coalIn, 0.002);
+  ok(r.iterations <= 12);
+  close(r.tiles['3,1'].info.coalNeed, 0.002, 1e-3);
+});
+
+test('sim: у каждого тайла есть полный результат', () => {
+  const r = solve(s1());
+  for (const k of ['0,0', '1,0', '2,0', '3,0']) {
+    const t = r.tiles[k];
+    ok(t && 'net' in t && 'belt' in t && 'omega' in t && 'status' in t && 'rate' in t && 'info' in t && Array.isArray(t.flowDirs), k);
+  }
+  close(r.tiles['2,0'].rate, 0.288920); eq(r.tiles['3,0'].status, 'ok');
+});
+
+test('sim: итоги склада интегрируются по dt', () => {
+  const st = s1();
+  step(st, 0.5); step(st, 0.5);
+  close(st.sim.storage.totals.ore, 0.288920);
+  close(st.sim.tiles['3,0'].info.totals.ore, 0.288920);
+});
+
+test('sim: события только на переходе', () => {
+  const sx = mk(4, 1, ['..o.'], [['crank', 0, 0, 0], ['shaft', 1, 0, 0], ['hoist', 2, 0, 0], ['storage', 3, 0, 0]]);
+  step(sx, 0.1); eq(sx.events.filter((e) => e.type === 'stalled').length, 1);
+  sx.events = []; step(sx, 0.1); eq(sx.events.length, 0);
+  getTile(sx, 0, 0).params = { R: 0.4, alphaDeg: 90 }; step(sx, 0.1);
+  eq(sx.events.map((e) => e.type), ['started']);
+});
+
+test('sim: solve не меняет state и детерминирован', () => {
+  const s = s1();
+  const before = JSON.stringify(s.grid);
+  const a = JSON.stringify(solve(s)); const b = JSON.stringify(solve(s));
+  eq(a, b); eq(JSON.stringify(s.grid), before);
 });
