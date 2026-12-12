@@ -55,7 +55,7 @@ TZ-00 создаёт **все** файлы из списка (часть — з�
 | levels/levels.js, ch1.js, ch2.js, progression.js, src/formulas.js, tests/levels.test.js, tools/balance.mjs | **B3** | A2, A4 |
 | ui/pvDiagram.js, levels/ch3.js, tests/steam.test.js, tools/balance3.mjs | **B4** | A2 |
 | scenes/rocketScene.js, css/rocket.css, tests/rocket.test.js | **B5** | A4 |
-| render/color.js, css/fonts/*, docs/DESIGN.md, tests/color.test.js, tests/design.test.js; дизайн-проход (только вид, без логики) в theme.js, base.css, ui.css, palette.js (стиль), goals.js, toasts.js, hud.js, overlay.js (цвета), terrain.js (руда) | **A6** | все, кто рисует или верстает |
+| render/color.js, css/fonts/*, docs/DESIGN.md, tests/color.test.js, tests/design.test.js; дизайн-проход (только вид, без логики) в theme.js, base.css, ui.css, palette.js (стиль), goals.js, toasts.js, hud.js, inspector.js (цвета статуса), overlay.js (цвета), terrain.js (руда) | **A6** | все, кто рисует или верстает |
 
 ## 4. Координаты и направления (`src/dirs.js`)
 
