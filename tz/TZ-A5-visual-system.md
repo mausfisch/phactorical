@@ -198,14 +198,14 @@ ghosts(state) → [{ tile, x, y, k }]   // k: 1 → 0 за theme.anim.removeDur
 Параметры (длительности, перелёт, амплитуда тряски, высота подъёма,
 постоянная разгона) — только из `theme.anim`.
 
-- [ ] Шаг 1. Тесты: `ease.outBack(0) = 0`, `ease.outBack(1) = 1`,
+- [x] Шаг 1. Тесты: `ease.outBack(0) = 0`, `ease.outBack(1) = 1`,
   максимум `popScale` на [0, dur] > 1, `popScale(dur, dur) = 1`;
   `shortestAngle(0, 3π/2) = −π/2`; после события `placed` у тайла
   `scale < 1` в первый кадр и `= 1` через `popDur`; после `removed`
   `ghosts` содержит тайл, через `removeDur` — пусто; после `rotated`
   угол плавно идёт к новому (через половину `rotDur` — между старым и
   новым).
-- [ ] Шаг 2. Падает → реализовать (перенести `advanceAnim`/`animPhase` из
+- [x] Шаг 2. Падает → реализовать (перенести `advanceAnim`/`animPhase` из
   drawComponents, `animPhase` оставить как псевдоним `animOf`) → проходит.
 - [ ] Шаг 3. Рендер рисует призраки и подъём под курсором.
 - [ ] Шаг 4. Коммит `[TZ-A5] T4: анимации`.
