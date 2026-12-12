@@ -43,7 +43,13 @@ export function solve(state, dyn = null) {
   // модульные станки (TZ-B7): машины статичны по сетке, их средние нагрузки — в решатель валов
   const linGraph = buildLinGraph(state);
   const machinesStatic = findMachines(state, linGraph);
-  let machineLoadMap = machineLoads(machinesStatic);
+  // в динамике головка, которой не хватило энергии, пропускает ход и не грузит вал —
+  // источник успевает раскрутить маховик, и следующий удар проходит (работа рывками)
+  const idle = new Set();
+  if (dyn && dyn.prev && dyn.prev.machines) {
+    for (const m of dyn.prev.machines) if (m.conv && (m.bottleneck === 'energy' || m.bottleneck === 'force')) idle.add(m.conv);
+  }
+  let machineLoadMap = machineLoads(machinesStatic, () => 0, idle);
 
   let coalIn = {};
   let mech;
@@ -56,7 +62,7 @@ export function solve(state, dyn = null) {
     // боёк на кривошипе: энергия удара зависит от ω — уточняем нагрузку по найденной скорости
     if (machinesStatic.some((m) => m.headTile.type === 'hammerhead' && m.convTile && m.convTile.type !== 'cam')) {
       for (let fp = 0; fp < 3; fp++) {
-        machineLoadMap = machineLoads(machinesStatic, (k) => (mech.tiles[k] ? mech.tiles[k].omega : 0));
+        machineLoadMap = machineLoads(machinesStatic, (k) => (mech.tiles[k] ? mech.tiles[k].omega : 0), idle);
         mech = solveMech(state, graph, comps, { coalIn, beltOf, oreDepth, dyn, machineLoads: machineLoadMap });
       }
     }

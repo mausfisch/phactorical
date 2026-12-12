@@ -96,10 +96,11 @@ export function findMachines(state, linGraph) {
 }
 
 /** Средние моменты нагрузки преобразователей и резцов для решателя валов: { key: Н·м }. */
-export function machineLoads(machines, omegaGuess = () => 0) {
+export function machineLoads(machines, omegaGuess = () => 0, idle = new Set()) {
   const loads = {};
   for (const m of machines) {
     if (!m.recipe || !m.conv) continue;
+    if (idle.has(m.conv)) continue; // головка ждёт: маховик копит энергию на удар
     if (m.kind === 'rot') {
       loads[m.conv] = (loads[m.conv] || 0) + m.recipe.needs.M_min;
       continue;
@@ -118,7 +119,7 @@ export function machineLoads(machines, omegaGuess = () => 0) {
 export function evaluateMachines(machines, mechTiles, networks) {
   const netById = new Map(networks.map((n) => [n.id, n]));
   return machines.map((m) => {
-    const res = { id: m.id, tiles: m.tiles, head: m.head, recipes: [], rate: 0, bottleneck: '', delivers: {} };
+    const res = { id: m.id, tiles: m.tiles, head: m.head, conv: m.conv, recipes: [], rate: 0, bottleneck: '', delivers: {} };
     const rec = m.recipe;
     if (!rec) return { ...res, bottleneck: 'recipe' };
     const fail = (bottleneck, limit) => ({ ...res, bottleneck, recipes: [{ id: rec.id, ok: false, margin: 0, limit }] });
