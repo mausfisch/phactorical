@@ -18,7 +18,7 @@
 /
 ├─ index.html  package.json  .gitignore  README.md  AGENTS.md  CLAUDE.md
 ├─ dist/   (создаёт tools/build.sh, в .gitignore)
-├─ docs/   GDD.md  ARCHITECTURE.md  PHYSICS.md  ITCH_PAGE.md
+├─ docs/   GDD.md  ARCHITECTURE.md  PHYSICS.md  STYLE.md  ITCH_PAGE.md
 ├─ tz/     TZ-*.md
 ├─ css/    base.css  ui.css  menu.css  rocket.css
 ├─ src/
@@ -26,6 +26,7 @@
 │  ├─ components.js  physics.js  formulas.js  save.js
 │  ├─ sim/      sim.js  topology.js  mech.js  flow.js  steam.js
 │  ├─ render/   renderer.js  iso.js  camera.js  terrain.js  drawComponents.js  overlay.js  effects.js
+│  │            theme.js  painter.js  anim.js  lighting.js  models/<тип>.js (15 шт.) + models/index.js
 │  ├─ input/    input.js  placement.js
 │  ├─ ui/       ui.js  hud.js  goals.js  inspector.js  toasts.js  panels.js  palette.js  modals.js  pvDiagram.js
 │  ├─ audio/    audio.js
@@ -45,6 +46,7 @@ TZ-00 создаёт **все** файлы из списка (часть — з�
 |---|---|---|
 | index.html, package.json, css/base.css, src/main.js, state.js, fmt.js, dirs.js, scenes/sceneManager.js, scenes/levelScene.js, tests/run.js, tests/lib.js, tests/smoke.test.js, tests/core.test.js, tests/contract.test.js, tests/scenes.test.js | TZ-00 (после — A, правки по согласованию) | все |
 | src/config.js, render/renderer.js, iso.js, camera.js, terrain.js, drawComponents.js, input/*, ui/palette.js, tests/iso.test.js, tests/placement.test.js | **A1** | A2, A3 |
+| render/theme.js, painter.js, anim.js, lighting.js, render/models/*, docs/STYLE.md, tests/theme.test.js, painter.test.js, models.test.js, anim.test.js; после A5 также drawComponents.js, renderer.js, terrain.js | **A5** | все, кто рисует |
 | render/overlay.js, ui/ui.js, hud.js, goals.js, inspector.js, toasts.js, panels.js, css/ui.css | **A2** | B4 (panels) |
 | render/effects.js, audio/audio.js, tests/audio.test.js, tests/effects.test.js | **A3** | — |
 | scenes/menuScene.js, ui/modals.js, src/save.js, css/menu.css, tools/build.sh, docs/ITCH_PAGE.md, tests/save.test.js | **A4** | — |
@@ -94,7 +96,7 @@ state = {
   unlockedFormulas: new Set(),// пишет progression (и сцена ракеты — формулы финала)
   progress: { completed: [], volume: 0.8 },  // save.js
   events: [],                 // очищается main.js в конце кадра
-  settings: { volume: 0.8, muted: false },
+  settings: { volume: 0.8, muted: false, theme: 'abstract', lighting: true },
   ui: {},                     // свободное место UI-модулей (anim-фазы и т.п.)
 };
 Tile = { type: string, rot: 0|1|2|3, params: object, locked?: true }
@@ -298,9 +300,11 @@ deg(rad), rad(deg)
 // render/iso.js (A1)
 toScreen(wx, wy, wz, camera, canvasW, canvasH) → { sx, sy }
 toGrid(sx, sy, camera, canvasW, canvasH)       → { x, y } (целые, плоскость z = 0)
-// render/renderer.js (A1)
+// render/renderer.js (A1, конвейер — A5)
 initRenderer(canvas); draw(ctx, state)
-//   view = { toScreen(wx,wy,wz) → {sx,sy}, scale, time } передаётся в overlay.draw и effects.draw
+//   кадр: цвет мира → (если освещение) буфер нормалей → карта света ×multiply → свечения → overlay.draw → effects.draw
+//   view = { toScreen(wx,wy,wz) → {sx,sy}, scale, time, realTime } передаётся в overlay.draw и effects.draw
+// render/theme.js, painter.js, anim.js, lighting.js, models/ (A5) — API в tz/TZ-A5-visual-system.md и docs/STYLE.md
 // render/drawComponents.js (A1)
 drawTile(ctx, view, tile, x, y, res, t)
 drawIcon(ctx, type, size)                                  // значок компонента для палитры и окон

@@ -23,7 +23,7 @@ export const COMPONENTS = {
     placeOn: ['ground', 'ore'], height: 1.0, placeable: true,
     mech: { ports: { F: 1 }, eta: null }, items: null,
     params: { R: P.R, alphaDeg: P.alphaDeg },
-    desc: 'Рабочий крутит рукоять: момент M = F·R·sin α.',
+    desc: 'Рукоять крутится с силой F: момент M = F·R·sin α.',
   },
   hoist: {
     id: 'hoist', name: 'Шахтный подъёмник', category: 'consumer', chapter: 1,
