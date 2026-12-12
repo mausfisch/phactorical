@@ -142,3 +142,52 @@ export function renderLightMap(normalCanvas, light) {
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   return canvas;
 }
+
+// ── Свечение «Оп-арта» (TZ-A7 §2.11): светится то, что ярко, — через светлоту, а не тени ──
+let q1 = null;
+let q2 = null;
+
+function scratch(c, w, h) {
+  const cv = c || document.createElement('canvas');
+  if (cv.width !== w || cv.height !== h) {
+    cv.width = w;
+    cv.height = h;
+  }
+  return cv;
+}
+
+/**
+ * Свечение по яркости кадра: уменьшить до ¼ и ⅛, «порог» самоумножением (тёмное гаснет,
+ * яркое остаётся), сложить обратно режимом lighter. Работает без WebGL.
+ * @param {CanvasRenderingContext2D} ctx основной контекст (кадр уже нарисован)
+ * @param {number} strength 0…1
+ */
+export function renderGlow(ctx, strength) {
+  if (typeof document === 'undefined' || !strength) return false;
+  const c = ctx.canvas;
+  const w1 = Math.max(1, Math.round(c.width / 4));
+  const h1 = Math.max(1, Math.round(c.height / 4));
+  q1 = scratch(q1, w1, h1);
+  q2 = scratch(q2, Math.max(1, Math.round(w1 / 2)), Math.max(1, Math.round(h1 / 2)));
+  const g1 = q1.getContext('2d');
+  const g2 = q2.getContext('2d');
+  g1.globalCompositeOperation = 'copy';
+  g1.imageSmoothingEnabled = true;
+  g1.drawImage(c, 0, 0, w1, h1);
+  g1.globalCompositeOperation = 'multiply';
+  g1.drawImage(q1, 0, 0);
+  g1.drawImage(q1, 0, 0);
+  g2.globalCompositeOperation = 'copy';
+  g2.imageSmoothingEnabled = true;
+  g2.drawImage(q1, 0, 0, q2.width, q2.height);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = strength * 0.55;
+  ctx.drawImage(q1, 0, 0, c.width, c.height);
+  ctx.globalAlpha = strength * 0.8;
+  ctx.drawImage(q2, 0, 0, c.width, c.height);
+  ctx.restore();
+  return true;
+}

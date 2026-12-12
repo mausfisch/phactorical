@@ -4,9 +4,12 @@ import { toScreen } from './iso.js';
 import { drawTerrain, drawRock, cellPath } from './terrain.js';
 import { drawTile } from './drawComponents.js';
 import { advanceAnim, animOf, ghosts } from './anim.js';
-import { getTheme, setTheme, themeVersion, applyCssVars } from './theme.js';
+import { getTheme, setTheme, themeVersion, applyCssVars, setGrainSource } from './theme.js';
+
+setGrainSource(grainDataURL);
 import { paintGlow } from './painter.js';
-import { initLighting, lightingActive, renderLightMap } from './lighting.js';
+import { initLighting, lightingActive, renderLightMap, renderGlow } from './lighting.js';
+import { paintGrain, grainDataURL } from './grain.js';
 import * as overlay from './overlay.js';
 import * as effects from './effects.js';
 import { canPlace } from '../input/placement.js';
@@ -79,7 +82,8 @@ export function draw(ctx, state) {
   if (!state.level || !state.grid) return;
 
   advanceAnim(state, dt);
-  const lit = lightingActive(state);
+  const glowMode = th.light.mode === 'glow';
+  const lit = !glowMode && lightingActive(state);
   const view = makeView(state, W, H, { flat: lit, glows: lit ? [] : null });
 
   drawWorld(ctx, view, state, true);
@@ -113,6 +117,9 @@ export function draw(ctx, state) {
     for (const g of view.glows) paintGlow(ctx, g);
     ctx.restore();
   }
+  // «Оп-арт»: свечение по яркости и зерно поверх сцены (подписи overlay остаются чёткими)
+  if (glowMode && !(state.settings && state.settings.lighting === false)) renderGlow(ctx, th.light.glow);
+  if (th.grain) paintGrain(ctx, W, H, th.grain);
 
   overlay.draw(ctx, state, makeView(state, W, H));
   effects.draw(ctx, state, makeView(state, W, H));
@@ -147,8 +154,35 @@ function drawWorld(ctx, view, state, withUi) {
   if (withUi) drawToolGhost(ctx, view, state);
 }
 
+/** Кольцо вокруг клетки — подсветка «Оп-арта» вместо ромба-блока (TZ-A7 §2.3). */
+function cellRing(ctx, view, x, y, r, color, width, dash) {
+  const c = view.toScreen(x + 0.5, y + 0.5, 0.02);
+  const R = r * 64 * view.scale;
+  ctx.beginPath();
+  ctx.ellipse(c.sx, c.sy, R * 0.72, R * 0.36, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.setLineDash(dash || []);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
 function drawHighlights(ctx, view, state) {
   const th = getTheme();
+  if (th.modelSet === 'opart') {
+    const hv = state.hover;
+    if (hv && hv.x >= 0 && hv.y >= 0 && hv.x < state.grid.w && hv.y < state.grid.h) {
+      let col = th.energy[3];
+      if (state.tool) col = canPlace(state, state.tool.type, hv.x, hv.y, state.tool.rot).ok ? th.energy[5] : th.accent;
+      cellRing(ctx, view, hv.x, hv.y, 0.62, col, Math.max(1, 1.2 * view.scale), [3, 4]);
+    }
+    const sel = state.selected;
+    if (sel) {
+      const pulse = 0.5 + 0.5 * Math.sin(realTime * Math.PI * 2 * 0.8);
+      cellRing(ctx, view, sel.x, sel.y, 0.66 + 0.04 * pulse, th.energy[6], Math.max(1.5, 2 * view.scale));
+    }
+    return;
+  }
   const hv = state.hover;
   if (hv && hv.x >= 0 && hv.y >= 0 && hv.x < state.grid.w && hv.y < state.grid.h) {
     cellPath(ctx, view, hv.x, hv.y, 0.01, 0.03);

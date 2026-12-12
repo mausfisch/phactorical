@@ -274,14 +274,24 @@ export function themeCssVars(t = active) {
   for (const [k, c] of Object.entries(t.categories)) v[`--${k}`] = c;
   for (const k of ['ok', 'stalled', 'warn', 'off']) v[`--${k}`] = t.status[k];
   for (const k of ['power', 'velocity', 'force', 'torque']) v[`--v-${k}`] = t.overlay[k];
+  if (t.energy) t.energy.forEach((c, i) => { v[`--e${i}`] = c; });
+  if (t.accent) v['--accent'] = t.accent;
   return v;
 }
 
 /** Записать переменные темы в :root (только в браузере). */
 export function applyCssVars(t = active) {
   if (typeof document === 'undefined') return;
-  const st = document.documentElement.style;
-  for (const [k, c] of Object.entries(themeCssVars(t))) st.setProperty(k, c);
+  const root = document.documentElement;
+  root.dataset.theme = t.id; // CSS тем: [data-theme="opart"] …
+  for (const [k, c] of Object.entries(themeCssVars(t))) root.style.setProperty(k, c);
+  if (t.grain && grainUrl) root.style.setProperty('--grain', `url(${grainUrl()})`);
+}
+
+let grainUrl = null;
+/** Источник текстуры зерна для CSS (подключает renderer, чтобы theme.js не зависел от grain.js). */
+export function setGrainSource(fn) {
+  grainUrl = fn;
 }
 
 const DEFAULT = 'opart';

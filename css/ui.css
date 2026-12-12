@@ -141,3 +141,45 @@
 }
 .toast-deny::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
 .toast-deny.in { opacity: 1; transform: translate(-50%, 0); }
+
+/* ── «Оп-арт» (TZ-A7 §2.12): один скруглённый угол к центру экрана, волосяная кромка,
+      зерно на панелях, выбранное — светлая ступень E6, прогресс цели — точки E0→E6 ── */
+.goal-dots { display: none; }
+[data-theme="opart"] .goal-bar { display: none; }
+[data-theme="opart"] .goal-dots { display: flex; gap: 6px; margin-top: var(--s3); }
+[data-theme="opart"] .goal-dots span {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: transparent; box-shadow: 0 0 0 1px var(--e0) inset; transition: background 0.3s;
+}
+[data-theme="opart"] .goal-dots span.on { background: var(--c); box-shadow: none; }
+[data-theme="opart"] .goal-value { color: var(--e6); }
+
+[data-theme="opart"] #hud,
+[data-theme="opart"] #goals,
+[data-theme="opart"] #inspector,
+[data-theme="opart"] .toast,
+[data-theme="opart"] #palette {
+  border-radius: 0;
+  box-shadow: 0 0 0 1px var(--line) inset;
+}
+/* зерно панелей — отдельным слоем с малой прозрачностью, чтобы не шумел текст */
+[data-theme="opart"] #hud::before,
+[data-theme="opart"] #goals::before,
+[data-theme="opart"] .toast::before,
+[data-theme="opart"] #palette::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background-image: var(--grain, none); opacity: 0.06; mix-blend-mode: overlay;
+}
+[data-theme="opart"] #goals,
+[data-theme="opart"] .toast { border-bottom-right-radius: 20px; }
+[data-theme="opart"] #hud,
+[data-theme="opart"] #inspector { border-bottom-left-radius: 20px; }
+[data-theme="opart"] #palette { border-top-left-radius: 20px; }
+[data-theme="opart"] .hud-btn.on,
+[data-theme="opart"] .insp-seg-btn.on { background: var(--e6); color: var(--on-text); }
+[data-theme="opart"] .hud-btn,
+[data-theme="opart"] .insp-seg-btn { border-radius: 999px; }
+[data-theme="opart"] .formula-card { border-radius: 0 0 12px 0; border-color: var(--line); }
+[data-theme="opart"] .insp-range { accent-color: var(--e5); }
+[data-theme="opart"] .insp-dot { box-shadow: none; }
+[data-theme="opart"] .toast { position: relative; }

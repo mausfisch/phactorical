@@ -71,6 +71,7 @@ function beltItems(res, state) {
 function statusRing(ctx, view, x, y, status, t) {
   if (status !== 'stalled' && status !== 'warn') return;
   const th = getTheme();
+  if (th.modelSet === 'opart') return; // «Оп-арт»: о состоянии говорит пульсирующая розовая точка модели
   const s = view.toScreen;
   const i = 0.05;
   const pts = [s(x + i, y + i, 0.02), s(x + 1 - i, y + i, 0.02), s(x + 1 - i, y + 1 - i, 0.02), s(x + i, y + 1 - i, 0.02)];
