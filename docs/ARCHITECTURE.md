@@ -22,25 +22,31 @@
 ├─ tz/     TZ-*.md
 ├─ css/    base.css  ui.css  menu.css  rocket.css  fonts/ (woff2 + лицензии OFL, TZ-A6)
 ├─ src/
-│  ├─ main.js  state.js  config.js  fmt.js  dirs.js
-│  ├─ components.js  physics.js  formulas.js  save.js
+│  ├─ main.js  state.js  config.js  fmt.js  dirs.js  perf.js (A9)
+│  ├─ components.js  physics.js  formulas.js  save.js  materials.js (B6)  recipes.js (B7)
 │  ├─ sim/      sim.js  topology.js  mech.js  flow.js  steam.js
+│  │            dynamics.js (B6)  linear.js  machines.js (B7)  stress.js  thermal.js (B8)
+│  ├─ edit/     history.js  selection.js  blueprints.js (A8)
 │  ├─ render/   renderer.js  iso.js  camera.js  terrain.js  drawComponents.js  overlay.js  effects.js
 │  │            theme.js  color.js  painter.js  anim.js  lighting.js  models/<тип>.js (15 шт.) + models/index.js
+│  │            dither.js  grain.js  runs.js (A7)
 │  ├─ input/    input.js  placement.js
 │  ├─ ui/       ui.js  hud.js  goals.js  inspector.js  toasts.js  panels.js  palette.js  modals.js  pvDiagram.js
+│  │            blueprintsPanel.js  statsPanel.js (A8)  perfOverlay.js (A9)
 │  ├─ audio/    audio.js
-│  ├─ levels/   levels.js  ch1.js  ch2.js  ch3.js  progression.js
+│  ├─ levels/   levels.js  ch1.js  ch2.js  ch3.js  progression.js  sandbox.js (A8)
 │  └─ scenes/   sceneManager.js  levelScene.js  menuScene.js  rocketScene.js
 ├─ tests/  run.js  lib.js  smoke.test.js  *.test.js
-└─ tools/  build.sh  balance.mjs  balance3.mjs
+└─ tools/  build.sh  balance.mjs  balance3.mjs  balance_modules.mjs (B7)  bench.mjs  stress-map.mjs (A9)
 ```
 
 ## 3. Владение файлами
 
 TZ-00 создаёт **все** файлы из списка (часть — заглушками с пометкой
 `// STUB: заменит TZ-XX`), чтобы игра запускалась с первой минуты.
-Дальше файл меняет только владелец.
+Дальше файл меняет только владелец. Более позднее ТЗ той же полосы может
+принять файл, если он указан в его паспорте (строка «Владеет файлами»):
+тогда владелец — оно. ТЗ разных полос чужие файлы не трогают.
 
 | Файл(ы) | Владелец | Кто ещё читает |
 |---|---|---|
@@ -56,6 +62,12 @@ TZ-00 создаёт **все** файлы из списка (часть — з�
 | ui/pvDiagram.js, levels/ch3.js, tests/steam.test.js, tools/balance3.mjs | **B4** | A2 |
 | scenes/rocketScene.js, css/rocket.css, tests/rocket.test.js | **B5** | A4 |
 | render/color.js, css/fonts/*, docs/DESIGN.md, tests/color.test.js, tests/design.test.js; дизайн-проход (только вид, без логики) в theme.js, base.css, ui.css, palette.js (стиль), goals.js, toasts.js, hud.js, inspector.js (цвета статуса), overlay.js (цвета), terrain.js (руда) | **A6** | все, кто рисует или верстает |
+| render/dither.js, grain.js, runs.js; тема `opart`, новые примитивы painter, модели `opart`, свечение; `docs/DESIGN.md` §5; tests/painter.test.js, models.test.js, design.test.js | **A7** | все, кто рисует; B8 (хуки `ctx.load`) |
+| src/materials.js, sim/dynamics.js, tests/dynamics.test.js, energy.test.js; правки physics.js, sim/sim.js, mech.js, steam.js, docs/PHYSICS.md | **B6** | все |
+| src/recipes.js, sim/linear.js, sim/machines.js, tools/balance_modules.mjs, tests/machines.test.js, recipes.test.js; правки components.js, topology.js, flow.js, formulas.js | **B7** | A8 (`state.sim.machines`), A-полоса (модели модулей) |
+| levels/sandbox.js, src/edit/*, ui/blueprintsPanel.js, ui/statsPanel.js, tests/edit.test.js; правки input/*, palette.js, inspector.js (карточка машины), css/ui.css | **A8** | A4 (пункт меню) |
+| sim/stress.js, sim/thermal.js, tests/stress.test.js, thermal.test.js; правки physics.js, materials.js, formulas.js, sim/sim.js | **B8** | A3 (события), A7 (хуки) |
+| src/perf.js, ui/perfOverlay.js, tools/bench.mjs, tools/stress-map.mjs, tests/perf.test.js; правки render/* и sim/* только ради скорости, без изменения результатов | **A9** | — |
 
 ## 4. Координаты и направления (`src/dirs.js`)
 
