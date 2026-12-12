@@ -18,15 +18,15 @@
 /
 ├─ index.html  package.json  .gitignore  README.md  AGENTS.md  CLAUDE.md
 ├─ dist/   (создаёт tools/build.sh, в .gitignore)
-├─ docs/   GDD.md  ARCHITECTURE.md  PHYSICS.md  STYLE.md  ITCH_PAGE.md
+├─ docs/   GDD.md  ARCHITECTURE.md  PHYSICS.md  STYLE.md  DESIGN.md  ITCH_PAGE.md
 ├─ tz/     TZ-*.md
-├─ css/    base.css  ui.css  menu.css  rocket.css
+├─ css/    base.css  ui.css  menu.css  rocket.css  fonts/ (woff2 + лицензии OFL, TZ-A6)
 ├─ src/
 │  ├─ main.js  state.js  config.js  fmt.js  dirs.js
 │  ├─ components.js  physics.js  formulas.js  save.js
 │  ├─ sim/      sim.js  topology.js  mech.js  flow.js  steam.js
 │  ├─ render/   renderer.js  iso.js  camera.js  terrain.js  drawComponents.js  overlay.js  effects.js
-│  │            theme.js  painter.js  anim.js  lighting.js  models/<тип>.js (15 шт.) + models/index.js
+│  │            theme.js  color.js  painter.js  anim.js  lighting.js  models/<тип>.js (15 шт.) + models/index.js
 │  ├─ input/    input.js  placement.js
 │  ├─ ui/       ui.js  hud.js  goals.js  inspector.js  toasts.js  panels.js  palette.js  modals.js  pvDiagram.js
 │  ├─ audio/    audio.js
@@ -55,6 +55,7 @@ TZ-00 создаёт **все** файлы из списка (часть — з�
 | levels/levels.js, ch1.js, ch2.js, progression.js, src/formulas.js, tests/levels.test.js, tools/balance.mjs | **B3** | A2, A4 |
 | ui/pvDiagram.js, levels/ch3.js, tests/steam.test.js, tools/balance3.mjs | **B4** | A2 |
 | scenes/rocketScene.js, css/rocket.css, tests/rocket.test.js | **B5** | A4 |
+| render/color.js, css/fonts/*, docs/DESIGN.md, tests/color.test.js, tests/design.test.js; дизайн-проход (только вид, без логики) в theme.js, base.css, ui.css, palette.js (стиль), goals.js, toasts.js, hud.js, overlay.js (цвета), terrain.js (руда) | **A6** | все, кто рисует или верстает |
 
 ## 4. Координаты и направления (`src/dirs.js`)
 

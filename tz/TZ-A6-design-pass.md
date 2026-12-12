@@ -37,9 +37,9 @@
 - [x] `tests/design.test.js` проверяет правила DESIGN.md §3 для каждой темы.
 
 ### T3. Шрифты и токены CSS
-- [ ] IBM Plex Sans 400/600 и STIX Two Text 400 normal/italic лежат в
+- [x] IBM Plex Sans 400/600 и STIX Two Text 400 normal/italic лежат в
   `css/fonts/`: подмножества latin, cyrillic и greek, лицензии OFL.
-- [ ] `base.css`: `@font-face` с `unicode-range`, переменные шкалы
+- [x] `base.css`: `@font-face` с `unicode-range`, переменные шкалы
   (`--fs-11 … --fs-31`), отступов (`--s1…--s8`) и колонок (`--col: 320px`,
   `--edge: 16px`). Видимый `:focus-visible`, `prefers-reduced-motion`.
 

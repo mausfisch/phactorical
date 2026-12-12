@@ -1,19 +1,74 @@
-/* Базовые стили (TZ-00). Интерфейс уровня — ui.css (A2), меню — menu.css (A4), ракета — rocket.css (B5). */
+/* Базовые стили и токены (TZ-00, токены и шрифты — TZ-A6, docs/DESIGN.md). Интерфейс уровня — ui.css, меню — menu.css, ракета — rocket.css. */
 
+/* Шрифты лежат локально (OFL, css/fonts/LICENSE-*.txt): IBM Plex Sans — интерфейс, STIX Two Text — формулы. */
+@font-face { font-family: 'Plex Sans'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url(fonts/ibm-plex-sans-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Plex Sans'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url(fonts/ibm-plex-sans-cyrillic-400-normal.woff2) format('woff2'); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+@font-face { font-family: 'Plex Sans'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url(fonts/ibm-plex-sans-greek-400-normal.woff2) format('woff2'); unicode-range: U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF; }
+@font-face { font-family: 'Plex Sans'; font-style: normal; font-weight: 600; font-display: swap;
+  src: url(fonts/ibm-plex-sans-latin-600-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Plex Sans'; font-style: normal; font-weight: 600; font-display: swap;
+  src: url(fonts/ibm-plex-sans-cyrillic-600-normal.woff2) format('woff2'); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+@font-face { font-family: 'Plex Sans'; font-style: normal; font-weight: 600; font-display: swap;
+  src: url(fonts/ibm-plex-sans-greek-600-normal.woff2) format('woff2'); unicode-range: U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF; }
+@font-face { font-family: 'STIX Two Text'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url(fonts/stix-two-text-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'STIX Two Text'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url(fonts/stix-two-text-cyrillic-400-normal.woff2) format('woff2'); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+@font-face { font-family: 'STIX Two Text'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url(fonts/stix-two-text-greek-400-normal.woff2) format('woff2'); unicode-range: U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF; }
+@font-face { font-family: 'STIX Two Text'; font-style: italic; font-weight: 400; font-display: swap;
+  src: url(fonts/stix-two-text-latin-400-italic.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'STIX Two Text'; font-style: italic; font-weight: 400; font-display: swap;
+  src: url(fonts/stix-two-text-cyrillic-400-italic.woff2) format('woff2'); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+@font-face { font-family: 'STIX Two Text'; font-style: italic; font-weight: 400; font-display: swap;
+  src: url(fonts/stix-two-text-greek-400-italic.woff2) format('woff2'); unicode-range: U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF; }
+
+/* ── Токены (docs/DESIGN.md §2.3–2.4). Цвета ниже — запасные значения
+      темы «Абстракция»; при запуске их перезаписывает applyCssVars(theme). ── */
 :root {
-  --bg: #2b2d31;
-  --panel: rgba(30, 32, 36, 0.92);
-  --text: #e8e8e6;
-  --muted: #9a9ca1;
-  --source: #4cc38a;
-  --transmission: #f0b429;
-  --consumer: #ef6f4a;
-  --logistics: #4fa3e0;
-  --storage: #a78bfa;
-  --danger: #ff4d4d;
-  --warn: #ffb020;
-  --font-ui: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --font-math: 'Cambria Math', 'STIX Two Math', 'Times New Roman', serif;
+  --bg: #2c2e31;
+  --panel: rgba(24, 26, 28, 0.94);
+  --line: rgba(255, 255, 255, 0.08);
+  --text: #f3f2ef;
+  --muted: #a7abb0;
+  --on-text: #191b1d;
+  --source: #82d2a8;
+  --transmission: #dbb970;
+  --consumer: #f6a88d;
+  --logistics: #7ac8f5;
+  --storage: #c7aff5;
+  --ok: #5edb81;
+  --stalled: #fc4540;
+  --warn: #ffc251;
+  --danger: var(--stalled);
+
+  --font-ui: 'Plex Sans', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-math: 'STIX Two Text', 'Cambria Math', 'STIX Two Math', 'Times New Roman', serif;
+
+  /* шкала 1,25 от 13 px */
+  --fs-11: 11px;
+  --fs-13: 13px;
+  --fs-16: 16px;
+  --fs-20: 20px;
+  --fs-25: 25px;
+  --fs-31: 31px;
+
+  /* модуль 4 px */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s6: 24px;
+  --s8: 32px;
+
+  --edge: 16px; /* поле экрана */
+  --gap: 8px; /* между панелями */
+  --col: 320px; /* ширина боковой колонки */
+  --r-panel: 12px;
+  --r-inner: 8px;
 }
 
 *,
@@ -32,7 +87,10 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 14px;
+  font-size: var(--fs-13);
+  line-height: 1.38;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
   user-select: none;
 }
 
@@ -60,4 +118,39 @@ body {
   position: fixed;
   inset: 0;
   z-index: 10;
+}
+
+/* Горячая клавиша — как клавиша, а не как текст в скобках. */
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 var(--s1);
+  border-radius: 4px;
+  border: 1px solid currentColor;
+  font: 600 var(--fs-11) / 1.45 var(--font-ui);
+  text-align: center;
+  opacity: 0.6;
+}
+
+/* Видимый фокус клавиатуры (Apple HIG: дизайн для всех). */
+button:focus-visible,
+input:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Формулы: настоящий математический набор. */
+.math {
+  font-family: var(--font-math);
+  font-variant-numeric: lining-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
