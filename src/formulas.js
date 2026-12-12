@@ -302,6 +302,71 @@ export const FORMULAS = [
     explain: 'Пустые баки — мёртвый груз. Сбросил ступень — и следующая начинает с лёгкой ракеты.',
     appliesTo: ['rocket'], unlock: { event: 'crash' },
   }),
+  // ── модульные станки (TZ-B7): открываются при первой установке модуля ──
+  def({
+    id: 'crank_slider', chapter: 4, title: 'Кривошип-шатун',
+    html: `${i('F')} = ${i('M')} / (${i('r')}·sin ${i('φ')})`,
+    explain: 'У мёртвой точки sin φ → 0, и та же сила момента превращается в огромное усилие на ползуне. Поэтому прессы давят в конце хода.',
+    appliesTo: ['crankslider', 'ram'], unlock: { event: 'placed', tileType: 'crankslider' },
+    values: (ctx) => {
+      const { r } = p(ctx);
+      const M = ctx.res && ctx.res.torque;
+      need(r, M);
+      return `при φ = 90°: ${fmt(M, 'Н·м')} / ${fmt(r, 'м')} = ${fmt(M / r, 'Н')}`;
+    },
+  }),
+  def({
+    id: 'cam_lift', chapter: 4, title: 'Кулачок и падающий боёк',
+    html: `${i('F')} = ${i('M')}·π / ${i('h')},  ${i('E')} = ${i('m')}·${i('g')}·${i('h')}`,
+    explain: 'Кулачок медленно поднимает боёк на высоту h и отпускает. Падая, боёк отдаёт всю запасённую потенциальную энергию за миг удара.',
+    appliesTo: ['cam', 'hammerhead'], unlock: { event: 'placed', tileType: 'cam' },
+    values: (ctx) => {
+      const { h } = p(ctx);
+      need(h);
+      return `подъём ${fmt(h, 'м')}: боёк 50 кг ударит с ${fmt(50 * ctx.C.G * h, 'Дж')}`;
+    },
+  }),
+  def({
+    id: 'screw_force', chapter: 4, title: 'Винт',
+    html: `${i('F')} = 2π·${i('M')}·${i('η')} / ${i('p')}`,
+    explain: 'За оборот винт проходит всего шаг p, поэтому сила огромна. Если угол подъёма резьбы меньше угла трения, η < ½ и винт держит груз сам — самоторможение.',
+    appliesTo: ['screw', 'ram'], unlock: { event: 'placed', tileType: 'screw' },
+    values: (ctx) => {
+      const { p: pitch } = p(ctx);
+      const M = ctx.res && ctx.res.torque;
+      need(pitch, M);
+      return `шаг ${fmt(pitch, 'м')}, момент ${fmt(M, 'Н·м')}`;
+    },
+  }),
+  def({
+    id: 'lever_rule', chapter: 4, title: 'Золотое правило механики',
+    html: `${i('F')}${sub('2')} = ${i('F')}${sub('1')}·${i('a')}/${i('b')},  ${i('F')}${sub('1')}${i('s')}${sub('1')} = ${i('F')}${sub('2')}${i('s')}${sub('2')}`,
+    explain: 'Выигрываешь в силе — проигрываешь в пути. Работа на входе и выходе одна и та же (без трения).',
+    appliesTo: ['lever2'], unlock: { event: 'placed', tileType: 'lever2' },
+    values: (ctx) => {
+      const { a, b } = p(ctx);
+      need(a, b);
+      return `выигрыш в силе ×${fmt(a / b, '')}, ход ×${fmt(b / a, '')}`;
+    },
+  }),
+  def({
+    id: 'flywheel_energy', chapter: 4, title: 'Энергия маховика',
+    html: `${i('E')} = ½·${i('J')}·${i('ω')}²`,
+    explain: 'Маховик — аккумулятор: слабый источник долго раскручивает его, а он отдаёт энергию за один удар. Отдав ¾ энергии, он теряет половину скорости.',
+    appliesTo: ['flywheel'], unlock: { event: 'placed', tileType: 'flywheel' },
+    values: (ctx) => {
+      const J = ctx.res && ctx.res.inertia;
+      const w = om(ctx);
+      need(J, w);
+      return `½ · ${fmt(J, 'кг·м²')} · (${fmt(w, 'рад/с')})² = ${fmt(0.5 * J * w * w, 'Дж')}`;
+    },
+  }),
+  def({
+    id: 'work_stroke', chapter: 4, title: 'Энергия на рабочий ход',
+    html: `${i('W')} = (${i('M')}${sub('0')} − ${i('M̄')})·${i('φ')} + ¾·½·${i('J')}·${i('ω')}²`,
+    explain: 'За рабочий угол источник даёт не больше момента трогания сверх средней нагрузки, а маховик добавляет свою энергию. Головке хватает — операция идёт.',
+    appliesTo: ['ram', 'hammerhead'], unlock: { event: 'placed', tileType: 'ram' },
+  }),
 ];
 
 const BY_ID = new Map(FORMULAS.map((f) => [f.id, f]));
