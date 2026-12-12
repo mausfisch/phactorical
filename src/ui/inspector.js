@@ -1,5 +1,6 @@
 // Инспектор выбранного компонента: статус, параметры, числа, кастомные блоки, формулы.
 // Владелец — TZ-A2. Чистые помощники (statusText, unlockHint, rowsFor) покрыты tests/ui.test.js.
+import { touch } from '../edit/history.js';
 import { COMPONENTS, defaultParams } from '../components.js';
 import { C } from '../physics.js';
 import { fmt, fmtPct, fmtPerMin } from '../fmt.js';
@@ -129,6 +130,7 @@ function buildParams(container, tile, state, x, y) {
     head.append(val);
     row.append(head);
     const set = (value) => {
+      touch(state, x, y, `param:${x},${y}:${k}`); // история: правки подряд — одно действие
       tile.params = { ...(tile.params || {}), [k]: value };
       state.events.push({ type: 'param_changed', x, y, key: k, value });
     };

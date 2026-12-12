@@ -2,6 +2,7 @@
 // вставка бадьи, режим «Физика» (потоки мощности, моменты, скорости лент). Владелец — TZ-A2.
 // Цвета — theme.overlay (render/theme.js).
 import { getTheme } from './theme.js';
+import { touch } from '../edit/history.js';
 import { getAnchors } from './drawComponents.js';
 import { animOf } from './anim.js';
 import { addPointerHandler } from '../input/input.js';
@@ -43,6 +44,7 @@ export function initOverlay(state) {
       const t = getTile(st, dragging.x, dragging.y);
       const cur = t && t.params && t.params.alphaDeg;
       if (t && cur !== a) {
+        touch(st, dragging.x, dragging.y, `param:${dragging.x},${dragging.y}:alphaDeg`);
         t.params = { ...(t.params || {}), alphaDeg: a };
         st.events.push({ type: 'param_changed', x: dragging.x, y: dragging.y, key: 'alphaDeg', value: a });
       }

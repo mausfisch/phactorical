@@ -149,3 +149,16 @@ test('edit: песочница грузится — 48×32, все детали,
   ok(s.grid.terrain.filter((t) => t === 'ore').length > 40, 'мало руды');
   ok(s.grid.tiles.some((t) => t && t.type === 'storage') && s.grid.tiles.some((t) => t && t.type === 'coaldock'));
 });
+
+test('edit: палитра на много деталей — группы по категориям и поиск', async () => {
+  const { groupTools, GROUPS } = await import('../src/ui/palette.js');
+  const small = ['crank', 'shaft', 'hoist'];
+  eq(groupTools(small, 'source', ''), small, 'малую палитру не делим');
+  const all = Object.keys(COMPONENTS).filter((t) => COMPONENTS[t].placeable);
+  ok(all.length > 9);
+  const src = groupTools(all, 'source', '');
+  ok(src.length > 0 && src.every((t) => COMPONENTS[t].category === 'source'));
+  eq(GROUPS.map((g) => g.id).sort(), ['consumer', 'logistics', 'source', 'storage', 'transmission']);
+  const found = groupTools(all, 'source', 'вал');
+  ok(found.includes('shaft') && found.every((t) => COMPONENTS[t].name.toLowerCase().includes('вал')), JSON.stringify(found));
+});

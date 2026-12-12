@@ -6,7 +6,10 @@ import { panBy, zoomAt, clampCamera, fitCamera } from '../render/camera.js';
 import { place, remove, rotate, lineCells, canPlace } from './placement.js';
 import { getTile } from '../state.js';
 import { toggleMute } from '../audio/audio.js';
-import { initPalette, updatePalette, selectTool } from '../ui/palette.js';
+import { initPalette, updatePalette, selectTool, visibleTools, focusSearch } from '../ui/palette.js';
+import { begin, commit, flush, undo, redo } from '../edit/history.js';
+import { copyRegion, rotateClip, canPaste, paste, removeArea } from '../edit/selection.js';
+import { togglePanel } from '../ui/panels.js';
 
 const LINE_TYPES = new Set(['shaft', 'belt']);
 const PAN_SPEED = 600; // px/с
@@ -59,12 +62,32 @@ const builtin = {
       return true;
     }
     if (ev.button === 2) {
+      if (state.paste) {
+        state.paste = null; // ПКМ отменяет вставку
+        return true;
+      }
       remove(state, hit.gx, hit.gy);
       return true;
     }
     if (ev.button !== 0) return false;
+    // вставка буфера или чертежа: клик ставит, режим остаётся (можно штамповать)
+    if (state.paste) {
+      const o = pasteOrigin(state.paste.clip, hit.gx, hit.gy);
+      if (!paste(state, state.paste.clip, o.x, o.y)) {
+        const bad = canPaste(state, state.paste.clip, o.x, o.y).bad[0];
+        state.events.push({ type: 'place_denied', x: hit.gx, y: hit.gy, reason: bad ? `Не встаёт: ${bad.reason.toLowerCase()}` : 'Буфер пуст' });
+      }
+      return true;
+    }
+    // Shift + перетаскивание — выделение области (TZ-A8)
+    if (ev.shiftKey && !state.tool) {
+      state.editSel = { x0: hit.gx, y0: hit.gy, x1: hit.gx, y1: hit.gy };
+      drag = { kind: 'select' };
+      return true;
+    }
     if (state.tool) {
       const t = state.tool;
+      if (LINE_TYPES.has(t.type)) begin(state, 'line'); // протягивание — одно действие истории
       const placed = place(state, t.type, hit.gx, hit.gy, t.rot);
       if (LINE_TYPES.has(t.type)) {
         drag = { kind: 'line', type: t.type, start: { x: hit.gx, y: hit.gy }, startPlaced: placed, rotated: false, done: new Set([`${hit.gx},${hit.gy}`]) };
@@ -88,6 +111,11 @@ const builtin = {
       clampCamera(state.camera, state.grid);
       return true;
     }
+    if (drag.kind === 'select') {
+      state.editSel.x1 = hit.gx;
+      state.editSel.y1 = hit.gy;
+      return true;
+    }
     if (drag.kind === 'line') {
       const L = lineCells(drag.start.x, drag.start.y, hit.gx, hit.gy);
       if (L.cells.length > 1 && !drag.rotated) {
@@ -107,8 +135,9 @@ const builtin = {
     }
     return false;
   },
-  up() {
+  up(ev, state) {
     const was = !!drag;
+    if (drag && drag.kind === 'line') commit(state);
     drag = null;
     return was;
   },
@@ -127,6 +156,10 @@ function onKeyDown(ev) {
   const tag = ev.target && ev.target.tagName;
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
   const s = stateRef;
+  if ((ev.ctrlKey || ev.metaKey) && editKey(ev, s)) {
+    ev.preventDefault();
+    return;
+  }
   if (PAN_KEYS[ev.code]) {
     held.add(ev.code);
     if (ev.code.startsWith('Arrow')) ev.preventDefault();
@@ -134,16 +167,30 @@ function onKeyDown(ev) {
   }
   switch (ev.code) {
     case 'KeyR':
-      if (s.tool) s.tool.rot = (s.tool.rot + 1) % 4;
+      if (s.paste) s.paste.clip = rotateClip(s.paste.clip);
+      else if (s.tool) s.tool.rot = (s.tool.rot + 1) % 4;
       else if (s.selected) rotate(s, s.selected.x, s.selected.y);
       break;
     case 'Escape':
-      if (s.tool) s.tool = null;
+      if (s.paste) s.paste = null;
+      else if (s.editSel) s.editSel = null;
+      else if (s.tool) s.tool = null;
       else s.selected = null;
       break;
     case 'Delete':
     case 'Backspace':
-      if (s.selected) remove(s, s.selected.x, s.selected.y);
+      if (s.editSel) removeArea(s, s.editSel);
+      else if (s.selected) remove(s, s.selected.x, s.selected.y);
+      break;
+    case 'KeyB':
+      togglePanel('blueprints');
+      break;
+    case 'KeyT':
+      togglePanel('stats');
+      break;
+    case 'Slash':
+      focusSearch();
+      ev.preventDefault();
       break;
     case 'KeyF':
       s.physicsView = !s.physicsView;
@@ -160,9 +207,46 @@ function onKeyDown(ev) {
       break;
     default:
       if (/^Digit[1-9]$/.test(ev.code)) {
-        const type = s.level.palette[Number(ev.code.slice(5)) - 1];
+        const type = visibleTools(s)[Number(ev.code.slice(5)) - 1];
         if (type) selectTool(s, type);
       }
+  }
+}
+
+/** Левый верхний угол вставки: курсор — в центре буфера. */
+export function pasteOrigin(clip, gx, gy) {
+  return { x: gx - Math.floor((clip.w - 1) / 2), y: gy - Math.floor((clip.h - 1) / 2) };
+}
+
+/** Ctrl/Cmd-сочетания песочницы (TZ-A8): отмена, повтор, буфер, чертёж. true — обработано. */
+function editKey(ev, s) {
+  switch (ev.code) {
+    case 'KeyZ':
+      if (ev.shiftKey) redo(s);
+      else undo(s);
+      return true;
+    case 'KeyY':
+      redo(s);
+      return true;
+    case 'KeyC':
+    case 'KeyX':
+      if (!s.editSel) return false;
+      s.clipboard = copyRegion(s, s.editSel);
+      if (ev.code === 'KeyX') removeArea(s, s.editSel);
+      s.editSel = null;
+      return true;
+    case 'KeyV':
+      if (!s.clipboard || !s.clipboard.tiles.length) return false;
+      s.tool = null;
+      s.paste = { clip: s.clipboard };
+      return true;
+    case 'KeyS':
+      if (!s.editSel) return false;
+      s.blueprintDraft = copyRegion(s, s.editSel);
+      togglePanel('blueprints', true);
+      return true;
+    default:
+      return false;
   }
 }
 
@@ -210,6 +294,7 @@ export function update(state) {
   const now = typeof performance !== 'undefined' ? performance.now() : 0;
   const dt = lastT ? Math.min(0.1, (now - lastT) / 1000) : 0;
   lastT = now;
+  flush(state); // всё, что изменилось за кадр, — одно действие истории
   if (state.scene === 'level' && state.level && canvasRef) {
     const { W, H } = screenSize();
     if (fittedGrid !== state.grid) {

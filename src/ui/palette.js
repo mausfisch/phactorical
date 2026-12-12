@@ -26,7 +26,47 @@ const STYLE = `
 #palette .pal-btn canvas { width: 44px; height: 44px; }
 #palette .pal-key { position: absolute; top: var(--s1); left: 6px; font-size: var(--fs-11); color: var(--muted); }
 #palette .pal-name { text-align: center; }
+#palette { flex-direction: column; }
+#palette .pal-row { display: flex; gap: var(--s1); }
+#palette .pal-groups { display: flex; gap: var(--s1); align-items: center; padding: 0 var(--s1) var(--s1); }
+#palette .pal-group { border: 0; border-radius: 999px; padding: 4px 10px; background: transparent; color: var(--muted);
+  font: 600 var(--fs-11) var(--font-ui); cursor: pointer; box-shadow: 0 -2px 0 var(--cat) inset; }
+#palette .pal-group.on { background: var(--line); color: var(--text); }
+#palette .pal-search { margin-left: auto; width: 140px; border: 0; border-radius: 999px; padding: 4px 10px;
+  background: var(--line); color: var(--text); font: var(--fs-11) var(--font-ui); outline: none; }
 `;
+
+// ── Большая палитра (песочница, TZ-A8): группы по категориям и поиск ──
+export const GROUPS = [
+  { id: 'source', name: 'Источники' },
+  { id: 'transmission', name: 'Передачи' },
+  { id: 'consumer', name: 'Станки' },
+  { id: 'logistics', name: 'Логистика' },
+  { id: 'storage', name: 'Склады' },
+];
+const BIG = 9; // больше 9 деталей — палитра делится на группы
+
+/** Детали, видимые в палитре: малая — все; большая — группа или результаты поиска по названию. */
+export function groupTools(palette, group, query) {
+  if (palette.length <= BIG) return palette;
+  const q = (query || '').trim().toLowerCase();
+  if (q) return palette.filter((t) => COMPONENTS[t] && COMPONENTS[t].name.toLowerCase().includes(q));
+  return palette.filter((t) => COMPONENTS[t] && COMPONENTS[t].category === group);
+}
+
+let group = 'source';
+let query = '';
+let searchEl = null;
+
+/** То, на что указывают клавиши 1–9. */
+export function visibleTools(state) {
+  return state && state.level ? groupTools(state.level.palette, group, query) : [];
+}
+
+/** Фокус в поиск палитры (клавиша /). */
+export function focusSearch() {
+  if (searchEl) searchEl.focus();
+}
 
 /** Выбрать инструмент (повторный выбор того же — снять). Поворот сохраняется. */
 export function selectTool(state, type) {
@@ -48,37 +88,89 @@ export function initPalette(state) {
   }
 }
 
+function toolButton(state, type, i) {
+  const def = COMPONENTS[type];
+  const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+  const btn = document.createElement('button');
+  btn.className = 'pal-btn';
+  btn.title = def.desc || def.name;
+  btn.style.setProperty('--cat', `var(--${def.category})`);
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(44 * dpr);
+  cv.height = Math.round(44 * dpr);
+  const c2 = cv.getContext('2d');
+  c2.scale(dpr, dpr);
+  drawIcon(c2, type, 44);
+  const keyEl = document.createElement('span');
+  keyEl.className = 'pal-key';
+  keyEl.textContent = i < 9 ? String(i + 1) : '';
+  const name = document.createElement('span');
+  name.className = 'pal-name';
+  name.textContent = def.name;
+  btn.append(keyEl, cv, name);
+  btn.addEventListener('click', () => {
+    selectTool(state, type);
+    state.events.push({ type: 'ui_click' });
+  });
+  return btn;
+}
+
 function build(state) {
   root.innerHTML = '';
   buttons = [];
-  const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-  state.level.palette.forEach((type, i) => {
-    const def = COMPONENTS[type];
-    if (!def) return;
-    const btn = document.createElement('button');
-    btn.className = 'pal-btn';
-    btn.title = def.desc || def.name;
-    btn.style.setProperty('--cat', `var(--${def.category})`);
-    const cv = document.createElement('canvas');
-    cv.width = Math.round(44 * dpr);
-    cv.height = Math.round(44 * dpr);
-    const c2 = cv.getContext('2d');
-    c2.scale(dpr, dpr);
-    drawIcon(c2, type, 44);
-    const keyEl = document.createElement('span');
-    keyEl.className = 'pal-key';
-    keyEl.textContent = i < 9 ? String(i + 1) : '';
-    const name = document.createElement('span');
-    name.className = 'pal-name';
-    name.textContent = def.name;
-    btn.append(keyEl, cv, name);
-    btn.addEventListener('click', () => {
-      selectTool(state, type);
-      state.events.push({ type: 'ui_click' });
+  const pal = state.level.palette;
+  root.classList.toggle('big', pal.length > BIG);
+  if (pal.length > BIG) {
+    const bar = document.createElement('div');
+    bar.className = 'pal-groups';
+    for (const g of GROUPS) {
+      const n = pal.filter((t) => COMPONENTS[t] && COMPONENTS[t].category === g.id).length;
+      if (!n) continue;
+      const b = document.createElement('button');
+      b.className = `pal-group${g.id === group && !query ? ' on' : ''}`;
+      b.textContent = g.name;
+      b.style.setProperty('--cat', `var(--${g.id})`);
+      b.addEventListener('click', () => {
+        group = g.id;
+        query = '';
+        if (searchEl) searchEl.value = '';
+        build(state);
+      });
+      bar.append(b);
+    }
+    searchEl = document.createElement('input');
+    searchEl.className = 'pal-search';
+    searchEl.placeholder = 'Поиск  /';
+    searchEl.value = query;
+    searchEl.addEventListener('input', () => {
+      query = searchEl.value;
+      const pos = searchEl.selectionStart;
+      build(state);
+      searchEl.focus();
+      searchEl.setSelectionRange(pos, pos);
     });
-    root.appendChild(btn);
-    buttons.push({ type, btn, category: def.category });
+    searchEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        query = '';
+        searchEl.blur();
+        build(state);
+      }
+      e.stopPropagation();
+    });
+    bar.append(searchEl);
+    root.append(bar);
+  } else {
+    searchEl = null;
+  }
+  const row = document.createElement('div');
+  row.className = 'pal-row';
+  groupTools(pal, group, query).forEach((type, i) => {
+    if (!COMPONENTS[type]) return;
+    const btn = toolButton(state, type, i);
+    row.appendChild(btn);
+    buttons.push({ type, btn, category: COMPONENTS[type].category });
   });
+  root.append(row);
 }
 
 export function updatePalette(state) {
