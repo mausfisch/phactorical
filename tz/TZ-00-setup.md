@@ -151,9 +151,9 @@ eq(Object.keys(COMPONENTS).length, 15);
 | `scenes/menuScene.js` (A4) | `enter`: `id = new URLSearchParams(location.search).get('level') || 'ch1'`; `id === 'rocket'` → `setScene(state,'rocket')`, иначе `setScene(state,'level',id)` |
 | `scenes/rocketScene.js` (B5) | `draw` пишет «Ракета: скоро» |
 
-- [ ] Шаг 1. Создать файлы.
-- [ ] Шаг 2. `node tests/run.js` → дымовой тест ✓ для каждого файла.
-- [ ] Шаг 3. Коммит `[TZ-00] T4: заглушки модулей`.
+- [x] Шаг 1. Создать файлы.
+- [x] Шаг 2. `node tests/run.js` → дымовой тест ✓ для каждого файла.
+- [x] Шаг 3. Коммит `[TZ-00] T4: заглушки модулей`.
 
 ### Задача 5: страница, кадр, сцены
 
