@@ -1,22 +1,78 @@
-// STUB: заменит TZ-A1
-// Правила установки, удаления и поворота (чистые функции).
+// Правила установки, удаления и поворота (чистые функции). Владелец — TZ-A1.
+import { COMPONENTS, makeTile } from '../components.js';
+import { getTile, setTile, getTerrain, inBounds } from '../state.js';
 
+const NEEDS = { ore: 'Нужна руда', river: 'Только на реке', dock: 'Только у пристани' };
+
+/**
+ * Можно ли поставить компонент. Проверки идут в порядке из TZ-A1, задача 2.
+ * @returns {{ok:boolean, reason:string}}
+ */
 export function canPlace(state, type, x, y, rot) {
-  return { ok: false, reason: 'STUB' };
+  const def = COMPONENTS[type];
+  if (!inBounds(state, x, y)) return { ok: false, reason: 'За краем карты' };
+  if (!def || !def.placeable) return { ok: false, reason: 'Этот объект нельзя ставить' };
+  const palette = state.level && state.level.palette;
+  if (!palette || !palette.includes(type)) return { ok: false, reason: 'Ещё не открыто' };
+  if (getTile(state, x, y)) return { ok: false, reason: 'Клетка занята' };
+  const terrain = getTerrain(state, x, y);
+  if (terrain === 'rock') return { ok: false, reason: 'Здесь скала' };
+  if (!def.placeOn.includes(terrain)) {
+    const need = def.placeOn.find((t) => NEEDS[t]);
+    return { ok: false, reason: need && def.placeOn.length === 1 ? NEEDS[need] : 'Сюда нельзя' };
+  }
+  return { ok: true, reason: '' };
 }
 
+/** Ставит компонент; при отказе пушит place_denied. */
 export function place(state, type, x, y, rot) {
-  return false;
+  const check = canPlace(state, type, x, y, rot);
+  if (!check.ok) {
+    state.events.push({ type: 'place_denied', x, y, reason: check.reason });
+    return false;
+  }
+  setTile(state, x, y, makeTile(type, rot));
+  state.events.push({ type: 'placed', x, y, tileType: type });
+  return true;
 }
 
+/** Удаляет компонент (кроме заблокированных частей карты). */
 export function remove(state, x, y) {
-  return false;
+  const tile = getTile(state, x, y);
+  if (!tile) return false;
+  if (tile.locked) {
+    state.events.push({ type: 'place_denied', x, y, reason: 'Это часть карты' });
+    return false;
+  }
+  setTile(state, x, y, null);
+  if (state.selected && state.selected.x === x && state.selected.y === y) state.selected = null;
+  state.events.push({ type: 'removed', x, y, tileType: tile.type });
+  return true;
 }
 
+/** Поворачивает компонент на 90° по часовой. */
 export function rotate(state, x, y) {
-  return false;
+  const tile = getTile(state, x, y);
+  if (!tile || tile.locked) return false;
+  tile.rot = (tile.rot + 1) % 4;
+  state.events.push({ type: 'rotated', x, y });
+  return true;
 }
 
+/**
+ * Прямая от (x0,y0) по доминирующей оси до проекции (x1,y1).
+ * @returns {{cells:{x:number,y:number}[], rot:number}} rot — направление движения
+ */
 export function lineCells(x0, y0, x1, y1) {
-  return { cells: [{ x: x0, y: y0 }], rot: 0 };
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const cells = [];
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    const step = dx >= 0 ? 1 : -1;
+    for (let i = 0; i <= Math.abs(dx); i++) cells.push({ x: x0 + i * step, y: y0 });
+    return { cells, rot: step > 0 ? 0 : 2 };
+  }
+  const step = dy > 0 ? 1 : -1;
+  for (let i = 0; i <= Math.abs(dy); i++) cells.push({ x: x0, y: y0 + i * step });
+  return { cells, rot: step > 0 ? 1 : 3 };
 }
