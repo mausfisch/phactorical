@@ -43,7 +43,7 @@ TZ-00 создаёт **все** файлы из списка (часть — з�
 
 | Файл(ы) | Владелец | Кто ещё читает |
 |---|---|---|
-| index.html, package.json, css/base.css, src/main.js, state.js, fmt.js, dirs.js, scenes/sceneManager.js, scenes/levelScene.js, tests/run.js, tests/lib.js, tests/smoke.test.js, tests/core.test.js | TZ-00 (после — A, правки по согласованию) | все |
+| index.html, package.json, css/base.css, src/main.js, state.js, fmt.js, dirs.js, scenes/sceneManager.js, scenes/levelScene.js, tests/run.js, tests/lib.js, tests/smoke.test.js, tests/core.test.js, tests/contract.test.js, tests/scenes.test.js | TZ-00 (после — A, правки по согласованию) | все |
 | src/config.js, render/renderer.js, iso.js, camera.js, terrain.js, drawComponents.js, input/*, ui/palette.js, tests/iso.test.js, tests/placement.test.js | **A1** | A2, A3 |
 | render/overlay.js, ui/ui.js, hud.js, goals.js, inspector.js, toasts.js, panels.js, css/ui.css | **A2** | B4 (panels) |
 | render/effects.js, audio/audio.js, tests/audio.test.js, tests/effects.test.js | **A3** | — |

@@ -162,11 +162,11 @@ eq(Object.keys(COMPONENTS).length, 15);
 владельца), `src/main.js`, `src/scenes/sceneManager.js`,
 `src/scenes/levelScene.js`
 
-- [ ] Шаг 1. `index.html`: `<canvas id="game">` и над ним
+- [x] Шаг 1. `index.html`: `<canvas id="game">` и над ним
   `<div id="ui">` с пустыми контейнерами `#hud #goals #inspector #palette
   #toasts #modals #menu #rocket-ui`. Подключить 4 css и
   `<script type="module" src="src/main.js">`. `lang="ru"`, title «Phactorical».
-- [ ] Шаг 2. `css/base.css`: сброс, фон `#2b2d31`, канвас на всё окно,
+- [x] Шаг 2. `css/base.css`: сброс, фон `#2b2d31`, канвас на всё окно,
   `#ui` поверх с `pointer-events:none`, дети — `auto`. CSS-переменные
   цветов из GDD §8 (`--bg`, `--panel: rgba(30,32,36,.92)`, `--text:#e8e8e6`,
   `--muted:#9a9ca1`, `--source:#4cc38a`, `--transmission:#f0b429`,
@@ -174,17 +174,17 @@ eq(Object.keys(COMPONENTS).length, 15);
   `--danger:#ff4d4d`, `--warn:#ffb020`). Шрифты: интерфейс
   `system-ui, 'Segoe UI', Roboto, sans-serif`; формулы
   `'Cambria Math','STIX Two Math','Times New Roman',serif`.
-- [ ] Шаг 3. `sceneManager.js` и `levelScene.js` ровно по ARCHITECTURE §9
+- [x] Шаг 3. `sceneManager.js` и `levelScene.js` ровно по ARCHITECTURE §9
   (включая обработку `level_complete`: флаг «окно победы уже
   показывали» сбрасывается в `enter`, `markCompleted`, `showWin` с
   `stats`, `onNext`, `onStay`; `next === 'rocket'` значит сцена ракеты).
-- [ ] Шаг 4. `main.js`: канвас под размер окна с учётом
+- [x] Шаг 4. `main.js`: канвас под размер окна с учётом
   `devicePixelRatio`, `createState()`, `state.progress = loadProgress()`,
   регистрация сцен `menu`/`level`/`rocket`, `initRenderer`, `initInput`,
   `initUI`, `initAudio` по первому клику, `setScene(state,'menu')`,
   `window.__state = state`, цикл кадра, очистка событий.
-- [ ] Шаг 5. `node tests/run.js` → всё ✓.
-- [ ] Шаг 6. Проверка человеком: `python -m http.server 8000`, открыть
+- [x] Шаг 5. `node tests/run.js` → всё ✓.
+- [x] Шаг 6. Проверка человеком: `python -m http.server 8000`, открыть
   http://localhost:8000 → серый экран с надписью «Phactorical — каркас работает»,
   в консоли нет ошибок, `__state.scene === 'level'`, `__state.grid.w === 10`.
 - [ ] Шаг 7. Коммит `[TZ-00] T5: страница и цикл`, затем
@@ -192,4 +192,30 @@ eq(Object.keys(COMPONENTS).length, 15);
 
 ## Отчёт агента
 
-_(заполняется агентом)_
+**Сделано (все 5 задач).** Тестовый раннер с автопоиском `tests/*.test.js` и
+дымовым импортом всех файлов `src/`; `dirs.js`, `state.js`, `fmt.js`; полный
+каталог из 15 компонентов с портами и параметрами; заглушки всех модулей с
+именами из ARCHITECTURE §10; `index.html`, `css/*`, `main.js`,
+`sceneManager.js`, `levelScene.js`. Итог: `node tests/run.js` → 79 passed, 0 failed.
+
+**Отклонения от ТЗ:**
+- Добавлен `tests/contract.test.js`: проверяет, что каждый модуль экспортирует
+  имена из ARCHITECTURE §10. Если контракт законно меняется (`[contract]`) —
+  поправьте и этот список.
+- Добавлен `tests/scenes.test.js`: переключение сцен (в том числе переход
+  изнутри `enter`) и переход после `level_complete`.
+- `panBy/zoomAt/clampCamera` — в `render/camera.js`, `toScreen/toGrid/toWorld` —
+  в `render/iso.js` (TZ-A1 не делил их по файлам). A1 может перенести —
+  тогда поправить `contract.test.js`.
+- Заглушка `loadLevel` уже рабочая (разбор карты, склад `locked`, камера по
+  центру) — B3 её перепишет. Если следующего уровня нет, «Дальше» ведёт в меню.
+- `index.html`: пустая иконка (`data:,`), чтобы не было 404 в консоли.
+- `main.js` ловит исключения в кадре и печатает одинаковую ошибку один раз,
+  чтобы игра не замирала.
+
+**Проверено в браузере** (headless Chrome, 1280×720): серый экран с надписью
+«Phactorical — каркас работает», `__state.scene === 'level'`,
+`__state.grid.w === 10`, `?level=rocket` открывает сцену ракеты, ошибок в
+консоли нет.
+
+**Дальше:** можно запускать TZ-A1, TZ-B1, TZ-B2 параллельно.

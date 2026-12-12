@@ -1,9 +1,64 @@
-// Каркас (TZ-00, задача 5 наполнит). Сцена уровня.
+// Сцена уровня: конвейер кадра (docs/ARCHITECTURE.md §9). Владелец — TZ-00.
+import { loadLevel, getLevel } from '../levels/levels.js';
+import * as progression from '../levels/progression.js';
+import * as sim from '../sim/sim.js';
+import * as input from '../input/input.js';
+import * as ui from '../ui/ui.js';
+import * as effects from '../render/effects.js';
+import * as audio from '../audio/audio.js';
+import * as renderer from '../render/renderer.js';
+import { showIntro, showWin } from '../ui/modals.js';
+import { markCompleted } from '../save.js';
+import { setScene } from './sceneManager.js';
+import { fmt, fmtPerMin } from '../fmt.js';
 
-export function enter(state, levelId) {}
+let winShown = false;
+
+export function enter(state, levelId) {
+  winShown = false;
+  loadLevel(state, levelId);
+  state.paused = true;
+  showIntro(state.level, () => {
+    state.paused = false;
+  });
+}
 
 export function exit(state) {}
 
-export function update(state, dt) {}
+export function update(state, dt) {
+  input.update(state);
+  const gdt = state.paused ? 0 : dt * state.speed;
+  state.time += gdt;
+  sim.step(state, gdt);
+  progression.update(state, gdt);
+  ui.update(state);
+  effects.update(state, dt);
+  audio.update(state, dt);
 
-export function draw(ctx, state) {}
+  if (!winShown && state.events.some((e) => e.type === 'level_complete')) {
+    winShown = true;
+    const level = state.level;
+    markCompleted(state, level.id);
+    showWin(level, winStats(state), () => goNext(state, level), () => {});
+  }
+}
+
+export function draw(ctx, state) {
+  renderer.draw(ctx, state);
+}
+
+/** Статистика для окна победы. */
+function winStats(state) {
+  const g = state.goals[0];
+  let achieved = '';
+  if (g) achieved = g.item === 'parts' ? fmtPerMin(g.current, 'дет/мин') : fmt(g.current, 'кг/с');
+  return { achieved, time: state.time, formulas: state.unlockedFormulas.size };
+}
+
+/** Следующий уровень, ракета или меню, если следующего ещё нет. */
+function goNext(state, level) {
+  const next = level.next;
+  if (next === 'rocket') setScene(state, 'rocket');
+  else if (next && getLevel(next)) setScene(state, 'level', next);
+  else setScene(state, 'menu');
+}
