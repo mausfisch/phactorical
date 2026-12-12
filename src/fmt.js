@@ -1,0 +1,54 @@
+// Форматирование чисел для интерфейса. Десятичная запятая, неразрывные пробелы.
+// Разделитель число–единица: U+00A0; разряды: U+202F; минус: U+2212.
+
+const NBSP = ' ';
+const NNBSP = ' ';
+const MINUS = '−';
+
+/**
+ * Число со значащими цифрами и единицей.
+ * @param {number} value
+ * @param {string} [unit]
+ * @param {number} [digits] значащих цифр
+ * @returns {string} напр. fmt(0.96307,'рад/с') → '0,963 рад/с'
+ */
+export function fmt(value, unit = '', digits = 3) {
+  if (Number.isNaN(value) || typeof value !== 'number') return '—';
+  let s;
+  if (value === Infinity) s = '∞';
+  else if (value === -Infinity) s = MINUS + '∞';
+  else if (value === 0) s = '0';
+  else {
+    s = value.toPrecision(digits);
+    if (s.includes('e')) s = String(Number(s));
+    const neg = s.startsWith('-');
+    if (neg) s = s.slice(1);
+    let [int, frac] = s.split('.');
+    if (int.length > 3) int = int.replace(/\B(?=(\d{3})+(?!\d))/g, NNBSP);
+    s = (neg ? MINUS : '') + int + (frac ? ',' + frac : '');
+  }
+  return unit ? s + NBSP + unit : s;
+}
+
+/** Доля → целые проценты: 0.78 → '78 %'. */
+export function fmtPct(x) {
+  if (Number.isNaN(x) || typeof x !== 'number') return '—';
+  if (!Number.isFinite(x)) return fmt(x, '%');
+  const p = Math.round(x * 100);
+  return (p < 0 ? MINUS : '') + Math.abs(p) + NBSP + '%';
+}
+
+/** В секунду → в минуту: fmtPerMin(4/60,'дет/мин') → '4,00 дет/мин'. */
+export function fmtPerMin(perSec, unit) {
+  return fmt(perSec * 60, unit);
+}
+
+/** Радианы → градусы. */
+export function deg(r) {
+  return (r * 180) / Math.PI;
+}
+
+/** Градусы → радианы. */
+export function rad(d) {
+  return (d * Math.PI) / 180;
+}

@@ -65,7 +65,7 @@
 
 **Интерфейсы:** ровно как в ARCHITECTURE §4, §5, §10 (fmt).
 
-- [ ] Шаг 1. Написать `tests/core.test.js`:
+- [x] Шаг 1. Написать `tests/core.test.js`:
 
 ```js
 eq(sideToDir('F',0), 0); eq(sideToDir('B',0), 2); eq(sideToDir('L',0), 3);
@@ -84,14 +84,14 @@ eq(fmtPct(0.78), '78 %'); eq(fmtPerMin(4/60,'дет/мин'), '4,00 дет/м�
 close(deg(Math.PI), 180); close(rad(90), Math.PI/2);
 ```
 
-- [ ] Шаг 2. `node tests/run.js` → тесты core падают (нет модулей).
-- [ ] Шаг 3. Реализовать три модуля. `fmt`: ровно 0 → `'0'`; иначе
+- [x] Шаг 2. `node tests/run.js` → тесты core падают (нет модулей).
+- [x] Шаг 3. Реализовать три модуля. `fmt`: ровно 0 → `'0'`; иначе
   `toPrecision(digits)` → в обычную запись без экспоненты (через
   `Number(...)`, если появилась `e`) → запятая → группировка целой части
   ≥ 1000. Пустая единица — без разделителя. `fmtPct` — целые проценты
   (`Math.round`). `fmtPerMin(perSec, unit)` = `fmt(perSec·60, unit)`.
-- [ ] Шаг 4. `node tests/run.js` → всё ✓.
-- [ ] Шаг 5. Коммит `[TZ-00] T2: dirs, state, fmt`.
+- [x] Шаг 4. `node tests/run.js` → всё ✓.
+- [x] Шаг 5. Коммит `[TZ-00] T2: dirs, state, fmt`.
 
 ### Задача 3: каталог компонентов
 
