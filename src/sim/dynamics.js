@@ -37,6 +37,7 @@ export function tileInertia(tile, beltTiles = 0) {
     J += j;
   }
   if (g.load === 'bucket') J += p.m * p.r * p.r;
+  if (g.load === 'flywheel') J += p.m * p.r * p.r; // обод маховика
   if (g.load === 'belt') J += C.M_LIN_BELT * C.TILE_M * beltTiles * C.R_ROLLER * C.R_ROLLER;
   return J;
 }

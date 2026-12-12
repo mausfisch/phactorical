@@ -13,11 +13,81 @@ const P = {
   z2: { label: 'Зубья ведомой', unit: '', kind: 'select', options: [10, 20, 40, 80], default: 20 },
   pBar: { label: 'Давление котла', unit: 'бар', kind: 'select', options: [2, 4, 6], default: 4 },
   cutoff: { label: 'Отсечка', unit: '', kind: 'range', min: 0.1, max: 1, step: 0.05, default: 1 },
+  // модули станков (TZ-B7)
+  fm: { label: 'Масса обода', unit: 'кг', kind: 'range', min: 50, max: 800, step: 50, default: 300 },
+  fr: { label: 'Радиус маховика', unit: 'м', kind: 'range', min: 0.3, max: 1.6, step: 0.1, default: 1.0 },
+  cr: { label: 'Радиус кривошипа', unit: 'м', kind: 'range', min: 0.05, max: 0.5, step: 0.05, default: 0.15 },
+  ch: { label: 'Подъём кулачка', unit: 'м', kind: 'range', min: 0.1, max: 1.5, step: 0.1, default: 0.5 },
+  sp: { label: 'Шаг винта', unit: 'м', kind: 'range', min: 0.005, max: 0.05, step: 0.005, default: 0.01 },
+  la: { label: 'Плечо силы a', unit: 'м', kind: 'range', min: 0.1, max: 1.0, step: 0.1, default: 0.6 },
+  lb: { label: 'Плечо груза b', unit: 'м', kind: 'range', min: 0.1, max: 1.0, step: 0.1, default: 0.2 },
+  mb: { label: 'Масса бойка', unit: 'кг', kind: 'range', min: 10, max: 400, step: 10, default: 50 },
+  op: { label: 'Операция', unit: '', kind: 'select', options: ['зубья', 'проточка'], default: 'зубья' },
 };
+
+const HEAD_ITEMS = { in: ['L', 'R'], out: 'F' };
 
 const BELT_ITEMS = { in: ['B', 'L', 'R'], out: 'F' };
 
 export const COMPONENTS = {
+  // ── модули станков (TZ-B7): машина собирается из них; рецепт — физический порог ──
+  flywheel: {
+    id: 'flywheel', name: 'Маховик', category: 'transmission', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 1.6, placeable: true,
+    mech: { ports: { F: 1, B: 1 }, eta: 'ETA_SHAFT' }, items: null, lin: null,
+    params: { m: P.fm, r: P.fr },
+    desc: 'Копит энергию E = ½·J·ω² и отдаёт её на пиках нагрузки: слабый источник бьёт сильно.',
+  },
+  crankslider: {
+    id: 'crankslider', name: 'Кривошип-шатун', category: 'transmission', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 0.8, placeable: true,
+    mech: { ports: { B: 1 }, eta: null }, items: null, lin: { in: null, out: 'F' },
+    params: { r: P.cr },
+    desc: 'Вращение → возвратный ход 2r. У мёртвой точки сила F = M/(r·sin φ) огромна.',
+  },
+  cam: {
+    id: 'cam', name: 'Кулачок', category: 'transmission', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 0.8, placeable: true,
+    mech: { ports: { B: 1 }, eta: null }, items: null, lin: { in: null, out: 'F' },
+    params: { h: P.ch },
+    desc: 'Поднимает шток на h за полоборота (F = M·π/h) и отпускает: боёк падает с энергией m·g·h.',
+  },
+  screw: {
+    id: 'screw', name: 'Винт', category: 'transmission', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 0.8, placeable: true,
+    mech: { ports: { B: 1 }, eta: null }, items: null, lin: { in: null, out: 'F' },
+    params: { p: P.sp },
+    desc: 'Медленно, но с огромной силой: F = 2π·M·η/p. Мелкий шаг — самоторможение.',
+  },
+  lever2: {
+    id: 'lever2', name: 'Рычаг', category: 'transmission', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 0.7, placeable: true,
+    mech: null, items: null, lin: { in: 'B', out: 'F' },
+    params: { a: P.la, b: P.lb },
+    desc: 'F₂ = F₁·a/b, ход — наоборот: s₂ = s₁·b/a. Работа сохраняется.',
+  },
+  ram: {
+    id: 'ram', name: 'Плита пресса', category: 'consumer', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 1.2, placeable: true,
+    mech: null, items: HEAD_ITEMS, lin: { in: 'B', out: null },
+    params: {},
+    desc: 'Штамповка руды в пластины: нужно усилие ≥ 40 кН на последних 5 см хода.',
+  },
+  hammerhead: {
+    id: 'hammerhead', name: 'Боёк', category: 'consumer', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 1.4, placeable: true,
+    mech: null, items: HEAD_ITEMS, lin: { in: 'B', out: null },
+    params: { m: P.mb },
+    desc: 'Ковка пластин в детали: нужен удар с энергией ≥ 0,5 кДж.',
+  },
+  bit: {
+    id: 'bit', name: 'Резец', category: 'consumer', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 1.0, placeable: true,
+    mech: { ports: { B: 1 }, eta: null }, items: HEAD_ITEMS, lin: null,
+    params: { op: P.op },
+    desc: 'Резание: «зубья» — момент ≥ 150 Н·м при ω ≥ 3 рад/с, «проточка» — ≥ 80 Н·м при ω ≥ 8 рад/с.',
+  },
+
   crank: {
     id: 'crank', name: 'Ворот', category: 'source', chapter: 1,
     placeOn: ['ground', 'ore'], height: 1.0, placeable: true,
@@ -155,6 +225,19 @@ export function itemPorts(tile) {
   return {
     in: def.items.in.map((s) => sideToDir(s, tile.rot)),
     out: def.items.out ? sideToDir(def.items.out, tile.rot) : null,
+  };
+}
+
+/**
+ * Линейные (возвратно-поступательные) порты тайла (TZ-B7): { in: dir|null, out: dir|null }.
+ * Соединяются только «шток к штоку» с соседней клеткой; в сетях валов не участвуют.
+ */
+export function linPorts(tile) {
+  const def = COMPONENTS[tile.type];
+  if (!def || !def.lin) return { in: null, out: null };
+  return {
+    in: def.lin.in ? sideToDir(def.lin.in, tile.rot) : null,
+    out: def.lin.out ? sideToDir(def.lin.out, tile.rot) : null,
   };
 }
 

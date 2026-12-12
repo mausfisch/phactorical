@@ -359,3 +359,48 @@ export function boilerStep(boiler, Qin, mOut, dt) {
   }
   return { boiler: { ...boiler, T }, Qin: Qin * dt, Qsteam: Es, Qloss: El, Qvent: Ev };
 }
+
+// ── Модули станков (TZ-B7) ──
+
+/** Рабочий угол кривошипа: ползун у мёртвой точки проходит s при r·(1 − cos φ) = s. null — ход больше 2r. */
+export function crankWorkAngle(s, r) {
+  if (!(s >= 0) || !(r > 0) || s > 2 * r) return null;
+  return Math.acos(1 - s / r);
+}
+
+/** Сила на ползуне кривошипно-шатунного механизма (шатун ≫ r): F = M / (r·sin φ) [Н]. */
+export function crankSliderForce(M, r, phi) {
+  return M / (r * Math.max(Math.sin(phi), 1e-6));
+}
+
+/** Кулачок с равномерным подъёмом h за полоборота: dh/dφ = h/π ⇒ F = M·π/h [Н]. */
+export function camForce(M, h) {
+  return (M * Math.PI) / h;
+}
+
+/** КПД винта: η = tg λ / tg(λ + φ), λ = arctg(p/(π·d)), φ = arctg μ. При λ < φ винт самотормозящий (η < ½). */
+export function screwEta(p, d, mu) {
+  const lam = Math.atan(p / (Math.PI * d));
+  const phi = Math.atan(mu);
+  return Math.tan(lam) / Math.tan(lam + phi);
+}
+
+/** Осевая сила винта: F = 2π·M·η / p [Н] (p — шаг, м). */
+export function screwForce(M, p, eta) {
+  return (2 * Math.PI * M * eta) / p;
+}
+
+/** Рычаг: F₂ = F₁·a/b (ход меняется обратно: s₂ = s₁·b/a). */
+export function leverForce(F1, a, b) {
+  return (F1 * a) / b;
+}
+
+/** Энергия удара: E = ½·m·v² [Дж]. */
+export function impactEnergy(m, v) {
+  return 0.5 * m * v * v;
+}
+
+/** Энергия маховика: E = ½·J·ω² [Дж]. */
+export function flywheelEnergy(J, w) {
+  return 0.5 * J * w * w;
+}

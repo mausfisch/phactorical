@@ -47,6 +47,12 @@ export const GEOM = Object.freeze({
   beltdrive: { parts: [{ kind: 'disc', r: 0.15, t: 0.6, mat: 'steel' }], load: 'belt' }, // ведущий ролик + лента
   bridge: { parts: [{ kind: 'rod', d: 0.05, L: 5, mat: 'steel' }] },
   steam: { parts: [{ kind: 'ring', m: 400, r: 1.0 }, { kind: 'rod', d: 0.1, L: 1.5, mat: 'steel' }] }, // маховик машины
+  // модули (TZ-B7)
+  flywheel: { parts: [{ kind: 'rod', d: 0.08, L: 1, mat: 'steel' }], load: 'flywheel' }, // + обод m·r² из параметров
+  crankslider: { parts: [{ kind: 'disc', r: 0.25, t: 0.06, mat: 'cast_iron' }] },
+  cam: { parts: [{ kind: 'disc', r: 0.3, t: 0.08, mat: 'cast_iron' }] },
+  screw: { parts: [{ kind: 'rod', d: 0.05, L: 1, mat: 'steel' }] },
+  bit: { parts: [{ kind: 'rod', d: 0.06, L: 1, mat: 'steel' }, { kind: 'disc', r: 0.1, t: 0.03, mat: 'steel' }] },
 });
 
 /**

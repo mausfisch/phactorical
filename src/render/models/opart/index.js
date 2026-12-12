@@ -14,5 +14,6 @@ import storage from './storage.js';
 import steam from './steam.js';
 import coaldock from './coaldock.js';
 import bridge from './bridge.js';
+import { OPART_MODULES } from './modules.js';
 
-export const OPART_MODELS = { crank, shaft, gearbox, bevel, tee, hoist, waterwheel, drill, belt, beltdrive, press, storage, steam, coaldock, bridge };
+export const OPART_MODELS = { crank, shaft, gearbox, bevel, tee, hoist, waterwheel, drill, belt, beltdrive, press, storage, steam, coaldock, bridge, ...OPART_MODULES };

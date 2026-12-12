@@ -15,9 +15,10 @@ import steam from './steam.js';
 import coaldock from './coaldock.js';
 import bridge from './bridge.js';
 import { OPART_MODELS } from './opart/index.js';
+import { MODULE_MODELS } from './modules.js';
 import { getTheme } from '../theme.js';
 
-export const MODELS = { crank, shaft, gearbox, bevel, tee, hoist, waterwheel, drill, belt, beltdrive, press, storage, steam, coaldock, bridge };
+export const MODELS = { crank, shaft, gearbox, bevel, tee, hoist, waterwheel, drill, belt, beltdrive, press, storage, steam, coaldock, bridge, ...MODULE_MODELS };
 
 const FALLBACK = {
   height: 0.5,
