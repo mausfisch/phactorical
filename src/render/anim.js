@@ -1,6 +1,6 @@
 // Анимации мира: вращение по ω, пружинка, плавный поворот, встряска, подъём, призраки.
 // Все длительности — из theme.anim (docs/STYLE.md). Владелец — TZ-A5.
-import { getTheme } from './theme.js';
+import { getTheme, energyStep } from './theme.js';
 import { key } from '../state.js';
 import { makeTile } from '../components.js';
 import { C } from '../physics.js';
@@ -39,7 +39,7 @@ export function popScale(t, dur) {
 function newEntry(tile) {
   const a = (tile ? tile.rot : 0) * (Math.PI / 2);
   return {
-    tile, phase: 0, w: 0, belt: 0, v: 0, strike: 0, t: 0,
+    tile, phase: 0, w: 0, belt: 0, v: 0, strike: 0, t: 0, es: 0,
     popT: Infinity, scale: 1,
     angle: a, angleFrom: a, angleTo: a, rotT: Infinity,
     shakeT: Infinity, du: 0, dv: 0,
@@ -53,6 +53,15 @@ const DEFAULT = newEntry(null);
  * Продвигает все анимации на dt реальных секунд. Читает события текущего кадра.
  * @param {object} state @param {number} dt
  */
+/** Ступень яркости 0…6, к которой стремится элемент: по мощности, для лент и складов — по потоку. */
+export function targetStep(res) {
+  if (!res) return 0;
+  if (Number.isFinite(res.power) && Math.abs(res.power) > 1e-6) return energyStep(res.power);
+  const v = res.info && res.info.v;
+  if (v > 0 || res.rate > 0) return 3;
+  return 0;
+}
+
 export function advanceAnim(state, dt) {
   const A = getTheme().anim;
   const prev = (state.ui.anim = state.ui.anim || {});
@@ -93,6 +102,7 @@ export function advanceAnim(state, dt) {
   const next = {};
   const { w, h, tiles } = state.grid;
   const kOmega = 1 - Math.exp(-dt / A.omegaTau);
+  const kStep = 1 - Math.exp(-dt / 0.3);
   const kLift = 1 - Math.exp(-dt / A.hoverTau);
   const run = state.paused ? 0 : dt * (state.speed || 1);
   const tileM = C.TILE_M || 5;
@@ -109,6 +119,8 @@ export function advanceAnim(state, dt) {
       const res = state.sim && state.sim.tiles && state.sim.tiles[k];
       const target = res && Number.isFinite(res.omega) ? res.omega : 0;
       e.w += (target - e.w) * kOmega;
+      // ступень яркости «Оп-арта» плавно догоняет мощность (TZ-A7 §2.4)
+      e.es += (targetStep(res) - e.es) * kStep;
       e.phase += Math.min(Math.max(e.w, 0), A.maxSpin) * run;
       const vt = res && res.info && Number.isFinite(res.info.v) ? res.info.v : 0;
       e.v += (vt - e.v) * kOmega;

@@ -14,6 +14,8 @@ import storage from './storage.js';
 import steam from './steam.js';
 import coaldock from './coaldock.js';
 import bridge from './bridge.js';
+import { OPART_MODELS } from './opart/index.js';
+import { getTheme } from '../theme.js';
 
 export const MODELS = { crank, shaft, gearbox, bevel, tee, hoist, waterwheel, drill, belt, beltdrive, press, storage, steam, coaldock, bridge };
 
@@ -23,7 +25,11 @@ const FALLBACK = {
   anchors: () => ({ top: [0, 0, 0.5] }),
 };
 
-/** Модель по типу (неизвестный тип — простой куб). */
+/** Наборы моделей по `theme.modelSet` (TZ-A7): 'opart' — без кубов. */
+const SETS = { opart: OPART_MODELS };
+
+/** Модель по типу в наборе текущей темы (неизвестный тип — простой куб). */
 export function modelFor(type) {
-  return MODELS[type] || FALLBACK;
+  const set = SETS[getTheme().modelSet];
+  return (set && set[type]) || MODELS[type] || FALLBACK;
 }

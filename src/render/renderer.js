@@ -135,11 +135,13 @@ function drawWorld(ctx, view, state, withUi) {
       }
     }
   }
+  // «Оп-арт» растворяет призраки дизерингом (TZ-A7 §2.8), остальные темы — прозрачностью
+  const dither = !!getTheme().modelSet;
   for (const g of ghosts(state)) {
     ctx.save();
-    ctx.globalAlpha = g.k;
+    if (!dither) ctx.globalAlpha = g.k;
     drawTile(ctx, view, g.tile, g.x, g.y, { status: 'ok', omega: 0, info: {} },
-      { tile: g.tile, angle: g.angle, scale: 0.55 + 0.45 * g.k, lift: (1 - g.k) * 0.4, phase: 0, belt: 0, strike: 0, t: 0 }, null);
+      { tile: g.tile, angle: g.angle, scale: 0.55 + 0.45 * g.k, lift: (1 - g.k) * 0.4, phase: 0, belt: 0, strike: 0, t: 0, fade: dither ? g.k : undefined, es: 2 }, null);
     ctx.restore();
   }
   if (withUi) drawToolGhost(ctx, view, state);
@@ -178,10 +180,11 @@ function drawToolGhost(ctx, view, state) {
   if (hv.x < 0 || hv.y < 0 || hv.x >= state.grid.w || hv.y >= state.grid.h) return;
   if (state.grid.tiles[hv.y * state.grid.w + hv.x]) return;
   ctx.save();
-  ctx.globalAlpha = 0.5;
+  const dither = !!getTheme().modelSet;
+  if (!dither) ctx.globalAlpha = 0.5;
   const bob = 0.12 + 0.06 * Math.sin(realTime * 4);
   drawTile(ctx, view, { type: state.tool.type, rot: state.tool.rot, params: {} }, hv.x, hv.y,
     { status: 'ok', omega: 0, info: {} },
-    { tile: true, angle: state.tool.rot * (Math.PI / 2), scale: 1, lift: bob, phase: realTime * 2, belt: realTime, strike: 0, t: realTime }, state);
+    { tile: true, angle: state.tool.rot * (Math.PI / 2), scale: 1, lift: bob, phase: realTime * 2, belt: realTime, strike: 0, t: realTime, fade: dither ? 0.5 : undefined, es: 3 }, state);
   ctx.restore();
 }

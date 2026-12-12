@@ -7,7 +7,7 @@ import { C } from '../physics.js';
 import { getTheme } from './theme.js';
 import { makeFrame, drawPrims } from './painter.js';
 import { modelFor } from './models/index.js';
-import { advanceAnim, animOf } from './anim.js';
+import { advanceAnim, animOf, targetStep } from './anim.js';
 
 export { advanceAnim };
 /** Совместимость с TZ-A1: фазы анимации тайла. */
@@ -100,11 +100,21 @@ export function drawTile(ctx, view, tile, x, y, res, t, state) {
   const params = { ...defaultParams(tile.type), ...(tile.params || {}) };
   const a = animState(t, tile);
   const { status, dim } = statusOf(res, def);
-  const frame = makeFrame(x, y, a.angle, { scale: a.scale ?? 1, lift: a.lift ?? 0, du: a.du || 0, dv: a.dv || 0 });
+  // хуки нагрузки TZ-B8: дрожание сдвигает кадр, остальное применяет painter
+  const load = res && res.load;
+  let du = a.du || 0;
+  let dv = a.dv || 0;
+  if (load && load.vib) {
+    du += Math.sin((a.t || 0) * 61) * load.vib;
+    dv += Math.cos((a.t || 0) * 53) * load.vib;
+  }
+  const frame = makeFrame(x, y, a.angle, { scale: a.scale ?? 1, lift: a.lift ?? 0, du, dv });
   const mctx = { res, status, items: beltItems(res, state), ...beltFeed(tile, x, y, state) };
   if ((view.pass || 'color') === 'color') statusRing(ctx, view, x, y, status, a.t || 0);
+  const step = a.es != null ? a.es : targetStep(res);
   drawPrims(ctx, view, frame, model.prims(params, a, mctx), {
     pass: view.pass || 'color', flat: !!view.flat, dim, category: def.category, status, glows: view.glows,
+    step, t: a.t || 0, fade: a.fade, load,
   });
 }
 
@@ -130,5 +140,6 @@ export function drawIcon(ctx, type, size) {
       sy: size * 0.72 + (((wx - 0.5) + (wy - 0.5)) * 16 - wz * 16) * z,
     }),
   };
-  drawTile(ctx, view, { type, rot: 0, params: defaultParams(type) }, 0, 0, { status: 'ok', omega: 0, info: {} }, 0.9, null);
+  const a = { tile: true, angle: 0, phase: 0.9, belt: 0.14, strike: 0.14, t: 0, scale: 1, lift: 0, du: 0, dv: 0, es: 4 };
+  drawTile(ctx, view, { type, rot: 0, params: defaultParams(type) }, 0, 0, { status: 'ok', omega: 0, info: {} }, a, null);
 }
