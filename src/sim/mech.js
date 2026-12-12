@@ -5,6 +5,7 @@ import {
 import { COMPONENTS, mechPorts, defaultParams } from '../components.js';
 import { getTile } from '../state.js';
 import { steamSource } from './steam.js';
+import { tileInertia, bearingFriction, stepSourced, stepCoast } from './dynamics.js';
 
 const tileAt = (state, k) => {
   const [x, y] = k.split(',').map(Number);
@@ -92,32 +93,15 @@ export function solveMech(state, graph, comps, ctx) {
         tiles[k] = r;
       }
     };
-    if (comp.sources.length === 0) { fail('no_source'); continue; }
+    if (comp.sources.length === 0) {
+      if (!(ctx && ctx.dyn && coast(state, graph, comp, ctx, net, tiles))) fail('no_source');
+      continue;
+    }
     if (comp.sources.length > 1) { fail('conflict'); continue; }
 
     // BFS от источника: k — ω тайла / ω источника, eta — КПД пути до тайла
     const src = comp.sources[0];
-    const kOf = new Map([[src, 1]]);
-    const etaPath = new Map([[src, 1]]);
-    const parent = new Map();
-    const order = [src];
-    let jammed = false;
-    for (let qi = 0; qi < order.length; qi++) {
-      const u = order[qi];
-      const tu = tileAt(state, u);
-      const etaU = u === src ? 1 : etaOf(tu);
-      for (const e of graph.adj.get(u) || []) {
-        const kv = (kOf.get(u) * e.gOut) / e.gIn;
-        if (!kOf.has(e.to)) {
-          kOf.set(e.to, kv);
-          etaPath.set(e.to, etaPath.get(u) * etaU);
-          parent.set(e.to, { from: u, dirOut: e.dirOut });
-          order.push(e.to);
-        } else if (Math.abs(kv - kOf.get(e.to)) > 1e-6 * Math.max(kOf.get(e.to), 1e-9)) {
-          jammed = true;
-        }
-      }
-    }
+    const { kOf, etaPath, parent, order, jammed } = bfsFrom(state, graph, src);
     if (jammed) { fail('jammed'); continue; }
 
     // Приведённая нагрузка и рабочая точка
@@ -133,9 +117,27 @@ export function solveMech(state, graph, comps, ctx) {
     }
     const ch = sourceChar(tileAt(state, src), ctx, src);
     const wChar = operatingPoint(ch.M0, ch.w0, Mref);
-    const omega = Math.min(wChar, ch.wCap);
-    net.M0 = ch.M0; net.w0 = ch.w0; net.wCap = ch.wCap; net.Mref = Mref; net.omega = omega;
+    let omega = Math.min(wChar, ch.wCap);
+    net.M0 = ch.M0; net.w0 = ch.w0; net.wCap = ch.wCap; net.Mref = Mref;
     net.status = wChar === 0 ? 'stalled' : ch.wCap < wChar ? 'coal_limited' : 'ok';
+    // динамика (TZ-B6): приведённая инерция, трение покоя, точный шаг ОДУ
+    const { J, Ms } = reduced(state, order, kOf, etaPath, ctx);
+    net.J = J;
+    net.Msrc = ch.M0 > 0 && ch.w0 > 0 ? ch.M0 * (1 - omega / ch.w0) : 0;
+    net.Mfric = 0;
+    net.alpha = 0;
+    if (ctx && ctx.dyn) {
+      const prevW = prevOmegaOf(ctx, [src], new Map([[src, 1]]));
+      const w0 = coupled(ctx, src, prevW, J, net);
+      const st = stepSourced({ w: w0, M0: ch.M0, w0: ch.w0, Mref, J, Ms, wCap: ch.wCap }, ctx.dyn.dt);
+      omega = st.w;
+      net.alpha = st.alpha;
+      net.Msrc = ch.M0 > 0 && ch.w0 > 0 ? ch.M0 * (1 - omega / ch.w0) : 0;
+      if (st.stuck) net.status = 'stalled';
+      const u = Mref > 0 ? deliveredTorque(loads, kOf) / Mref : 0;
+      net.energy = { src: st.Psrc * ctx.dyn.dt, useful: st.Pout * u * ctx.dyn.dt, loss: st.Pout * (1 - u) * ctx.dyn.dt + (net.couplingLoss || 0) };
+    }
+    net.omega = omega;
     net.Psource = Mref * omega;
 
     // Мощность через тайлы: каждая нагрузка добавляет P·η(тайла)/η(нагрузки) всем предкам
@@ -170,6 +172,9 @@ export function solveMech(state, graph, comps, ctx) {
         flowDirs: [],
         status: net.status,
         info: {},
+        alpha: kOf.get(k) * (net.alpha || 0),
+        inertia: tileInertia(t, (ctx && ctx.beltOf && ctx.beltOf[k]) || 0),
+        loss: k === src || L > 0 ? 0 : P * (1 - etaOf(t)),
       };
       const p = paramsOf(t);
       if (k === src) r.info = ch.info;
@@ -188,4 +193,128 @@ export function solveMech(state, graph, comps, ctx) {
     }
   }
   return { networks, tiles };
+}
+
+/** BFS по сети от тайла src: k (ω тайла / ω src), η пути, родители, порядок, заклинивание. */
+function bfsFrom(state, graph, src) {
+  const kOf = new Map([[src, 1]]);
+  const etaPath = new Map([[src, 1]]);
+  const parent = new Map();
+  const order = [src];
+  let jammed = false;
+  for (let qi = 0; qi < order.length; qi++) {
+    const u = order[qi];
+    const tu = tileAt(state, u);
+    const etaU = u === src ? 1 : etaOf(tu);
+    for (const e of graph.adj.get(u) || []) {
+      const kv = (kOf.get(u) * e.gOut) / e.gIn;
+      if (!kOf.has(e.to)) {
+        kOf.set(e.to, kv);
+        etaPath.set(e.to, etaPath.get(u) * etaU);
+        parent.set(e.to, { from: u, dirOut: e.dirOut });
+        order.push(e.to);
+      } else if (Math.abs(kv - kOf.get(e.to)) > 1e-6 * Math.max(kOf.get(e.to), 1e-9)) {
+        jammed = true;
+      }
+    }
+  }
+  return { kOf, etaPath, parent, order, jammed };
+}
+
+/** Приведённые к опорному тайлу инерция J = Σ Jᵢ·kᵢ²/ηᵢ и трение покоя/скольжения. */
+function reduced(state, order, kOf, etaPath, ctx) {
+  let J = 0;
+  let Ms = 0;
+  let Mk = 0;
+  for (const k of order) {
+    const t = tileAt(state, k);
+    const kk = kOf.get(k);
+    const e = etaPath.get(k);
+    J += (tileInertia(t, (ctx && ctx.beltOf && ctx.beltOf[k]) || 0) * kk * kk) / e;
+    const f = bearingFriction(t);
+    Ms += (f.Ms * kk) / e;
+    Mk += (f.Mk * kk) / e;
+  }
+  return { J, Ms, Mk };
+}
+
+/** Скорость опорного тайла в прошлом тике (по любому тайлу сети с известной ω). */
+function prevOmegaOf(ctx, keys, kOf) {
+  const prev = ctx.dyn.prev && ctx.dyn.prev.tiles;
+  if (!prev) return 0;
+  for (const k of keys) {
+    const r = prev[k];
+    const kk = kOf.get(k);
+    if (r && Number.isFinite(r.omega) && kk > 0) return Math.max(0, r.omega / kk);
+  }
+  return 0;
+}
+
+/**
+ * Изменилась сеть (присоединили или отняли детали): при росте J сохраняется момент
+ * импульса (J₁ω₁ = J₂ω₂, энергия удара уходит в потери), при уменьшении — ω та же,
+ * кинетическая энергия отнятых деталей уходит вместе с ними (тоже в потери учёта).
+ */
+function coupled(ctx, key, w, J, net) {
+  net.couplingLoss = 0;
+  const prevNets = (ctx.dyn.prev && ctx.dyn.prev.networks) || [];
+  const pn = prevNets.find((n) => n.source === key || (n.tiles && n.tiles[0] === key));
+  const Jp = pn && pn.J;
+  if (!(Jp > 0) || !(J > 0) || Math.abs(Jp - J) <= 1e-9 * J) return w;
+  if (J > Jp) {
+    const w2 = (w * Jp) / J;
+    net.couplingLoss = 0.5 * Jp * w * w - 0.5 * J * w2 * w2;
+    return w2;
+  }
+  net.couplingLoss = 0.5 * (Jp - J) * w * w;
+  return w;
+}
+
+/** Σ Lᵢ·kᵢ — момент, который действительно доходит до нагрузок (без потерь η). */
+function deliveredTorque(loads, kOf) {
+  let s = 0;
+  for (const [k, L] of loads) s += L * kOf.get(k);
+  return s;
+}
+
+/** Выбег сети без источника (TZ-B6 §3): трение и нагрузки тормозят, J держит. true — сеть ещё крутится. */
+function coast(state, graph, comp, ctx, net, tiles) {
+  const ref = comp.tiles[0];
+  const { kOf, etaPath, order, jammed } = bfsFrom(state, graph, ref);
+  if (jammed) return false;
+  const wPrev = prevOmegaOf(ctx, order, kOf);
+  if (!(wPrev > 0)) return false;
+  const loads = new Map();
+  let Mref = 0;
+  for (const k of order) {
+    const L = loadTorque(tileAt(state, k), ctx, k);
+    if (L > 0) {
+      loads.set(k, L);
+      Mref += reflectedTorque(L, kOf.get(k), etaPath.get(k));
+    }
+  }
+  const { J, Mk } = reduced(state, order, kOf, etaPath, ctx);
+  const w0 = coupled(ctx, ref, wPrev, J, net);
+  const st = stepCoast({ w: w0, J, Mref, Mk }, ctx.dyn.dt);
+  net.status = 'no_source';
+  net.J = J;
+  net.Mref = Mref;
+  net.Mfric = Mk;
+  net.omega = st.w;
+  net.alpha = st.alpha;
+  const M = Mref + Mk;
+  const u = M > 0 ? deliveredTorque(loads, kOf) / M : 0;
+  net.energy = { src: 0, useful: st.Pout * u * ctx.dyn.dt, loss: st.Pout * (1 - u) * ctx.dyn.dt + (net.couplingLoss || 0) };
+  for (const k of order) {
+    const t = tileAt(state, k);
+    const w = kOf.get(k) * st.w;
+    const portOmega = {};
+    for (const p of mechPorts(t)) portOmega[p.dir] = w * p.g;
+    const p = paramsOf(t);
+    const L = loads.get(k) || 0;
+    const r = { net: net.id, omega: w, portOmega, torque: L, power: L * w, flowDirs: [], status: 'no_source', info: {}, alpha: kOf.get(k) * st.alpha, inertia: tileInertia(t), loss: 0 };
+    if (t.type === 'hoist') r.info = { M: L, h: (ctx && ctx.oreDepth) || C.ORE_DEPTH_DEFAULT, v: w * p.r };
+    tiles[k] = r;
+  }
+  return true;
 }

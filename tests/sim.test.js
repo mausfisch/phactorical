@@ -181,6 +181,7 @@ test('sim: у каждого тайла есть полный результат
 
 test('sim: итоги склада интегрируются по dt', () => {
   const st = s1();
+  st.settings.dynamics = false; // проверяем интегрирование итогов, а не разгон (разгон — tests/dynamics.test.js)
   step(st, 0.5); step(st, 0.5);
   close(st.sim.storage.totals.ore, 0.288920);
   close(st.sim.tiles['3,0'].info.totals.ore, 0.288920);

@@ -18,9 +18,11 @@ function capOf(tile, coal) {
 
 /**
  * Чистое решение текущей сетки (без событий и без накопленных итогов складов).
+ * @param {{dt:number, prev:object}|null} [dyn] динамика (TZ-B6): шаг dt от прошлого результата prev;
+ *   без неё — установившийся режим (так считают баланс и эталоны).
  * @returns {object} SimResult (ARCHITECTURE §7)
  */
-export function solve(state) {
+export function solve(state, dyn = null) {
   const graph = buildMechGraph(state);
   const comps = mechComponents(state, graph);
   const belts = buildBelts(state);
@@ -41,7 +43,7 @@ export function solve(state) {
   let iterations = 0;
   for (let it = 1; it <= MAX_ITER; it++) {
     iterations = it;
-    mech = solveMech(state, graph, comps, { coalIn, beltOf, oreDepth });
+    mech = solveMech(state, graph, comps, { coalIn, beltOf, oreDepth, dyn });
     flow = solveFlow(state, belts, (k) => (mech.tiles[k] ? mech.tiles[k].omega : 0));
     if (!steams.length) break;
     const next = {};
@@ -124,7 +126,9 @@ export function diffEvents(prevSim, nextSim) {
 /** Пересчитать state.sim, накопить итоги складов, отправить события переходов. */
 export function step(state, dt) {
   const prev = state.sim || emptySim();
-  const next = solve(state);
+  const dynamics = !(state.settings && state.settings.dynamics === false);
+  const next = solve(state, dynamics ? { dt, prev } : null);
+  next.energy = energyLedger(prev, next, dt);
   for (const it of ITEMS) {
     next.storage.totals[it] = (prev.storage.totals[it] || 0) + next.storage.rates[it] * dt;
   }
@@ -136,4 +140,29 @@ export function step(state, dt) {
   }
   for (const e of diffEvents(prev, next)) state.events.push(e);
   state.sim = next;
+}
+
+/**
+ * Учёт энергии (TZ-B6 §8): накопленные Дж с начала уровня и мгновенные Вт.
+ * src = ΔE_kin + useful + loss (кинетическая энергия сетей начинается с нуля).
+ */
+function energyLedger(prev, next, dt) {
+  const E = prev.energy || { src: 0, useful: 0, loss: 0, kin: 0, pot: 0 };
+  let src = 0;
+  let useful = 0;
+  let loss = 0;
+  let kin = 0;
+  for (const n of next.networks || []) {
+    if (n.energy) {
+      src += n.energy.src;
+      useful += n.energy.useful;
+      loss += n.energy.loss;
+    }
+    if (n.J > 0 && n.omega > 0) kin += 0.5 * n.J * n.omega * n.omega;
+  }
+  const P = (x) => (dt > 0 ? x / dt : 0);
+  return {
+    src: E.src + src, useful: E.useful + useful, loss: E.loss + loss, kin, pot: 0,
+    P_src: P(src), P_useful: P(useful), P_loss: P(loss),
+  };
 }
