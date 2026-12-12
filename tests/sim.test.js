@@ -4,6 +4,7 @@ import { makeTile } from '../src/components.js';
 import { buildMechGraph, mechComponents, buildBelts, itemTarget } from '../src/sim/topology.js';
 import { solveMech } from '../src/sim/mech.js';
 import { steamSource } from '../src/sim/steam.js';
+import { solveFlow } from '../src/sim/flow.js';
 
 const TERRAIN = { '.': 'ground', o: 'ore', '~': 'river', D: 'dock', '#': 'rock' };
 
@@ -110,4 +111,49 @@ test('steam: характеристика паровой машины', () => {
   const a = steamSource(t, Infinity); close(a.M0, 1909.859); eq(a.w0, 8); eq(a.wCap, Infinity);
   const b = steamSource(t, 0.002); close(b.wCap, 0.957702);
   close(b.info.carnot, 0.1050864); close(b.info.cStar, 0.25); close(b.info.coalIn, 0.002);
+});
+
+// бур(0,0) → лента(1,0) → привод(2,0) → лента(3,0,вниз) → молот(3,1, вход сверху) → склад(4,1)
+const sF = (withStorage = true) => mk(5, 2, ['o....', '.....'], [
+  ['drill', 0, 0, 0], ['belt', 1, 0, 0], ['beltdrive', 2, 0, 0], ['belt', 3, 0, 1], ['press', 3, 1, 0],
+  ...(withStorage ? [['storage', 4, 1, 0]] : [])]);
+const w10 = () => 10;
+
+test('flow: бур → лента → молот → склад', () => {
+  const s = sF();
+  const f = solveFlow(s, buildBelts(s), w10);
+  close(f.storage.rates.parts, 0.4); close(f.belts[0].util, 0.177778);
+  eq(f.tiles['3,1'].status, 'starved'); close(f.tiles['0,0'].rate, 0.4);
+  close(f.tiles['3,1'].info.partsOut, 0.2); close(f.tiles['3,1'].info.oreIn, 0.4);
+  eq(f.belts[0].status, 'ok'); close(f.belts[0].v, 1.5);
+});
+
+test('flow: медленный привод — лента перегружена', () => {
+  const s = sF();
+  const f2 = solveFlow(s, buildBelts(s), (k) => (k === '2,0' ? 1 : 10));
+  eq(f2.belts[0].status, 'overloaded'); close(f2.storage.rates.parts, 0.225);
+});
+
+test('flow: молоту некуда отдавать — blocked', () => {
+  const s = sF(false);
+  const f = solveFlow(s, buildBelts(s), w10);
+  eq(f.tiles['3,1'].status, 'blocked'); eq(f.tiles['3,1'].rate, 0);
+});
+
+test('flow: уголь в молот не идёт', () => {
+  const sCoal = mk(4, 2, ['D...', '....'], [['coaldock', 0, 0, 0], ['beltdrive', 1, 0, 0], ['belt', 2, 0, 1], ['press', 2, 1, 0], ['storage', 3, 1, 0]]);
+  const fc = solveFlow(sCoal, buildBelts(sCoal), w10);
+  eq(fc.belts[0].status, 'blocked'); eq(fc.storage.rates, { ore: 0, coal: 0, parts: 0 });
+});
+
+test('flow: лента без привода стоит', () => {
+  const s = mk(4, 1, ['o...'], [['drill', 0, 0, 0], ['belt', 1, 0, 0], ['belt', 2, 0, 0], ['storage', 3, 0, 0]]);
+  const f = solveFlow(s, buildBelts(s), w10);
+  eq(f.belts[0].status, 'no_drive'); eq(f.storage.rates.ore, 0);
+});
+
+test('flow: уголь доходит до паровой машины', () => {
+  const s = mk(4, 1, ['D...'], [['coaldock', 0, 0, 0], ['beltdrive', 1, 0, 0], ['belt', 2, 0, 0], ['steam', 3, 0, 0]]);
+  const f = solveFlow(s, buildBelts(s), w10);
+  close(f.coalIn['3,0'], 0.002);
 });

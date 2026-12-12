@@ -1,3 +1,198 @@
-// STUB: заменит TZ-B2
-// Потоки предметов по лентам (см. tz/TZ-B2-solver.md, задача 3).
-export {};
+// Стационарные потоки предметов (docs/PHYSICS.md §6, TZ-B2 задача 3). Владелец — TZ-B2.
+// Все потоки — кг/с по видам: ore, coal, parts (деталь = ORE_PER_PART кг).
+import { C, hoistRate, drillRate, pressRate, beltSpeed, beltCapacity } from '../physics.js';
+import { defaultParams } from '../components.js';
+import { getTile } from '../state.js';
+import { itemTarget, BELT_TYPES } from './topology.js';
+
+const EPS = 1e-12;
+const ITEMS = ['ore', 'coal', 'parts'];
+const zero = () => ({ ore: 0, coal: 0, parts: 0 });
+const sum = (v) => v.ore + v.coal + v.parts;
+const scale = (v, k) => ({ ore: v.ore * k, coal: v.coal * k, parts: v.parts * k });
+const xy = (k) => k.split(',').map(Number);
+const tileAt = (state, k) => {
+  const [x, y] = xy(k);
+  return getTile(state, x, y);
+};
+
+/** Какие виды принимает тайл. */
+function accepts(tile, item) {
+  if (!tile) return false;
+  if (BELT_TYPES.has(tile.type) || tile.type === 'storage') return true;
+  if (tile.type === 'press') return item === 'ore';
+  if (tile.type === 'steam') return item === 'coal';
+  return false;
+}
+
+/**
+ * @param {object} state
+ * @param {object[]} belts — результат buildBelts
+ * @param {(key:string) => number} omegaOf — ω тайла из механики
+ * @returns {{tiles:Object<string,object>, belts:object[], storage:{rates:object, totals:object}, coalIn:Object<string,number>}}
+ */
+export function solveFlow(state, belts, omegaOf) {
+  const tiles = {};
+  const storageRates = zero();
+  const coalIn = {};
+  const groupOf = new Map();
+  for (const g of belts) for (const k of g.tiles) groupOf.set(k, g);
+
+  // узлы: группы лент 'b:id' и молоты 'p:key'
+  const inflow = new Map();
+  const nodeTarget = new Map();
+  const nodeOf = (k) => {
+    if (!k) return null;
+    if (groupOf.has(k)) return `b:${groupOf.get(k).id}`;
+    const t = tileAt(state, k);
+    return t && t.type === 'press' ? `p:${k}` : null;
+  };
+  for (const g of belts) {
+    inflow.set(`b:${g.id}`, zero());
+    nodeTarget.set(`b:${g.id}`, g.loop ? null : g.target);
+  }
+  const { w, h } = state.grid;
+  const all = [];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const t = state.grid.tiles[y * w + x];
+      if (!t) continue;
+      const k = `${x},${y}`;
+      all.push([k, t, x, y]);
+      if (t.type === 'press') {
+        inflow.set(`p:${k}`, zero());
+        nodeTarget.set(`p:${k}`, itemTarget(state, x, y));
+      }
+      if (t.type === 'storage') tiles[k] = { status: 'idle', info: { rates: zero(), totals: zero() } };
+    }
+  }
+
+  /** Отдать вектор потока в целевой тайл; возвращает принятое. */
+  const deliver = (targetKey, vec) => {
+    const got = zero();
+    if (!targetKey) return got;
+    const t = tileAt(state, targetKey);
+    for (const it of ITEMS) if (vec[it] > 0 && accepts(t, it)) got[it] = vec[it];
+    if (sum(got) <= 0) return got;
+    const node = nodeOf(targetKey);
+    if (node) {
+      const v = inflow.get(node);
+      for (const it of ITEMS) v[it] += got[it];
+    } else if (t.type === 'storage') {
+      const st = tiles[targetKey];
+      for (const it of ITEMS) { st.info.rates[it] += got[it]; storageRates[it] += got[it]; }
+      st.status = 'ok';
+    } else if (t.type === 'steam') {
+      coalIn[targetKey] = (coalIn[targetKey] || 0) + got.coal;
+    }
+    return got;
+  };
+
+  // производители
+  const depth = (state.level && state.level.oreDepth) || C.ORE_DEPTH_DEFAULT;
+  for (const [k, t, x, y] of all) {
+    let item = null;
+    let potential = 0;
+    const p = { ...defaultParams(t.type), ...(t.params || {}) };
+    if (t.type === 'hoist') { item = 'ore'; potential = hoistRate(p.m, p.r, omegaOf(k), depth); }
+    else if (t.type === 'drill') { item = 'ore'; potential = drillRate(omegaOf(k)); }
+    else if (t.type === 'coaldock') { item = 'coal'; potential = C.COALDOCK_RATE; }
+    if (!item) continue;
+    const vec = zero();
+    vec[item] = potential;
+    const got = deliver(itemTarget(state, x, y), vec);
+    const r = { rate: sum(got), info: { potential } };
+    if (potential > EPS && sum(got) < potential - EPS) r.status = 'blocked';
+    tiles[k] = r;
+  }
+
+  // Кан: узлы без входящих рёбер от других узлов идут первыми
+  const indeg = new Map([...inflow.keys()].map((n) => [n, 0]));
+  for (const [n, tgt] of nodeTarget) {
+    const m = nodeOf(tgt);
+    if (m && m !== n) indeg.set(m, indeg.get(m) + 1);
+  }
+  const queue = [...indeg.keys()].filter((n) => indeg.get(n) === 0);
+  const done = new Set();
+  const beltResults = new Map();
+
+  const processBelt = (g) => {
+    const inV = inflow.get(`b:${g.id}`);
+    const total = sum(inV);
+    let v = 0;
+    let status;
+    if (g.loop) status = 'loop';
+    else if (g.drives.length === 0) status = 'no_drive';
+    else if (g.drives.length > 1) status = 'conflict';
+    else v = beltSpeed(omegaOf(g.drive));
+    const cap = beltCapacity(v);
+    let out = zero();
+    if (!status) {
+      out = total > cap ? (cap > 0 ? scale(inV, cap / total) : zero()) : inV;
+      const got = deliver(g.target, out);
+      if (v === 0) status = 'idle';
+      else if (total > cap + EPS) status = 'overloaded';
+      else if (sum(out) > EPS && sum(got) < sum(out) - EPS) status = 'blocked';
+      else if (total <= EPS) status = 'idle';
+      else status = 'ok';
+      out = got;
+    }
+    const res = {
+      id: g.id, tiles: g.tiles, drive: g.drive, exit: g.exit, target: g.target,
+      v, cap, inflow: { ...inV }, outflow: out, util: cap > 0 ? total / cap : 0, status,
+    };
+    beltResults.set(g.id, res);
+    const info = { v, cap, util: res.util, L: g.tiles.length * C.TILE_M };
+    for (const k of g.tiles) tiles[k] = { ...(tiles[k] || {}), belt: g.id, status, info: { ...info } };
+  };
+
+  const processPress = (k) => {
+    const inV = inflow.get(`p:${k}`);
+    const w = omegaOf(k);
+    const capacity = pressRate(w);
+    const partsOut = Math.min(inV.ore / C.ORE_PER_PART, capacity);
+    const got = deliver(nodeTarget.get(`p:${k}`), { ore: 0, coal: 0, parts: partsOut * C.ORE_PER_PART });
+    const r = {
+      rate: got.parts,
+      info: { oreIn: inV.ore, capacity, partsOut: got.parts / C.ORE_PER_PART },
+    };
+    if (w > 0) {
+      if (partsOut > EPS && got.parts < partsOut * C.ORE_PER_PART - EPS) r.status = 'blocked';
+      else if (!nodeTarget.get(`p:${k}`)) r.status = 'blocked';
+      else if (partsOut < capacity - EPS) r.status = 'starved';
+      else r.status = 'ok';
+    }
+    tiles[k] = r;
+  };
+
+  const byId = new Map(belts.map((g) => [`b:${g.id}`, g]));
+  while (queue.length) {
+    const n = queue.shift();
+    done.add(n);
+    if (n.startsWith('b:')) processBelt(byId.get(n));
+    else processPress(n.slice(2));
+    const m = nodeOf(nodeTarget.get(n));
+    if (m && m !== n && !done.has(m)) {
+      indeg.set(m, indeg.get(m) - 1);
+      if (indeg.get(m) === 0) queue.push(m);
+    }
+  }
+  // узлы в цикле: поток 0, статус loop
+  for (const n of inflow.keys()) {
+    if (done.has(n)) continue;
+    inflow.set(n, zero());
+    if (n.startsWith('b:')) {
+      const g = byId.get(n);
+      processBelt({ ...g, loop: true });
+    } else {
+      tiles[n.slice(2)] = { rate: 0, status: 'loop', info: { oreIn: 0, capacity: pressRate(omegaOf(n.slice(2))), partsOut: 0 } };
+    }
+  }
+
+  return {
+    tiles,
+    belts: belts.map((g) => beltResults.get(g.id)),
+    storage: { rates: storageRates, totals: zero() },
+    coalIn,
+  };
+}
