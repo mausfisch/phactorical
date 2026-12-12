@@ -1,0 +1,53 @@
+// Звук (TZ-A3): карта событий → звуков, лимит повторов, гул.
+import { test, eq, ok, close } from './lib.js';
+import { soundForEvent, allow, humTarget, initAudio, play, update } from '../src/audio/audio.js';
+
+test('звук: события → звуки по таблице ТЗ', () => {
+  eq(soundForEvent({ type: 'placed', tileType: 'shaft' }), { name: 'place', freq: 440 });
+  eq(soundForEvent({ type: 'placed', tileType: 'crank' }), { name: 'place', freq: 520 });
+  eq(soundForEvent({ type: 'placed', tileType: 'storage' }), { name: 'place', freq: 260 });
+  eq(soundForEvent({ type: 'goal_progress', ratio: 0.5 }).name, 'progress');
+  eq(soundForEvent({ type: 'goal_progress', ratio: 0.75 }).freq, 784);
+  eq(soundForEvent({ type: 'formula_unlocked', id: 'lever' }).name, 'formula');
+  eq(soundForEvent({ type: 'param_changed' }), null);
+  eq(soundForEvent({ type: 'orbit' }).name, 'win');
+  eq(soundForEvent({ type: 'coal_limited' }).name, 'warn');
+});
+
+test('звук: события B8 и B4 — поломки, нагрев, взрыв, ремонт, муфта', () => {
+  eq(soundForEvent({ type: 'break' }).name, 'snap');
+  eq(soundForEvent({ type: 'burst' }).name, 'crash');
+  eq(soundForEvent({ type: 'explode' }).name, 'boom');
+  eq(soundForEvent({ type: 'seize' }).name, 'grind');
+  eq(soundForEvent({ type: 'overheat' }).name, 'hiss');
+  eq(soundForEvent({ type: 'overload' }).name, 'warn');
+  eq(soundForEvent({ type: 'repair' }).name, 'repair');
+  eq(soundForEvent({ type: 'slip' }).name, 'clank');
+});
+
+test('звук: один звук не чаще раза в 50 мс', () => {
+  const last = {};
+  ok(allow(last, 'place', 1.0));
+  ok(!allow(last, 'place', 1.02));
+  ok(allow(last, 'select', 1.02));
+  ok(allow(last, 'place', 1.051));
+});
+
+test('звук: гул — частота от ω, громкость от мощности, пауза и меню — тишина', () => {
+  const sim = { networks: [{ status: 'ok', omega: 5, Psource: 1000 }, { status: 'stalled', omega: 0, Psource: 0 }] };
+  const h = humTarget({ scene: 'level', paused: false, sim });
+  close(h.freq, 80);
+  close(h.gain, 0.02 + 0.08 * Math.log10(1001) / 4);
+  eq(humTarget({ scene: 'level', paused: true, sim }).gain, 0);
+  eq(humTarget({ scene: 'menu', paused: false, sim }).gain, 0);
+  eq(humTarget({ scene: 'level', paused: false, sim: { networks: [] } }).gain, 0);
+  close(humTarget({ scene: 'level', paused: false, sim: { networks: [{ status: 'ok', omega: 100, Psource: 1e9 }] } }).freq, 160);
+});
+
+test('звук: без initAudio всё — тихий no-op', () => {
+  play('place', { freq: 440 });
+  update({ events: [{ type: 'placed', tileType: 'shaft' }], settings: { volume: 1 }, scene: 'level', sim: { networks: [] } }, 0.016);
+  initAudio(); // в Node нет AudioContext — тоже молча
+  initAudio();
+  ok(true);
+});

@@ -204,6 +204,7 @@ function onKeyDown(ev) {
       break;
     case 'KeyM':
       toggleMute();
+      s.settings.muted = !s.settings.muted; // как кнопка в HUD: флаг для иконки
       break;
     default:
       if (/^Digit[1-9]$/.test(ev.code)) {
