@@ -1,5 +1,4 @@
-// STUB: заменит TZ-B3
-// Загрузчик уровней (docs/ARCHITECTURE.md §11).
+// Загрузчик уровней (docs/ARCHITECTURE.md §11). Владелец — TZ-B3.
 import ch1 from './ch1.js';
 import { resetLevelState, emptySim, setTile } from '../state.js';
 import { makeTile } from '../components.js';

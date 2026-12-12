@@ -1,5 +1,4 @@
-// STUB: заменит TZ-B3 (эталонное и наивное решения — пустые)
-// Глава 1 «Ворот». Карта и цель — из tz/TZ-B3-levels-formulas.md.
+// Глава 1 «Ворот»: рычаг и мощность. Владелец — TZ-B3.
 
 export default {
   id: 'ch1',
@@ -23,7 +22,17 @@ export default {
   palette: ['crank', 'shaft', 'hoist'],
   formulasAtStart: ['lever', 'hoist_load'],
   goal: { item: 'ore', rate: 0.3, hold: 10, text: 'Добыча руды ≥ 0,30 кг/с' },
-  solution: [],
-  naive: [],
+  // эталон: длинная рукоять, сила перпендикулярно, бадья у оптимума m·r ≈ M0/(2g) → ≈ 0,378 кг/с
+  solution: [
+    { x: 2, y: 3, type: 'crank', rot: 0, params: { R: 0.6, alphaDeg: 90 } },
+    { x: 3, y: 3, type: 'shaft', rot: 0 },
+    { x: 4, y: 3, type: 'hoist', rot: 0, params: { m: 55, r: 0.11 } },
+  ],
+  // наивное: параметры по умолчанию — ворот не тянет бадью
+  naive: [
+    { x: 2, y: 3, type: 'crank', rot: 0 },
+    { x: 3, y: 3, type: 'shaft', rot: 0 },
+    { x: 4, y: 3, type: 'hoist', rot: 0 },
+  ],
   next: 'ch2',
 };
