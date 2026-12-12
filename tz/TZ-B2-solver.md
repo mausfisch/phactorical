@@ -124,7 +124,7 @@ M_ref, ω_s, поток мощности по поддереву, `flowDirs`). �
 `info` заполнять по ARCHITECTURE §7 (crank: M0, w0, F, R, alphaDeg,
 Fperp = F·sin α, Fpar = F·cos α; gearbox: wIn, wOut, MIn, MOut; hoist: M, h, v = ω·r).
 
-- [ ] Шаг 1. Тесты (через `solveMech` после `buildMechGraph`/`mechComponents`,
+- [x] Шаг 1. Тесты (через `solveMech` после `buildMechGraph`/`mechComponents`,
   `ctx = { coalIn: {}, beltOf: {}, oreDepth: 20 }`):
 
 ```js
@@ -150,8 +150,8 @@ eq(solveMech(mk(2,1,['.o'],[['shaft',0,0,0],['hoist',1,0,0]]), ...).networks[0].
 `bevel(0,0,rot3)`, `gearbox(1,0,rot0,{z1:40,z2:20})`, `bevel(2,0,rot0)`,
 `bevel(0,1,rot2)`, `tee(1,1,rot0)`, `bevel(2,1,rot1)`, `crank(1,2,rot3)`.
 
-- [ ] Шаг 2. Падают → реализовать → ✓.
-- [ ] Шаг 3. Коммит `[TZ-B2] T2: механика сетей`.
+- [x] Шаг 2. Падают → реализовать → ✓.
+- [x] Шаг 3. Коммит `[TZ-B2] T2: механика сетей`.
 
 ### Задача 3: потоки предметов
 
