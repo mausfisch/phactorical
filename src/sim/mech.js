@@ -19,7 +19,9 @@ const paramsOf = (tile) => ({ ...defaultParams(tile.type), ...(tile.params || {}
 function etaOf(tile) {
   const def = COMPONENTS[tile.type];
   const name = def && def.mech && def.mech.eta;
-  return name ? C[name] : 1;
+  // перегретая деталь (T > 90 °C, TZ-B8): смазка теряет свойства, трение ×1,5 — потери растут
+  const eta = name ? C[name] : 1;
+  return tile.hot ? 1 - (1 - eta) * 1.5 - 0.02 : eta;
 }
 
 /**
@@ -52,6 +54,7 @@ export function sourceChar(tile, ctx, k) {
  * @param {object} ctx { beltOf: { [driveKey]: число тайлов группы ленты } }
  */
 export function loadTorque(tile, ctx, k) {
+  if (tile.seized) return 1e12; // заклинило (TZ-B8): сеть встаёт
   if (ctx && ctx.machineLoads && k in ctx.machineLoads) return ctx.machineLoads[k]; // модули станков (TZ-B7)
   const p = paramsOf(tile);
   switch (tile.type) {

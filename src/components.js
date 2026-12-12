@@ -202,7 +202,7 @@ export const COMPONENTS = {
  */
 export function mechPorts(tile) {
   const def = COMPONENTS[tile.type];
-  if (!def || !def.mech) return [];
+  if (!def || !def.mech || tile.broken) return []; // сломанная деталь рвёт сеть (TZ-B8)
   const out = [];
   for (const [side, g] of Object.entries(def.mech.ports)) {
     let gv = g;

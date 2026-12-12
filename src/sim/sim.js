@@ -9,6 +9,7 @@ import { solveFlow } from './flow.js';
 import { buildLinGraph } from './linear.js';
 import { findMachines, machineLoads, evaluateMachines } from './machines.js';
 import { ITEMS_ALL } from '../recipes.js';
+import { updateLoads } from './stress.js';
 
 const MAX_ITER = 12;
 const ITEMS = ITEMS_ALL;
@@ -167,6 +168,7 @@ export function step(state, dt) {
   const dynamics = !(state.settings && state.settings.dynamics === false);
   const next = solve(state, dynamics ? { dt, prev } : null);
   next.energy = energyLedger(prev, next, dt);
+  updateLoads(state, next, prev, dt); // нагрузка, нагрев, поломки (TZ-B8)
   for (const it of ITEMS) {
     next.storage.totals[it] = (prev.storage.totals[it] || 0) + next.storage.rates[it] * dt;
   }

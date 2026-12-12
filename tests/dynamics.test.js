@@ -30,7 +30,7 @@ test('B6 инерция деталей: у каждой механической
   const h1 = tileInertia(makeTile('hoist', 0, { m: 40, r: 0.15 }));
   const h2 = tileInertia(makeTile('hoist', 0, { m: 80, r: 0.15 }));
   close(h2 - h1, 40 * 0.15 ** 2, 1e-9); // +Δm·r²
-  close(tileInertia(makeTile('shaft', 0)), 0.5 * rodMass(0.05, 5, 7850) * 0.025 ** 2, 1e-9);
+  close(tileInertia(makeTile('shaft', 0)), 0.5 * rodMass(0.08, 5, 7850) * 0.04 ** 2, 1e-9);
 });
 
 // ── T2: динамика сети ──

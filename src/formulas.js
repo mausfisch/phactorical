@@ -367,6 +367,69 @@ export const FORMULAS = [
     explain: 'За рабочий угол источник даёт не больше момента трогания сверх средней нагрузки, а маховик добавляет свою энергию. Головке хватает — операция идёт.',
     appliesTo: ['ram', 'hammerhead'], unlock: { event: 'placed', tileType: 'ram' },
   }),
+  // ── прочность и нагрев (TZ-B8): открываются, когда деталь впервые нагружена (overload) ──
+  def({
+    id: 'shaft_torsion', chapter: 2, title: 'Кручение вала',
+    html: `${i('τ')} = 16·${i('M')} / (π·${i('d')}³)`,
+    explain: 'Вал передаёт момент, и его волокна сдвигаются друг относительно друга. Предел стали ≈ 144 МПа. Медленный вал после понижающего редуктора несёт большой момент — его и рвёт.',
+    appliesTo: ['shaft', 'bridge', 'tee', 'flywheel'], unlock: { event: 'overload', tileType: 'shaft' },
+    values: (ctx) => {
+      const L = ctx.res && ctx.res.load;
+      need(L && L.tau, L && L.tauY);
+      return `${fmt(L.tau / 1e6, 'МПа')} из ${fmt(L.tauY / 1e6, 'МПа')} — ${Math.round((L.tau / L.tauY) * 100)} %`;
+    },
+  }),
+  def({
+    id: 'shaft_twist', chapter: 2, title: 'Угол закручивания',
+    html: `${i('φ')} = ${i('M')}·${i('L')} / (${i('G')}·${i('J')}${sub('p')}),  ${i('J')}${sub('p')} = π${i('d')}⁴/32`,
+    explain: 'Длинный вал закручивается как пружина. На экране закрутка показана в 40 раз сильнее, но пропорционально моменту.',
+    appliesTo: ['shaft', 'bridge'], unlock: { event: 'overload', tileType: 'shaft' },
+  }),
+  def({
+    id: 'lewis', chapter: 2, title: 'Изгиб зуба (Льюис)',
+    html: `${i('σ')} = ${i('F')}${sub('t')} / (${i('b')}·${i('m')}·${i('Y')}),  ${i('F')}${sub('t')} = 2${i('M')}/${i('d')}`,
+    explain: 'Зуб шестерни — маленькая консоль. Малая шестерня на большом моменте ломает зубья первой: делайте ведущую шестерню крупнее.',
+    appliesTo: ['gearbox', 'bevel', 'tee'], unlock: { event: 'overload', tileType: 'gearbox' },
+    values: (ctx) => {
+      const L = ctx.res && ctx.res.load;
+      need(L && L.sigma, L && L.sigmaY);
+      return `${fmt(L.sigma / 1e6, 'МПа')} из ${fmt(L.sigmaY / 1e6, 'МПа')}`;
+    },
+  }),
+  def({
+    id: 'hoop', chapter: 4, title: 'Разрыв обода',
+    html: `${i('σ')} = ${i('ρ')}·${i('ω')}²·${i('r')}²`,
+    explain: 'Центробежная сила растягивает обод маховика. Напряжение растёт с квадратом скорости — разгон в 2 раза даёт нагрузку в 4 раза.',
+    appliesTo: ['flywheel'], unlock: { event: 'overload', tileType: 'flywheel' },
+  }),
+  def({
+    id: 'heat_balance', chapter: 4, title: 'Нагрев от трения',
+    html: `${i('C')}·d${i('T')}/d${i('t')} = ${i('P')}${sub('пот')} − ${i('h')}${i('A')}·(${i('T')} − ${i('T')}${sub('0')})`,
+    explain: 'Потери превращаются в тепло. Деталь греется, пока теплоотдача не сравняется с потерями: T = T₀ + P/(hA). Выше 90 °C смазка сдаёт, выше 200 °C — заклинивание.',
+    appliesTo: ['gearbox', 'bevel', 'tee', 'shaft', 'flywheel'], unlock: { event: 'overheat' },
+    values: (ctx) => {
+      const L = ctx.res && ctx.res.load;
+      need(L && L.T);
+      return `T = ${fmt(L.T - 273.15, '°C')}`;
+    },
+  }),
+  def({
+    id: 'critical_speed', chapter: 4, title: 'Критическая скорость',
+    html: `${i('ω')}${sub('c')} = √(48·${i('E')}·${i('I')} / (${i('L')}³·${i('m')}))`,
+    explain: 'У вала есть собственная частота. Если крутить его с ней, небольшой дисбаланс раскачивает вал до сильной вибрации. Проходите эту скорость быстро или меняйте передачу.',
+    appliesTo: ['shaft', 'flywheel'], unlock: { event: 'overload', tileType: 'flywheel' },
+    values: (ctx) => {
+      const L = ctx.res && ctx.res.load;
+      need(L && L.wc);
+      return `ω_c = ${fmt(L.wc, 'рад/с')}, сейчас ${fmt(ctx.res.omega, 'рад/с')}`;
+    },
+  }),
+  def({
+    id: 'miner', chapter: 4, title: 'Усталость (Майнер)',
+    html: `${i('D')} = Σ ${i('n')}${sub('i')} / ${i('N')}(${i('σ')}${sub('i')})`,
+    explain: 'Каждый цикл выше предела выносливости откусывает долю ресурса. Когда сумма доходит до 1, деталь ломается даже без перегрузки. Ниже предела сталь живёт вечно.',
+    appliesTo: ['shaft', 'flywheel'], unlock: { event: 'critical' },
+  }),
 ];
 
 const BY_ID = new Map(FORMULAS.map((f) => [f.id, f]));

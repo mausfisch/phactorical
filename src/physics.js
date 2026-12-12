@@ -404,3 +404,52 @@ export function impactEnergy(m, v) {
 export function flywheelEnergy(J, w) {
   return 0.5 * J * w * w;
 }
+
+// ── Прочность, нагрев, колебания, усталость (TZ-B8) ──
+
+/** Касательное напряжение при кручении сплошного вала: τ = 16·M/(π·d³) [Па]. */
+export function shaftTau(M, d) {
+  return (16 * Math.abs(M)) / (Math.PI * d ** 3);
+}
+
+/** Угол закручивания: φ = M·L/(G·J_p), J_p = π·d⁴/32 [рад]. */
+export function shaftTwist(M, L, d, G) {
+  return (M * L) / (G * ((Math.PI * d ** 4) / 32));
+}
+
+/** Изгиб зуба по Льюису: σ = F_t/(b·m·Y) [Па]; F_t = 2M/d — окружная сила. */
+export function lewisStress(Ft, b, m, Y) {
+  return Math.abs(Ft) / (b * m * Y);
+}
+
+/** Окружное напряжение во вращающемся ободе: σ = ρ·ω²·r² [Па]. */
+export function hoopStress(rho, w, r) {
+  return rho * w * w * r * r;
+}
+
+/** Критическая скорость вала на двух опорах с массой посередине: ω_c = √(48·E·I/(L³·m)), I = π·d⁴/64. */
+export function shaftCriticalSpeed(E, d, L, m) {
+  const I = (Math.PI * d ** 4) / 64;
+  return Math.sqrt((48 * E * I) / (L ** 3) / m);
+}
+
+/** Амплитуда вынужденных колебаний: (F/k)/√((1 − r²)² + (2ζr)²), r = ω/ω_c [м]. */
+export function resonanceAmp(F, k, w, wc, zeta) {
+  const r = w / wc;
+  return F / k / Math.sqrt((1 - r * r) ** 2 + (2 * zeta * r) ** 2);
+}
+
+/** Шаг нагрева (точное решение): C·dT/dt = P − hA·(T − T₀). */
+export function thermalStep(T, P, C, hA, T0, dt) {
+  const Tss = T0 + P / hA;
+  return Tss + (T - Tss) * Math.exp((-hA * dt) / C);
+}
+
+/**
+ * Усталость по Майнеру с кривой Баскина: N(σ) = N₀·(σ_f/σ_a)^m (m = 8, N₀ = 10⁶) выше предела
+ * выносливости σ_f; ниже — деталь живёт вечно. Возвращает прирост повреждения D за n циклов.
+ */
+export function minerDamage(sigmaA, sigmaF, cycles, m = 8, N0 = 1e6) {
+  if (!(sigmaA > sigmaF)) return 0;
+  return cycles / (N0 * (sigmaF / sigmaA) ** m);
+}

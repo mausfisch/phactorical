@@ -36,7 +36,7 @@ export const R_JOURNAL = 0.025;
  */
 export const GEOM = Object.freeze({
   crank: { parts: [{ kind: 'ring', m: 14, r: 0.36 }, { kind: 'rod', d: 0.05, L: 0.6, mat: 'steel' }] }, // чугунный штурвал + ось
-  shaft: { parts: [{ kind: 'rod', d: 0.05, L: 5, mat: 'steel' }] }, // клетка = 5 м
+  shaft: { parts: [{ kind: 'rod', d: 0.08, L: 5, mat: 'steel' }] }, // клетка = 5 м; d = 80 мм — вал мельницы на кН·м (TZ-B8)
   gearbox: { parts: [{ kind: 'disc', r: 0.15, t: 0.05, mat: 'cast_iron' }, { kind: 'disc', r: 0.15, t: 0.05, mat: 'cast_iron', out: true }] },
   bevel: { parts: [{ kind: 'disc', r: 0.12, t: 0.04, mat: 'cast_iron' }, { kind: 'disc', r: 0.12, t: 0.04, mat: 'cast_iron' }] },
   tee: { parts: [{ kind: 'disc', r: 0.12, t: 0.04, mat: 'cast_iron' }, { kind: 'disc', r: 0.12, t: 0.04, mat: 'cast_iron' }] },
@@ -45,7 +45,7 @@ export const GEOM = Object.freeze({
   drill: { parts: [{ kind: 'rod', d: 0.08, L: 2, mat: 'steel' }, { kind: 'disc', r: 0.25, t: 0.05, mat: 'steel' }] },
   press: { parts: [{ kind: 'disc', r: 0.4, t: 0.08, mat: 'cast_iron' }] }, // кулачковый вал с маховиком
   beltdrive: { parts: [{ kind: 'disc', r: 0.15, t: 0.6, mat: 'steel' }], load: 'belt' }, // ведущий ролик + лента
-  bridge: { parts: [{ kind: 'rod', d: 0.05, L: 5, mat: 'steel' }] },
+  bridge: { parts: [{ kind: 'rod', d: 0.08, L: 5, mat: 'steel' }] },
   steam: { parts: [{ kind: 'ring', m: 400, r: 1.0 }, { kind: 'rod', d: 0.1, L: 1.5, mat: 'steel' }] }, // маховик машины
   // модули (TZ-B7)
   flywheel: { parts: [{ kind: 'rod', d: 0.08, L: 1, mat: 'steel' }], load: 'flywheel' }, // + обод m·r² из параметров

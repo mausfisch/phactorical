@@ -10,6 +10,7 @@ import { drawIcon } from '../render/drawComponents.js';
 import { getPanel, togglePanel } from './panels.js';
 import { RECIPES, ITEM_NAMES } from '../recipes.js';
 import { copyRegion } from '../edit/selection.js';
+import { repairTile } from '../sim/stress.js';
 
 const STATUS = {
   ok: 'Работает',
@@ -109,6 +110,21 @@ export function dynamicRows(res) {
   if (Math.abs(res.alpha || 0) > 1e-3) out.push(['ε (разгон)', num(res.alpha, 'рад/с²')]);
   if ((res.loss || 0) > 1e-6) out.push(['Потери', num(res.loss, 'Вт')]);
   return out;
+}
+
+/** Прочность и нагрев (TZ-B8): «τ = 84 МПа из 144 (58 %) — запас 1,7», температура, ремонт. */
+export function loadRows(load) {
+  if (!load) return [];
+  const rows = [];
+  if (load.broken) return [['Состояние', load.repair > 0 ? `ремонт… ${num(load.repair, 'с')}` : 'сломано']];
+  const pct = (x) => `${Math.round(x * 100)} %`;
+  const reserve = load.u > 0 ? ` — запас ${num(1 / load.u, '')}` : '';
+  if (load.limit === 'tau') rows.push(['Кручение τ', `${num(load.tau / 1e6, 'МПа')} из ${num(load.tauY / 1e6, 'МПа')} (${pct(load.u)})${reserve}`]);
+  if (load.limit === 'sigma' || load.limit === 'hoop') rows.push([load.limit === 'hoop' ? 'Обод σ' : 'Зуб σ', `${num(load.sigma / 1e6, 'МПа')} из ${num(load.sigmaY / 1e6, 'МПа')} (${pct(load.u)})${reserve}`]);
+  if (load.T > 298) rows.push(['Температура', num(load.T - 273.15, '°C')]);
+  if (load.vib > 0.005) rows.push(['Вибрация', load.wc ? `ω_c = ${num(load.wc, 'рад/с')}` : 'есть']);
+  if (load.D > 0.01) rows.push(['Усталость D', pct(load.D)]);
+  return rows;
 }
 
 /** Машина, в которую входит клетка (головка, шток, рычаг или преобразователь). */
@@ -284,8 +300,13 @@ function refreshNumbers(state, x, y) {
   dot.style.background = STATUS_COLOR[st] || (st ? 'var(--warn)' : 'var(--muted)');
   els.status.append(dot, el('span', null, statusText(st)));
   els.table.innerHTML = '';
-  for (const [label, value] of [...rowsFor(tile, res, state), ...dynamicRows(res)]) {
+  for (const [label, value] of [...rowsFor(tile, res, state), ...dynamicRows(res), ...loadRows(res && res.load)]) {
     els.table.append(el('div', 'insp-k', label), el('div', 'insp-v', value));
+  }
+  if ((tile.broken || tile.seized || tile.cracked) && !(tile.repairT > 0)) {
+    const b = el('button', 'insp-seg-btn insp-repair', tile.broken ? 'Починить (3 с)' : tile.seized ? 'Расклинить (3 с)' : 'Заменить деталь с трещиной (3 с)');
+    b.addEventListener('click', () => repairTile(state, key(x, y)));
+    els.table.append(el('div', 'insp-k', ''), b);
   }
   renderMachine(state, els.machine, key(x, y));
   const ctx = { tile, res, C, state };
