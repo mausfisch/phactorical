@@ -53,7 +53,7 @@ function syncTheme(state) {
       if (t) state.settings.theme = t;
     } catch { /* не в браузере */ }
   }
-  const want = state.settings.theme || 'abstract';
+  const want = state.settings.theme || 'opart';
   if (getTheme().id !== want) {
     const got = setTheme(want);
     state.settings.theme = got.id;

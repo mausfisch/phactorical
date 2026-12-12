@@ -20,7 +20,7 @@ test('theme: выбор и откат на тему по умолчанию', ()
   const v0 = themeVersion();
   eq(setTheme('blueprint').id, 'blueprint'); eq(getTheme().id, 'blueprint');
   ok(themeVersion() > v0);
-  eq(setTheme('nope').id, 'abstract'); eq(getTheme().id, 'abstract');
+  eq(setTheme('nope').id, 'opart'); eq(getTheme().id, 'opart');
 });
 
 test('theme: боковые грани темнее верха', () => {

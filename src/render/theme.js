@@ -41,7 +41,94 @@ const BLUE_TEXT = oklch(0.95, 0.02, 250);
 const BLUE_STALLED = oklch(0.68, 0.2, 25);
 const BLUE_ORE = oklch(0.8, 0.11, 60);
 
+// Палитра «Оп-арт»: фон и 7 ступеней E0…E6 — постер 2, акцент — постер 1 (TZ-A7 §1).
+const OP_BG = '#101518';
+const OP_RAMP = ['#3b2862', '#613690', '#4955a0', '#2a76b5', '#229aac', '#70c4be', '#b3dcd8'];
+const OP_ACCENT = '#f30655';
+const OP_WHITE = '#e8f8f2';
+const OP_ORE = oklch(0.62, 0.13, 330);
+const OP_COAL = oklch(0.42, 0.02, 270);
+const OP_OFF = oklch(0.35, 0.03, 280);
+
 export const THEMES = {
+  // «Оп-арт» (TZ-A7): палитра постера-референса 2 (снята k-средними с изображения),
+  // один горячий акцент с постера 1, циан скорости с постера 3. Яркость = энергия.
+  opart: {
+    id: 'opart',
+    name: 'Оп-арт',
+    modelSet: 'opart',
+    bg: OP_BG,
+    energy: OP_RAMP,
+    accent: OP_ACCENT,
+    shape: { source: 'disc', transmission: 'capsule', consumer: 'claw', logistics: 'stream', storage: 'rings' },
+    stroke: { edge: oklch(0.86, 0.043, 189, 0.5), edgeWidth: 1, line: 1.4, main: 0.14, hair: 0.03 },
+    grain: 0.07,
+    ground: {
+      top: oklch(0.235, 0.03, 268),
+      far: oklch(0.15, 0.012, 260),
+      near: '#1b315e',
+      line: OP_RAMP[0],
+      edgeLeft: OP_BG,
+      edgeRight: OP_BG,
+      grid: 'dots',
+      corner: 1.5,
+    },
+    terrain: {
+      ore: { base: oklch(0.235, 0.03, 268), dot: OP_ORE },
+      river: { base: oklch(0.3, 0.08, 255), streak: OP_RAMP[4] },
+      rock: { top: OP_BG, side: OP_BG },
+      dock: { base: oklch(0.27, 0.03, 270), plank: OP_RAMP[0] },
+    },
+    faceShade: { left: 0.86, right: 0.72 },
+    materials: {
+      body: { base: OP_RAMP[5] },
+      body2: { base: OP_RAMP[4] },
+      dark: { base: OP_RAMP[0] },
+      belt: { base: OP_RAMP[1] },
+      metal: { base: OP_RAMP[6] },
+      hole: { base: OP_BG },
+      coal: { base: OP_COAL },
+      glass: { base: OP_WHITE },
+      fire: { base: OP_ACCENT },
+      off: { base: OP_OFF },
+    },
+    categories: { source: OP_RAMP[5], transmission: OP_RAMP[3], consumer: OP_RAMP[1], logistics: OP_RAMP[4], storage: OP_RAMP[2] },
+    items: { ore: OP_ORE, coal: OP_COAL, parts: OP_WHITE },
+    status: { ok: OP_RAMP[5], stalled: OP_ACCENT, warn: oklch(0.8, 0.1, 10), off: OP_OFF },
+    overlay: {
+      power: OP_RAMP[6],
+      velocity: '#15b9f2',
+      force: OP_ACCENT,
+      torque: OP_RAMP[5],
+      label: oklch(0.13, 0.01, 270, 0.92),
+      text: OP_WHITE,
+      inset: oklch(0.13, 0.01, 270, 0.86),
+      line: OP_RAMP[1],
+    },
+    ui: {
+      panel: oklch(0.16, 0.012, 270, 0.92),
+      line: oklch(0.43, 0.144, 303, 0.5),
+      text: OP_WHITE,
+      muted: oklch(0.76, 0.035, 240),
+      onText: OP_BG,
+      danger: OP_ACCENT,
+    },
+    anim: { ...ANIM },
+    light: {
+      enabled: true,
+      mode: 'glow',
+      glow: 0.6,
+      dir: [-0.2, 0.5, 0.85],
+      ambient: 1,
+      intensity: 0,
+      tint: [1, 1, 1],
+      shadow: 0,
+      shadowLen: 0,
+      vignette: 0,
+      resolution: 0.5,
+    },
+  },
+
   abstract: {
     id: 'abstract',
     name: 'Абстракция',
@@ -163,6 +250,16 @@ export const THEMES = {
   },
 };
 
+const P_REF = 5; // Вт — ступень 1
+const P_MAX = 5000; // Вт — ступень 6
+
+/** Ступень яркости 0…6 по мощности через элемент (TZ-A7 §2.4): яркость = энергия. */
+export function energyStep(P) {
+  const p = Math.abs(P) || 0;
+  const s = Math.round((6 * Math.log10(1 + p / P_REF)) / Math.log10(1 + P_MAX / P_REF));
+  return Math.max(0, Math.min(6, s));
+}
+
 /** CSS-переменные интерфейса из темы (docs/DESIGN.md §3). */
 export function themeCssVars(t = active) {
   const v = {
@@ -187,7 +284,7 @@ export function applyCssVars(t = active) {
   for (const [k, c] of Object.entries(themeCssVars(t))) st.setProperty(k, c);
 }
 
-const DEFAULT = 'abstract';
+const DEFAULT = 'opart';
 let active = THEMES[DEFAULT];
 let version = 1;
 
@@ -244,6 +341,17 @@ export function faceColors(mat, theme = active) {
  */
 export function materialFor(name, ctx = {}, theme = active) {
   let base;
+  // Ступени энергии «Оп-арта»: 'e' — текущая ступень элемента, 'e+1', 'e-2' — относительные.
+  if (theme.energy && name[0] === 'e' && (name.length === 1 || name[1] === '+' || name[1] === '-')) {
+    const off = name.length > 1 ? Number(name.slice(1)) : 0;
+    const st = ctx.dim ? 0 : ctx.step || 0;
+    const lo = Math.floor(st);
+    const pick = (i) => theme.energy[Math.max(0, Math.min(6, i + off))];
+    const frac = st - lo;
+    return frac > 0.03 && frac < 0.97 ? { base: pick(lo), base2: pick(lo + 1), mix: frac } : { base: pick(Math.round(st)) };
+  }
+  if (name === 'pink') return { base: theme.accent || theme.status.stalled };
+  if (name === 'void') return { base: theme.bg };
   if (name === 'accent') base = ctx.dim ? theme.materials.off.base : theme.categories[ctx.category] || theme.categories.transmission;
   else if (name === 'status') base = theme.status[ctx.status] || theme.status.off;
   else if (name.startsWith('item.')) base = theme.items[name.slice(5)] || theme.items.ore;

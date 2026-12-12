@@ -24,7 +24,8 @@ for (const [id, t] of Object.entries(THEMES)) {
     ok(c >= 7, c.toFixed(2));
   });
 
-  test(`design ${id}: категории — одна светлота, разные тона`, () => {
+  // В «Оп-арте» категория кодируется формой (тест в opart.test.js), а цвет — шкалой энергии.
+  if (t.modelSet !== 'opart') test(`design ${id}: категории — одна светлота, разные тона`, () => {
     const Ls = CATS.map((c) => toOklch(t.categories[c]).L);
     ok(Math.max(...Ls) - Math.min(...Ls) <= 0.04, `разброс L ${Ls.map((x) => x.toFixed(3))}`);
     for (let i = 0; i < CATS.length; i++) {
@@ -35,7 +36,7 @@ for (const [id, t] of Object.entries(THEMES)) {
     }
   });
 
-  test(`design ${id}: векторы насыщеннее категорий`, () => {
+  if (t.modelSet !== 'opart') test(`design ${id}: векторы насыщеннее категорий`, () => {
     const vMin = Math.min(...VECS.map((v) => toOklch(t.overlay[v]).C));
     const cMax = Math.max(...CATS.map((c) => toOklch(t.categories[c]).C));
     ok(vMin > cMax, `векторы ${vMin.toFixed(3)} ≤ категории ${cMax.toFixed(3)}`);

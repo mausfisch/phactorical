@@ -109,7 +109,7 @@ state = {
   unlockedFormulas: new Set(),// пишет progression (и сцена ракеты — формулы финала)
   progress: { completed: [], volume: 0.8 },  // save.js
   events: [],                 // очищается main.js в конце кадра
-  settings: { volume: 0.8, muted: false, theme: 'abstract', lighting: true },
+  settings: { volume: 0.8, muted: false, theme: 'opart', lighting: true },
   ui: {},                     // свободное место UI-модулей (anim-фазы и т.п.)
 };
 Tile = { type: string, rot: 0|1|2|3, params: object, locked?: true }
