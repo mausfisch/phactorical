@@ -1,6 +1,276 @@
-// STUB: заменит TZ-A2
-// Инспектор выбранного компонента: параметры, числа, формулы.
+// Инспектор выбранного компонента: статус, параметры, числа, кастомные блоки, формулы.
+// Владелец — TZ-A2. Чистые помощники (statusText, unlockHint, rowsFor) покрыты tests/ui.test.js.
+import { COMPONENTS, defaultParams } from '../components.js';
+import { C } from '../physics.js';
+import { fmt, fmtPct, fmtPerMin } from '../fmt.js';
+import { getTile, key } from '../state.js';
+import { formulasFor } from '../formulas.js';
+import { drawIcon } from '../render/drawComponents.js';
+import { getPanel } from './panels.js';
 
-export function initInspector(state) {}
+const STATUS = {
+  ok: 'Работает',
+  idle: 'Простаивает',
+  stalled: 'Встал: не хватает момента',
+  no_source: 'Нет источника силы',
+  jammed: 'Заклинило: несовместимые передачи',
+  conflict: 'Два источника в одной сети',
+  blocked: 'Выходу некуда отдавать',
+  overloaded: 'Лента перегружена',
+  starved: 'Не хватает сырья',
+  no_drive: 'У ленты нет привода',
+  loop: 'Лента замкнута в кольцо',
+  coal_limited: 'Не хватает угля',
+};
+const STATUS_COLOR = {
+  ok: 'var(--source)', idle: 'var(--muted)', no_source: 'var(--muted)', no_drive: 'var(--muted)',
+  stalled: 'var(--danger)', jammed: 'var(--danger)', conflict: 'var(--danger)', loop: 'var(--danger)',
+};
 
-export function updateInspector(state) {}
+/** Подпись статуса решателя. */
+export function statusText(status) {
+  return STATUS[status] || '—';
+}
+
+/** Когда откроется закрытая формула. */
+export function unlockHint(unlock) {
+  if (unlock === 'start') return 'в начале главы';
+  const e = unlock && unlock.event;
+  if (e === 'stalled') return 'когда что-то встанет';
+  if (e === 'started') return 'когда что-то запустится';
+  if (e === 'goal_progress') return unlock.ratio >= 0.75 ? 'когда цель почти достигнута' : 'на полпути к цели';
+  if (e === 'overloaded') return 'когда лента перегрузится';
+  if (e === 'coal_limited') return 'когда не хватит угля';
+  if (e === 'crash') return 'после неудачного пуска';
+  if (e === 'placed') return `когда поставишь «${(COMPONENTS[unlock.tileType] || {}).name || unlock.tileType}»`;
+  return 'позже';
+}
+
+const num = (x, unit, d) => (typeof x === 'number' && Number.isFinite(x) ? fmt(x, unit, d) : '—');
+const pct = (x) => (typeof x === 'number' && Number.isFinite(x) ? fmtPct(x) : '—');
+const perMin = (x, unit) => (typeof x === 'number' && Number.isFinite(x) ? fmtPerMin(x, unit) : '—');
+
+/**
+ * Строки «подпись — значение» для типа компонента.
+ * @returns {[string, string][]}
+ */
+export function rowsFor(tile, res, state) {
+  const I = (res && res.info) || {};
+  const w = res && res.omega;
+  const M = res && res.torque;
+  const P = res && res.power;
+  switch (tile.type) {
+    case 'crank':
+      return [['M₀', num(I.M0, 'Н·м')], ['ω₀', num(I.w0, 'рад/с')], ['ω', num(w, 'рад/с')], ['M', num(M, 'Н·м')], ['P', num(P, 'Вт')], ['P max', num(I.M0 * I.w0 / 4, 'Вт')]];
+    case 'waterwheel':
+      return [['M₀', num(I.M0, 'Н·м')], ['ω₀', num(I.w0, 'рад/с')], ['ω', num(w, 'рад/с')], ['P', num(P, 'Вт')]];
+    case 'steam':
+      return [['ω', num(w, 'рад/с')], ['M₀', num(I.M0, 'Н·м')], ['P', num(P, 'Вт')], ['η', pct(I.eta)], ['η Карно', pct(I.carnot)],
+        ['Уголь', `${num(I.coalIn, 'кг/с')} / нужно ${num(I.coalNeed, 'кг/с')}`]];
+    case 'shaft': case 'bevel': case 'tee': case 'bridge':
+      return [['ω', num(w, 'рад/с')], ['Поток P', num(P, 'Вт')]];
+    case 'gearbox':
+      return [['ω вх', num(I.wIn, 'рад/с')], ['ω вых', num(I.wOut, 'рад/с')], ['M вх', num(I.MIn, 'Н·м')], ['M вых', num(I.MOut, 'Н·м')], ['P', num(P, 'Вт')]];
+    case 'hoist':
+      return [['M', num(M, 'Н·м')], ['ω', num(w, 'рад/с')], ['Скорость бадьи', num(I.v, 'м/с')], ['Добыча', num(res && res.rate, 'кг/с')]];
+    case 'drill':
+      return [['M', num(M, 'Н·м')], ['ω', num(w, 'рад/с')], ['Добыча', num(res && res.rate, 'кг/с')]];
+    case 'press':
+      return [['M', num(M, 'Н·м')], ['ω', num(w, 'рад/с')], ['Руда на входе', num(I.oreIn, 'кг/с')], ['Детали', perMin(I.partsOut, 'дет/мин')]];
+    case 'belt': case 'beltdrive':
+      return [['v', num(I.v, 'м/с')], ['Загрузка', pct(I.util)], ['Пропускная', num(I.cap, 'кг/с')], ['Длина', num(I.L, 'м')]];
+    case 'storage': {
+      const r = I.rates || {};
+      const t = I.totals || {};
+      const k = C.ORE_PER_PART || 2;
+      return [['Руда', `${num(r.ore, 'кг/с')} · ${num(t.ore, 'кг')}`], ['Уголь', `${num(r.coal, 'кг/с')} · ${num(t.coal, 'кг')}`],
+        ['Детали', `${perMin((r.parts || 0) / k, 'дет/мин')} · ${num((t.parts || 0) / k, 'шт')}`]];
+    }
+    case 'coaldock':
+      return [['Поставка', num(res ? res.rate : C.COALDOCK_RATE, 'кг/с')]];
+    default:
+      return [];
+  }
+}
+
+// ───────────────────────── DOM ─────────────────────────
+
+let root = null;
+let built = null; // { key, tile, levelId, unlockedSize, els }
+let lastNumbers = 0;
+
+export function initInspector() {
+  if (typeof document === 'undefined') return;
+  root = document.getElementById('inspector');
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function teardown() {
+  if (built && built.panel && built.panel.unmount) built.panel.unmount(built.els.custom);
+  built = null;
+  if (root) root.innerHTML = '';
+}
+
+function buildParams(container, tile, state, x, y) {
+  const def = COMPONENTS[tile.type];
+  const params = { ...defaultParams(tile.type), ...(tile.params || {}) };
+  const controls = [];
+  for (const [k, pd] of Object.entries(def.params || {})) {
+    const row = el('div', 'insp-param');
+    const head = el('div', 'insp-param-head');
+    head.append(el('span', 'insp-param-label', pd.label));
+    const val = el('span', 'insp-param-val');
+    head.append(val);
+    row.append(head);
+    const set = (value) => {
+      tile.params = { ...(tile.params || {}), [k]: value };
+      state.events.push({ type: 'param_changed', x, y, key: k, value });
+    };
+    if (pd.kind === 'select') {
+      const seg = el('div', 'insp-seg');
+      const btns = pd.options.map((o) => {
+        const b = el('button', 'insp-seg-btn', String(o));
+        b.addEventListener('click', () => { set(o); state.events.push({ type: 'ui_click' }); });
+        seg.append(b);
+        return b;
+      });
+      row.append(seg);
+      controls.push(() => {
+        const cur = (tile.params || {})[k] ?? pd.default;
+        btns.forEach((b, i) => b.classList.toggle('on', pd.options[i] === cur));
+        val.textContent = pd.unit ? `${cur} ${pd.unit}` : '';
+      });
+    } else {
+      const input = el('input', 'insp-range');
+      input.type = 'range';
+      input.min = pd.min; input.max = pd.max; input.step = pd.step;
+      input.value = params[k];
+      let dragging = false;
+      input.addEventListener('pointerdown', () => { dragging = true; });
+      input.addEventListener('pointerup', () => { dragging = false; });
+      input.addEventListener('input', () => set(Number(input.value)));
+      row.append(input);
+      if (pd.kind === 'angle') row.append(el('div', 'insp-hint', 'или тяни стрелку силы над воротом'));
+      controls.push(() => {
+        const cur = (tile.params || {})[k] ?? pd.default;
+        if (!dragging && Number(input.value) !== cur) input.value = cur;
+        val.textContent = pd.unit === '°' ? `${cur}°` : fmt(cur, pd.unit);
+      });
+    }
+    container.append(row);
+  }
+  return controls;
+}
+
+function build(state, x, y, tile) {
+  teardown();
+  const def = COMPONENTS[tile.type];
+  const els = {};
+  const head = el('div', 'insp-head');
+  const strip = el('div', 'insp-strip');
+  strip.style.background = `var(--${def.category})`;
+  const icon = el('canvas', 'insp-icon');
+  const dpr = window.devicePixelRatio || 1;
+  icon.width = 48 * dpr; icon.height = 48 * dpr;
+  const ic = icon.getContext('2d');
+  ic.scale(dpr, dpr);
+  drawIcon(ic, tile.type, 48);
+  const title = el('div', 'insp-title');
+  title.append(el('div', 'insp-name', def.name), el('div', 'insp-desc', def.desc || ''));
+  head.append(strip, icon, title);
+  root.append(head);
+
+  els.status = el('div', 'insp-status');
+  root.append(els.status);
+
+  els.controls = [];
+  if (!tile.locked && Object.keys(def.params || {}).length) {
+    const box = el('div', 'insp-params');
+    els.controls = buildParams(box, tile, state, x, y);
+    root.append(box);
+  }
+  els.table = el('div', 'insp-table');
+  root.append(els.table);
+  els.custom = el('div', 'insp-custom');
+  root.append(els.custom);
+  els.formulas = el('div', 'insp-formulas');
+  root.append(els.formulas);
+
+  const panel = getPanel(tile.type);
+  if (panel && panel.mount) panel.mount(els.custom, state, x, y);
+  built = { key: key(x, y), tile, levelId: state.level && state.level.id, unlockedSize: -1, els, panel };
+  root.style.display = 'block';
+}
+
+function renderFormulas(state, x, y) {
+  const { tile, els } = built;
+  const { unlocked, locked } = formulasFor(tile.type, state.unlockedFormulas);
+  els.formulas.innerHTML = '';
+  els.formulaVals = [];
+  if (!unlocked.length && !locked.length) return;
+  els.formulas.append(el('div', 'insp-sub', 'Формулы'));
+  for (const f of unlocked) {
+    const card = el('div', 'formula-card');
+    card.append(el('div', 'formula-title', f.title));
+    const html = el('div', 'formula-html');
+    html.innerHTML = f.html;
+    const vals = el('div', 'formula-values');
+    const why = el('details', 'formula-why');
+    why.append(el('summary', null, 'Почему?'), el('div', null, f.explain));
+    card.append(html, vals, why);
+    els.formulas.append(card);
+    els.formulaVals.push([f, vals]);
+  }
+  for (const f of locked) {
+    const card = el('div', 'formula-card locked');
+    card.append(el('div', 'formula-title', '???'), el('div', 'formula-hint', `Откроется ${unlockHint(f.unlock)}`));
+    els.formulas.append(card);
+  }
+  built.unlockedSize = state.unlockedFormulas.size;
+}
+
+function refreshNumbers(state, x, y) {
+  const { tile, els } = built;
+  const res = state.sim.tiles[key(x, y)];
+  const st = res ? res.status : null;
+  els.status.innerHTML = '';
+  const dot = el('span', 'insp-dot');
+  dot.style.background = STATUS_COLOR[st] || (st ? 'var(--warn)' : 'var(--muted)');
+  els.status.append(dot, el('span', null, statusText(st)));
+  els.table.innerHTML = '';
+  for (const [label, value] of rowsFor(tile, res, state)) {
+    els.table.append(el('div', 'insp-k', label), el('div', 'insp-v', value));
+  }
+  const ctx = { tile, res, C, state };
+  for (const [f, node] of els.formulaVals || []) node.textContent = f.values(ctx);
+}
+
+/** Каждый кадр: следит за выбором, перестраивает при смене, числа — до 10 раз в секунду. */
+export function updateInspector(state) {
+  if (!root) return;
+  const sel = state.selected;
+  const tile = sel ? getTile(state, sel.x, sel.y) : null;
+  if (!tile) {
+    if (built) teardown();
+    root.style.display = 'none';
+    return;
+  }
+  const k = key(sel.x, sel.y);
+  if (!built || built.key !== k || built.tile !== tile || built.levelId !== (state.level && state.level.id)) {
+    build(state, sel.x, sel.y, tile);
+  }
+  if (built.unlockedSize !== state.unlockedFormulas.size) renderFormulas(state, sel.x, sel.y);
+  for (const c of built.els.controls) c();
+  if (built.panel && built.panel.update) built.panel.update(built.els.custom, state, sel.x, sel.y);
+  const now = performance.now();
+  if (now - lastNumbers > 100) {
+    lastNumbers = now;
+    refreshNumbers(state, sel.x, sel.y);
+  }
+}

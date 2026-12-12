@@ -1,6 +1,309 @@
-// STUB: заменит TZ-A2
-// Векторы, потоки мощности, вставки рычага и бадьи.
+// Мировой слой интерфейса: счётчики складов, вставка рычага (стрелку силы можно тянуть),
+// вставка бадьи, режим «Физика» (потоки мощности, моменты, скорости лент). Владелец — TZ-A2.
+// Цвета — theme.overlay (render/theme.js).
+import { getTheme } from './theme.js';
+import { getAnchors } from './drawComponents.js';
+import { animOf } from './anim.js';
+import { addPointerHandler } from '../input/input.js';
+import { getTile, key } from '../state.js';
+import { defaultParams } from '../components.js';
+import { fmt, fmtPerMin } from '../fmt.js';
+import { C } from '../physics.js';
+import { DIRS } from '../dirs.js';
 
-export function initOverlay(state) {}
+const TAU = Math.PI * 2;
+const SOURCES = new Set(['crank', 'waterwheel', 'steam']);
+const BELTS = new Set(['belt', 'beltdrive', 'bridge']);
 
-export function draw(ctx, state, view) {}
+/** Угол силы α (°) по положению курсора относительно конца рукояти: шаг 5°, упор 0…180. */
+export function alphaFromPointer(hx, hy, px, py) {
+  let a = (Math.atan2(-(py - hy), px - hx) * 180) / Math.PI;
+  if (a < 0) a = a < -90 ? 180 : 0;
+  a = Math.round(a / 5) * 5;
+  return Math.max(0, Math.min(180, a)) + 0; // + 0 убирает −0
+}
+
+let lever = null; // геометрия вставки рычага последнего кадра (для перетаскивания)
+let dragging = null;
+
+export function initOverlay(state) {
+  addPointerHandler({
+    priority: 10,
+    down(ev, st, hit) {
+      if (ev.button !== 0 || !lever) return false;
+      if (Math.hypot(hit.sx - lever.tipX, hit.sy - lever.tipY) > 13) return false;
+      dragging = { x: lever.x, y: lever.y };
+      return true;
+    },
+    move(ev, st, hit) {
+      if (!dragging || !lever) return false;
+      const a = alphaFromPointer(lever.hx, lever.hy, hit.sx, hit.sy);
+      const t = getTile(st, dragging.x, dragging.y);
+      const cur = t && t.params && t.params.alphaDeg;
+      if (t && cur !== a) {
+        t.params = { ...(t.params || {}), alphaDeg: a };
+        st.events.push({ type: 'param_changed', x: dragging.x, y: dragging.y, key: 'alphaDeg', value: a });
+      }
+      return true;
+    },
+    up() {
+      if (!dragging) return false;
+      dragging = null;
+      return true;
+    },
+  });
+}
+
+// ───────────────────────── примитивы ─────────────────────────
+
+function arrow(ctx, x0, y0, x1, y1, color, width, head = 7) {
+  const a = Math.atan2(y1 - y0, x1 - x0);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.lineTo(x1 - Math.cos(a) * head * 0.6, y1 - Math.sin(a) * head * 0.6);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x1 - Math.cos(a - 0.45) * head, y1 - Math.sin(a - 0.45) * head);
+  ctx.lineTo(x1 - Math.cos(a + 0.45) * head, y1 - Math.sin(a + 0.45) * head);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function pill(ctx, x, y, text, O) {
+  ctx.font = '600 12px system-ui, sans-serif';
+  const w = ctx.measureText(text).width + 16;
+  const h = 22;
+  ctx.fillStyle = O.label;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x - w / 2, y - h / 2, w, h, 11);
+  else ctx.rect(x - w / 2, y - h / 2, w, h);
+  ctx.fill();
+  ctx.fillStyle = O.text;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y + 0.5);
+}
+
+function scr(view, p) {
+  return view.toScreen(p.x, p.y, p.z);
+}
+
+// ───────────────────────── слои ─────────────────────────
+
+function storageCounters(ctx, state, view, O) {
+  const parts = state.level && state.level.goal && state.level.goal.item === 'parts';
+  const k = C.ORE_PER_PART || 2;
+  forEachTile(state, (tile, x, y, res) => {
+    if (tile.type !== 'storage') return;
+    const I = (res && res.info) || {};
+    const r = I.rates || {};
+    const t = I.totals || {};
+    const text = parts
+      ? `⚙ ${fmtPerMin((r.parts || 0) / k, 'дет/мин')} · ${fmt((t.parts || 0) / k, 'шт', 3)}`
+      : `⛏ ${fmt(r.ore || 0, 'кг/с')} · ${fmt(t.ore || 0, 'кг')}`;
+    const top = scr(view, getAnchors(tile, x, y, res, animOf(state, key(x, y))).top);
+    pill(ctx, top.sx, top.sy - 18, text, O);
+  });
+}
+
+function leverInset(ctx, state, view, O, tile, x, y, res) {
+  const p = { ...defaultParams('crank'), ...(tile.params || {}) };
+  const top = scr(view, getAnchors(tile, x, y, res, animOf(state, key(x, y))).top);
+  const cx = top.sx;
+  const cy = top.sy - 86;
+  const R0 = 62;
+  ctx.save();
+  ctx.fillStyle = O.inset;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R0, 0, TAU);
+  ctx.fill();
+  const L = 16 + 30 * ((p.R - 0.2) / 0.6);
+  const hx = cx - 22 + L;
+  const hy = cy;
+  // ось и рукоять
+  ctx.strokeStyle = O.text;
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - 22, cy);
+  ctx.lineTo(hx, hy);
+  ctx.stroke();
+  ctx.fillStyle = O.text;
+  ctx.beginPath();
+  ctx.arc(cx - 22, cy, 4.5, 0, TAU);
+  ctx.fill();
+  // сила и её разложение
+  const a = (p.alphaDeg * Math.PI) / 180;
+  const len = 40;
+  const tipX = hx + Math.cos(a) * len;
+  const tipY = hy - Math.sin(a) * len;
+  ctx.setLineDash([3, 3]);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = O.force;
+  ctx.globalAlpha = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(hx, hy);
+  ctx.lineTo(hx + Math.cos(a) * len, hy);
+  ctx.moveTo(hx, hy);
+  ctx.lineTo(hx, hy - Math.sin(a) * len);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+  arrow(ctx, hx, hy, tipX, tipY, O.force, 3, 9);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(tipX, tipY, 6.5, 0, TAU);
+  ctx.stroke();
+  // подписи
+  ctx.font = '600 11px system-ui, sans-serif';
+  ctx.fillStyle = O.text;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`α = ${p.alphaDeg}°`, cx, cy + 30);
+  const M = C.F_WORKER * p.R * Math.sin(a);
+  ctx.restore();
+  pill(ctx, cx, cy + R0 + 14, `M = F⊥·R = ${fmt(M, 'Н·м')}`, O);
+  lever = { hx, hy, tipX, tipY, x, y };
+}
+
+function hoistInset(ctx, state, view, O, tile, x, y, res) {
+  const p = { ...defaultParams('hoist'), ...(tile.params || {}) };
+  const an = getAnchors(tile, x, y, res, animOf(state, key(x, y)));
+  const top = scr(view, an.top);
+  const cx = top.sx + 70;
+  const cy = top.sy - 40;
+  ctx.save();
+  ctx.fillStyle = O.inset;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(cx - 52, cy - 56, 104, 112, 14);
+  else ctx.rect(cx - 52, cy - 56, 104, 112);
+  ctx.fill();
+  ctx.fillStyle = O.text;
+  ctx.fillRect(cx - 12, cy - 10, 24, 20);
+  const mg = p.m * C.G;
+  arrow(ctx, cx, cy + 10, cx, cy + 44, O.force, 3);
+  arrow(ctx, cx, cy - 10, cx, cy - 44, O.torque, 3);
+  const v = (res && res.info && res.info.v) || 0;
+  if (v > 0) arrow(ctx, cx + 30, cy + 20, cx + 30, cy + 20 - Math.min(40, 30 * (v / 0.3)), O.velocity, 2.5);
+  ctx.font = '600 10px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = O.text;
+  ctx.fillText(`T = ${fmt(mg, 'Н')}`, cx - 46, cy - 46);
+  ctx.fillText(`mg = ${fmt(mg, 'Н')}`, cx - 46, cy + 48);
+  if (v > 0) ctx.fillText(`v = ${fmt(v, 'м/с')}`, cx + 6, cy + 34);
+  ctx.restore();
+}
+
+function physicsLayer(ctx, state, view, O) {
+  const t = view.realTime || 0;
+  forEachTile(state, (tile, x, y, res) => {
+    if (!res) return;
+    const c = view.toScreen(x + 0.5, y + 0.5, 0.3);
+    // поток мощности
+    if (res.power > 0 && res.flowDirs && res.flowDirs.length) {
+      const wdt = 1 + 1.5 * Math.log10(1 + res.power);
+      ctx.save();
+      ctx.globalAlpha = 0.85;
+      ctx.setLineDash([6, 6]);
+      ctx.lineDashOffset = -t * 30;
+      for (const d of res.flowDirs) {
+        const e = view.toScreen(x + 0.5 + DIRS[d].dx * 0.5, y + 0.5 + DIRS[d].dy * 0.5, 0.3);
+        arrow(ctx, c.sx, c.sy, e.sx, e.sy, O.power, wdt, 6 + wdt);
+      }
+      ctx.restore();
+    }
+    const an = getAnchors(tile, x, y, res, animOf(state, key(x, y)));
+    const top = scr(view, an.top);
+    // момент источника
+    if (SOURCES.has(tile.type) && res.status !== 'stalled') {
+      const net = state.sim.networks[res.net];
+      const frac = net && net.M0 > 0 ? Math.min(1, net.Mref / net.M0) : 0;
+      const r = 16;
+      const a0 = -Math.PI / 2;
+      const a1 = a0 + Math.max(0.3, frac * 5.2);
+      ctx.save();
+      ctx.strokeStyle = O.torque;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(top.sx, top.sy - 10, r, a0, a1);
+      ctx.stroke();
+      arrow(ctx, top.sx + Math.cos(a1 - 0.2) * r, top.sy - 10 + Math.sin(a1 - 0.2) * r,
+        top.sx + Math.cos(a1) * r, top.sy - 10 + Math.sin(a1) * r, O.torque, 3, 8);
+      ctx.restore();
+    }
+    // скорость ленты
+    if (BELTS.has(tile.type) && res.info && res.info.v > 0 && an.start && an.end) {
+      const s = scr(view, an.start);
+      const e = scr(view, an.end);
+      ctx.save();
+      ctx.globalAlpha = 0.9;
+      arrow(ctx, s.sx + (e.sx - s.sx) * 0.2, s.sy + (e.sy - s.sy) * 0.2 - 6, s.sx + (e.sx - s.sx) * 0.8, s.sy + (e.sy - s.sy) * 0.8 - 6, O.velocity, 2.5);
+      ctx.restore();
+    }
+    // встал
+    if (res.status === 'stalled' || res.status === 'jammed') {
+      ctx.save();
+      ctx.fillStyle = getTheme().status.stalled;
+      ctx.beginPath();
+      ctx.arc(top.sx, top.sy - 14, 9, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 12px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('!', top.sx, top.sy - 13.5);
+      ctx.restore();
+    }
+  });
+}
+
+function hoverLabel(ctx, state, view, O) {
+  const pts = [state.selected, state.hover].filter(Boolean);
+  const seen = new Set();
+  for (const p of pts) {
+    const k = key(p.x, p.y);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const tile = getTile(state, p.x, p.y);
+    const res = state.sim.tiles[k];
+    if (!tile || !res || !(res.omega > 0 || res.power > 0)) continue;
+    const isSel = state.selected && state.selected.x === p.x && state.selected.y === p.y;
+    if (isSel && (tile.type === 'crank' || tile.type === 'hoist')) continue; // там своя вставка
+    const top = scr(view, getAnchors(tile, p.x, p.y, res, animOf(state, k)).top);
+    pill(ctx, top.sx, top.sy - 40, `ω ${fmt(res.omega, 'рад/с')} · P ${fmt(res.power, 'Вт')}`, O);
+  }
+}
+
+function forEachTile(state, fn) {
+  const { w, h, tiles } = state.grid;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const t = tiles[y * w + x];
+      if (t) fn(t, x, y, state.sim.tiles[key(x, y)]);
+    }
+  }
+}
+
+/** Рисуется рендером поверх мира (без освещения). */
+export function draw(ctx, state, view) {
+  lever = null;
+  if (!state.level || !state.grid) return;
+  const O = getTheme().overlay || { power: '#ffd84d', velocity: '#4fd1ff', force: '#ff7ad9', torque: '#b7ff4f', label: 'rgba(18,20,24,0.88)', text: '#f2f2ef', inset: 'rgba(18,20,24,0.82)' };
+  if (state.physicsView) physicsLayer(ctx, state, view, O);
+  storageCounters(ctx, state, view, O);
+  if (state.physicsView) hoverLabel(ctx, state, view, O);
+  const sel = state.selected;
+  const tile = sel && getTile(state, sel.x, sel.y);
+  if (tile) {
+    const res = state.sim.tiles[key(sel.x, sel.y)];
+    if (tile.type === 'crank') leverInset(ctx, state, view, O, tile, sel.x, sel.y, res);
+    else if (tile.type === 'hoist') hoistInset(ctx, state, view, O, tile, sel.x, sel.y, res);
+  }
+}

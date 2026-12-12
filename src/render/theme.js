@@ -45,6 +45,7 @@ export const THEMES = {
     items: { ore: '#d0804f', coal: '#141414', parts: '#f7f7f2' },
     status: { ok: '#4cd98f', stalled: '#ff4d4d', warn: '#ffb020', off: '#6b6e75' },
     stroke: { edge: 'rgba(255,255,255,0.55)', edgeWidth: 1, line: 1.6 },
+    overlay: { power: '#ffd84d', velocity: '#4fd1ff', force: '#ff7ad9', torque: '#b7ff4f', label: 'rgba(18,20,24,0.88)', text: '#f2f2ef', inset: 'rgba(18,20,24,0.82)' },
     anim: { ...ANIM },
     light: {
       enabled: true,
@@ -87,6 +88,7 @@ export const THEMES = {
     items: { ore: '#ffb36b', coal: '#0b0f18', parts: '#ffffff' },
     status: { ok: '#5ef2b0', stalled: '#ff5c5c', warn: '#ffd66b', off: '#5d6f8c' },
     stroke: { edge: 'rgba(220,238,255,0.8)', edgeWidth: 1.2, line: 1.4 },
+    overlay: { power: '#ffe27a', velocity: '#8fe0ff', force: '#ff9be3', torque: '#c8ff7a', label: 'rgba(6,14,30,0.88)', text: '#e8f2ff', inset: 'rgba(6,14,30,0.85)' },
     anim: { ...ANIM },
     light: {
       enabled: true,

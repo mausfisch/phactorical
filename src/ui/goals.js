@@ -1,6 +1,62 @@
-// STUB: заменит TZ-A2
-// Панель цели главы с прогрессом.
+// Панель цели главы (TZ-A2). Владелец — TZ-A2.
+import { fmt, fmtPerMin } from '../fmt.js';
 
-export function initGoals(state) {}
+/** Строки текущего значения, цели и таймера удержания. */
+export function formatGoal(g) {
+  const f = (x) => (g.item === 'parts' ? fmtPerMin(x, 'дет/мин') : fmt(x, 'кг/с'));
+  return { current: f(g.current || 0), target: f(g.target), held: `${Math.floor(g.held || 0)} / ${g.hold} с` };
+}
 
-export function updateGoals(state) {}
+let root = null;
+let els = null;
+let builtFor = null;
+let last = 0;
+
+export function initGoals() {
+  if (typeof document === 'undefined') return;
+  root = document.getElementById('goals');
+}
+
+function build(state) {
+  root.innerHTML = '';
+  const lv = state.level;
+  const t = document.createElement('div');
+  t.className = 'goal-chapter';
+  t.textContent = `Глава ${lv.index} · ${lv.title}`;
+  const text = document.createElement('div');
+  text.className = 'goal-text';
+  text.textContent = (lv.goal && lv.goal.text) || '';
+  const bar = document.createElement('div');
+  bar.className = 'goal-bar';
+  const fill = document.createElement('div');
+  fill.className = 'goal-fill';
+  bar.append(fill);
+  const nums = document.createElement('div');
+  nums.className = 'goal-nums';
+  const held = document.createElement('div');
+  held.className = 'goal-held';
+  root.append(t, text, bar, nums, held);
+  els = { fill, nums, held };
+  builtFor = lv;
+}
+
+export function updateGoals(state) {
+  if (!root || !state.level) return;
+  if (builtFor !== state.level) build(state);
+  const now = performance.now();
+  if (now - last < 100) return;
+  last = now;
+  const g = state.goals[0];
+  if (!g) {
+    els.fill.style.width = '0%';
+    els.nums.textContent = '';
+    els.held.textContent = '';
+    return;
+  }
+  const f = formatGoal(g);
+  const r = Math.max(0, Math.min(1, g.ratio || 0));
+  els.fill.style.width = `${(r * 100).toFixed(1)}%`;
+  els.fill.classList.toggle('done', (g.ratio || 0) >= 1);
+  els.nums.textContent = `${f.current} / ${f.target}`;
+  els.held.textContent = g.done ? 'Цель выполнена ✓' : `держится ${f.held}`;
+}
