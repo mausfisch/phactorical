@@ -121,3 +121,91 @@ test('B8 инспектор: строка запаса прочности с ч�
   ok(rows[0][1].includes('84') && rows[0][1].includes('144') && rows[0][1].includes('58 %') && rows[0][1].includes('запас'), rows[0][1]);
   eq(loadRows({ broken: true })[0][1], 'сломано');
 });
+
+test('B8 заклинившая деталь запирает сеть: ω = 0, нагрузка вала — момент трогания, без астрономических чисел', () => {
+  const s = mk(5, 1, ['~....'], [['waterwheel', 0, 0, 0], ['gearbox', 1, 0, 0, { z1: 10, z2: 80 }], ['shaft', 2, 0, 0], ['shaft', 3, 0, 0], ['drill', 4, 0, 0]]);
+  s.settings.fragility = 'warn';
+  runSteps(s, 4); // сначала раскрутились
+  s.grid.tiles[4].seized = true;
+  runSteps(s, 0.2);
+  eq(s.sim.tiles['2,0'].omega, 0);
+  const u = s.sim.tiles['2,0'].load.u;
+  ok(u > 1 && u < 10, `u = ${u}`);
+});
+
+test('B8 провис ленты f = wL²/(8T): натянутая под моментом лента провисает меньше', async () => {
+  const { beltSag } = await import('../src/physics.js');
+  // w = 8·9,81 Н/м, L = 1 м, T = 500 Н → f = 78,48/4000 = 0,01962 м
+  ok(Math.abs(beltSag(8 * 9.81, 1, 500) - 0.01962) < 1e-4, String(beltSag(8 * 9.81, 1, 500)));
+  ok(beltSag(80, 1, 1000) < beltSag(80, 1, 500));
+});
+
+test('B8 инспектор: при перегрузе пишет «перегруз ×», а не «запас 0,3»', async () => {
+  const { loadRows } = await import('../src/ui/inspector.js');
+  const v = loadRows({ u: 3.15, limit: 'tau', tau: 454e6, tauY: 144e6, T: 293.15 })[0][1];
+  ok(v.includes('перегруз') && !v.includes('запас'), v);
+});
+
+const CLUTCH_LINE = (Mslip) => mk(6, 1, ['~.....'], [
+  ['waterwheel', 0, 0, 0], ['gearbox', 1, 0, 0, { z1: 10, z2: 80 }], ['clutch', 2, 0, 0, { Mslip }],
+  ['shaft', 3, 0, 0], ['shaft', 4, 0, 0], ['drill', 5, 0, 0],
+]);
+
+test('B8 муфта: в норме передаёт момент — бур за ней крутится', () => {
+  const s = CLUTCH_LINE(5000);
+  s.settings.fragility = 'real';
+  runSteps(s, 4);
+  ok(s.sim.tiles['5,0'].omega > 0, 'бур стоит');
+  ok(!s.grid.tiles[2].open, 'муфта разомкнулась без причины');
+});
+
+test('B8 муфта спасает: заклинило бур — муфта сбрасывает момент, валы целы, колесо крутится', () => {
+  const s = CLUTCH_LINE(5000);
+  s.settings.fragility = 'real';
+  runSteps(s, 4);
+  s.grid.tiles[5].seized = true;
+  const events = [];
+  for (let i = 0; i < 30; i++) { step(s, 0.1); events.push(...s.events); s.events.length = 0; }
+  ok(events.some((e) => e.type === 'slip'), 'нет события slip');
+  ok(!s.grid.tiles.some((t) => t && t.broken), 'что-то сломалось: ' + s.grid.tiles.filter((t) => t && t.broken).map((t) => t.type));
+  ok(s.sim.tiles['0,0'].omega > 0, 'колесо встало');
+});
+
+test('B8 без муфты тот же затор ломает вал (контроль)', () => {
+  const s = mk(6, 1, ['~.....'], [
+    ['waterwheel', 0, 0, 0], ['gearbox', 1, 0, 0, { z1: 10, z2: 80 }], ['shaft', 2, 0, 0],
+    ['shaft', 3, 0, 0], ['shaft', 4, 0, 0], ['drill', 5, 0, 0],
+  ]);
+  s.settings.fragility = 'real';
+  runSteps(s, 4);
+  s.grid.tiles[5].seized = true;
+  runSteps(s, 3);
+  ok(s.grid.tiles.some((t) => t && t.type === 'shaft' && t.broken), 'вал цел');
+});
+
+test('B8 маховик разносит, когда скорость обода ωr выше √(σ_т/ρ) ≈ 144 м/с: burst через 0,3 с', async () => {
+  const { updateLoads } = await import('../src/sim/stress.js');
+  const s = mk(1, 1, ['.'], [['flywheel', 0, 0, 0, { r: 1.6, m: 300 }]]);
+  s.settings.fragility = 'real';
+  const run = (omega, secs) => {
+    let prev = { tiles: {} };
+    for (let t = 0; t < secs; t += 0.1) {
+      const next = { tiles: { '0,0': { omega, power: 0, torque: 0, loss: 0, net: 'n' } }, networks: [] };
+      updateLoads(s, next, prev, 0.1);
+      prev = next;
+    }
+    return prev.tiles['0,0'].load;
+  };
+  const safe = run(80, 2); // ωr = 128 м/с
+  ok(!s.grid.tiles[0].broken && safe.u < 1, `u = ${safe.u}`);
+  run(95, 1); // ωr = 152 м/с
+  eq(s.grid.tiles[0].broken && s.grid.tiles[0].broken.reason, 'hoop');
+  ok(s.events.some((e) => e.type === 'burst'), 'нет burst');
+});
+
+test('B8 формула муфты показывает числа и при нулевом моменте', async () => {
+  const { FORMULAS } = await import('../src/formulas.js');
+  const f = FORMULAS.find((x) => x.id === 'clutch_slip');
+  const v = f.values({ tile: { type: 'clutch', params: {} }, res: { load: { M: 0, Ms: 5000, open: 0.5 } } });
+  ok(v.includes('5') && v.includes('разомкнута'), v);
+});

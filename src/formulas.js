@@ -430,6 +430,17 @@ export const FORMULAS = [
     explain: 'Каждый цикл выше предела выносливости откусывает долю ресурса. Когда сумма доходит до 1, деталь ломается даже без перегрузки. Ниже предела сталь живёт вечно.',
     appliesTo: ['shaft', 'flywheel'], unlock: { event: 'critical' },
   }),
+  def({
+    id: 'clutch_slip', chapter: 2, title: 'Фрикционная муфта',
+    html: `${i('M')}${sub('сброс')} = ${i('μ')}·${i('F')}·${i('r')}${sub('ср')}·${i('n')}`,
+    explain: 'Диски прижаты пружиной с силой F. Пока момент меньше μ·F·r·n (n — число пар трения), они держат. Больше — проскальзывают и размыкаются: дешёвая муфта вместо дорогого вала.',
+    appliesTo: ['clutch'], unlock: { event: 'placed', tileType: 'clutch' },
+    values: (ctx) => {
+      const L = ctx.res && ctx.res.load;
+      need(L && L.M, L && L.Ms);
+      return `сейчас ${fmt(L.M, 'Н·м')} из ${fmt(L.Ms, 'Н·м')}${L.open > 0 ? ' — разомкнута' : ''}`;
+    },
+  }),
 ];
 
 const BY_ID = new Map(FORMULAS.map((f) => [f.id, f]));

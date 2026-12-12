@@ -38,6 +38,7 @@ export const GEOM = Object.freeze({
   crank: { parts: [{ kind: 'ring', m: 14, r: 0.36 }, { kind: 'rod', d: 0.05, L: 0.6, mat: 'steel' }] }, // чугунный штурвал + ось
   shaft: { parts: [{ kind: 'rod', d: 0.08, L: 5, mat: 'steel' }] }, // клетка = 5 м; d = 80 мм — вал мельницы на кН·м (TZ-B8)
   gearbox: { parts: [{ kind: 'disc', r: 0.15, t: 0.05, mat: 'cast_iron' }, { kind: 'disc', r: 0.15, t: 0.05, mat: 'cast_iron', out: true }] },
+  clutch: { parts: [{ kind: 'disc', r: 0.2, t: 0.04, mat: 'steel' }, { kind: 'disc', r: 0.2, t: 0.04, mat: 'steel', out: true }] }, // TZ-B8
   bevel: { parts: [{ kind: 'disc', r: 0.12, t: 0.04, mat: 'cast_iron' }, { kind: 'disc', r: 0.12, t: 0.04, mat: 'cast_iron' }] },
   tee: { parts: [{ kind: 'disc', r: 0.12, t: 0.04, mat: 'cast_iron' }, { kind: 'disc', r: 0.12, t: 0.04, mat: 'cast_iron' }] },
   waterwheel: { parts: [{ kind: 'ring', m: 1100, r: 2.5 }, { kind: 'rod', d: 0.2, L: 3, mat: 'wood_oak' }] }, // дубовый обод с лопатками

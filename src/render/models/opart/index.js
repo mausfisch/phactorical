@@ -1,6 +1,7 @@
 // Набор моделей «Оп-арта» (TZ-A7): ни одного куба — капсулы, диски, кольца, дуги, точки.
 import crank from './crank.js';
 import shaft from './shaft.js';
+import clutch from './clutch.js';
 import gearbox from './gearbox.js';
 import bevel from './bevel.js';
 import tee from './tee.js';
@@ -16,4 +17,4 @@ import coaldock from './coaldock.js';
 import bridge from './bridge.js';
 import { OPART_MODULES } from './modules.js';
 
-export const OPART_MODELS = { crank, shaft, gearbox, bevel, tee, hoist, waterwheel, drill, belt, beltdrive, press, storage, steam, coaldock, bridge, ...OPART_MODULES };
+export const OPART_MODELS = { crank, shaft, clutch, gearbox, bevel, tee, hoist, waterwheel, drill, belt, beltdrive, press, storage, steam, coaldock, bridge, ...OPART_MODULES };

@@ -1,7 +1,7 @@
 // Физика меняет детали (TZ-B8): нагрузка, нагрев, колебания, усталость, поломки, ремонт.
 // Владелец — TZ-B8. Формулы — physics.js и docs/PHYSICS.md §16.
 import {
-  C, shaftTau, shaftTwist, lewisStress, hoopStress, shaftCriticalSpeed, resonanceAmp, thermalStep, minerDamage,
+  C, shaftTau, shaftTwist, lewisStress, hoopStress, shaftCriticalSpeed, resonanceAmp, thermalStep, minerDamage, beltSag,
 } from '../physics.js';
 import { MATERIALS, GEOM } from '../materials.js';
 import { defaultParams } from '../components.js';
@@ -12,6 +12,8 @@ const IRON = MATERIALS.cast_iron;
 const SHAFT_D = GEOM.shaft.parts[0].d;
 const L_TILE = C.TILE_M;
 const GEAR = { m: 0.01, b: 0.1, Y: 0.3 }; // модуль 10 мм, ширина венца 100 мм, коэффициент Льюиса
+const CLUTCH_OPEN = 1; // с — муфта разомкнута после сброса
+const BELT_T0 = 200; // предварительное натяжение ленты, Н
 const BEVEL_Z = 40; // конические колёса углового редуктора и тройника: z = 40 (d = 0,4 м)
 const T_AMB = 293.15;
 const T_WARN = 363.15; // 90 °C — смазка теряет свойства, трение растёт
@@ -35,6 +37,8 @@ export function fragility(state) {
   return lv && lv.sandbox ? 'real' : 'warn';
 }
 
+const OK0 = { state: 'ok', over: 0 };
+
 /** Состояние по коэффициенту использования u и задержке над пределом. */
 export function nextLoadState(prev, u, dt, mode) {
   const over = u >= 1 ? (prev.over || 0) + dt : 0;
@@ -50,11 +54,23 @@ function torqueIn(res, net) {
   return Math.abs(res.torque || 0);
 }
 
+/** Масса и тепловые постоянные по типу детали (GEOM зависит только от типа) — считаются один раз. */
+const TYPE_CACHE = new Map();
+function typeConst(type) {
+  let c = TYPE_CACHE.get(type);
+  if (!c) {
+    const m = tileMass({ type });
+    const area = SHAFTLIKE.has(type) && type !== 'flywheel' ? Math.PI * SHAFT_D * L_TILE : GEARED.has(type) ? 0.3 : 0.6;
+    c = { m, cp: GEARED.has(type) ? IRON.cp : STEEL.cp, hA: H_CONV * area };
+    TYPE_CACHE.set(type, c);
+  }
+  return c;
+}
+
 /** Тепловая масса и теплоотдача детали: C = m·c_p, hA = h·A. */
-function thermalOf(tile) {
-  const m = Math.max(1, tileMass(tile) + (tile.type === 'flywheel' ? params(tile).m : 0));
-  const area = SHAFTLIKE.has(tile.type) && tile.type !== 'flywheel' ? Math.PI * SHAFT_D * L_TILE : GEARED.has(tile.type) ? 0.3 : 0.6;
-  return { C: m * (GEARED.has(tile.type) ? IRON.cp : STEEL.cp), hA: H_CONV * area };
+function thermalOf(tile, extraM) {
+  const c = typeConst(tile.type);
+  return { C: Math.max(1, c.m + extraM) * c.cp, hA: c.hA };
 }
 
 /** Нагрузка одной детали за шаг (без переходов состояний). */
@@ -87,10 +103,16 @@ function measure(tile, res, net, prevLoad, dt) {
     const u = s / IRON.sigmaY;
     if (u > out.u) { out.u = u; out.limit = 'hoop'; out.sigma = s; out.sigmaY = IRON.sigmaY; }
   }
+  // провис конвейерной ленты: натяжение = предварительное + тяговое M/r
+  if (tile.type === 'beltdrive') {
+    const T = BELT_T0 + Math.abs(M) / C.R_ROLLER;
+    out.sag = beltSag(C.M_LIN_BELT * C.G, C.TILE_M, T);
+  }
   // колебания вала у критической скорости и усталость от изгиба
   let D = (prevLoad && prevLoad.D) || 0;
+  const extraM = tile.type === 'flywheel' ? params(tile).m : 0;
   if (SHAFTLIKE.has(tile.type) && w > 0) {
-    const m = tileMass(tile) + (tile.type === 'flywheel' ? params(tile).m : 0);
+    const m = typeConst(tile.type).m + extraM;
     const I = (Math.PI * SHAFT_D ** 4) / 64;
     const k = (48 * STEEL.E * I) / L_TILE ** 3;
     const wc = shaftCriticalSpeed(STEEL.E, SHAFT_D, L_TILE, m);
@@ -103,7 +125,7 @@ function measure(tile, res, net, prevLoad, dt) {
   out.D = D;
   out.crack = Math.max(0, Math.min(1, (D - 0.5) * 2));
   // нагрев от потерь в детали
-  const { C: Cth, hA } = thermalOf(tile);
+  const { C: Cth, hA } = thermalOf(tile, extraM);
   const T0 = prevLoad && Number.isFinite(prevLoad.T) ? prevLoad.T : T_AMB;
   out.T = thermalStep(T0, Math.max(0, res.loss || 0), Cth, hA, T_AMB, dt);
   out.heat = Math.max(0, Math.min(1, (out.T - T_AMB) / (T_SEIZE - T_AMB)));
@@ -132,7 +154,12 @@ export function updateLoads(state, next, prev, dt) {
     for (let x = 0; x < w; x++) {
       const tile = tiles[y * w + x];
       if (!tile) continue;
-      const k = `${x},${y}`;
+      const k = x + ',' + y;
+      // разомкнутая муфта сама замыкается через CLUTCH_OPEN секунд
+      if (tile.open > 0) {
+        tile.open -= dt;
+        if (tile.open <= 0) delete tile.open;
+      }
       const res = next.tiles[k];
       if (!res) continue;
       const pl = prev && prev.tiles && prev.tiles[k] && prev.tiles[k].load;
@@ -155,10 +182,23 @@ export function updateLoads(state, next, prev, dt) {
         if (tile.repairT > 0) res.load.repair = tile.repairT;
         continue;
       }
+      if (tile.type === 'clutch') {
+        const M = torqueIn(res, nets.get(res.net));
+        const Ms = params(tile).Mslip;
+        if (M > Ms && !(tile.open > 0)) {
+          tile.open = CLUTCH_OPEN;
+          ev('slip', x, y, { tileType: tile.type, M });
+        }
+        res.load = { u: M / Ms, limit: 'slip', state: M > Ms ? 'critical' : M / Ms > 0.7 ? 'strain' : 'ok', M, Ms, open: tile.open || 0, T: T_AMB, twist: 0, vib: 0, heat: 0, crack: 0, D: 0, broken: false };
+        continue;
+      }
       if (!SHAFTLIKE.has(tile.type) && !GEARED.has(tile.type) && !(res.loss > 0) && !(pl && pl.T > T_AMB + 0.5)) continue;
       const m = measure(tile, res, nets.get(res.net), pl, dt);
-      const st = nextLoadState(pl || { state: 'ok', over: 0 }, m.u, dt, mode);
-      const load = { ...m, ...st, broken: false };
+      const st = nextLoadState(pl || OK0, m.u, dt, mode);
+      const load = m; // без копий: measure каждый шаг отдаёт новый объект
+      load.state = st.state;
+      load.over = st.over;
+      load.broken = false;
       const was = (pl && pl.state) || 'ok';
       if (was === 'ok' && st.state !== 'ok') ev('overload', x, y, { tileType: tile.type });
       if (was !== 'critical' && st.state === 'critical') ev('critical', x, y, { tileType: tile.type });

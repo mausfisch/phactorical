@@ -133,7 +133,13 @@ export function solveMech(state, graph, comps, ctx) {
     net.Msrc = ch.M0 > 0 && ch.w0 > 0 ? ch.M0 * (1 - omega / ch.w0) : 0;
     net.Mfric = 0;
     net.alpha = 0;
-    if (ctx && ctx.dyn) {
+    // заклинившая деталь (TZ-B8) запирает сеть: ω = 0 сразу, валы держат момент трогания источника
+    const locked = order.some((k) => tileAt(state, k).seized);
+    if (locked) {
+      omega = 0;
+      net.status = 'stalled';
+      net.energy = ctx && ctx.dyn ? { src: 0, useful: 0, loss: 0.5 * J * prevOmegaOf(ctx, [src], new Map([[src, 1]])) ** 2 } : undefined;
+    } else if (ctx && ctx.dyn) {
       const prevW = prevOmegaOf(ctx, [src], new Map([[src, 1]]));
       const w0 = coupled(ctx, src, prevW, J, net);
       const st = stepSourced({ w: w0, M0: ch.M0, w0: ch.w0, Mref, J, Ms, wCap: ch.wCap }, ctx.dyn.dt);

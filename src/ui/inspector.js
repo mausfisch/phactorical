@@ -118,7 +118,8 @@ export function loadRows(load) {
   const rows = [];
   if (load.broken) return [['Состояние', load.repair > 0 ? `ремонт… ${num(load.repair, 'с')}` : 'сломано']];
   const pct = (x) => `${Math.round(x * 100)} %`;
-  const reserve = load.u > 0 ? ` — запас ${num(1 / load.u, '')}` : '';
+  const reserve = load.u >= 1 ? ` — перегруз ×${num(load.u, '')}` : load.u > 0 ? ` — запас ${num(1 / load.u, '')}` : '';
+  if (load.limit === 'slip') return [['Муфта', `${num(load.M, 'Н·м')} из ${num(load.Ms, 'Н·м')}${load.open > 0 ? ' — разомкнута' : ''}`]];
   if (load.limit === 'tau') rows.push(['Кручение τ', `${num(load.tau / 1e6, 'МПа')} из ${num(load.tauY / 1e6, 'МПа')} (${pct(load.u)})${reserve}`]);
   if (load.limit === 'sigma' || load.limit === 'hoop') rows.push([load.limit === 'hoop' ? 'Обод σ' : 'Зуб σ', `${num(load.sigma / 1e6, 'МПа')} из ${num(load.sigmaY / 1e6, 'МПа')} (${pct(load.u)})${reserve}`]);
   if (load.T > 298) rows.push(['Температура', num(load.T - 273.15, '°C')]);

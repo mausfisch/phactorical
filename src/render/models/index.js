@@ -1,6 +1,7 @@
 // Реестр моделей компонентов (docs/STYLE.md). Чтобы поменять вид компонента — правь его файл.
 import crank from './crank.js';
 import shaft from './shaft.js';
+import clutch from './clutch.js';
 import gearbox from './gearbox.js';
 import bevel from './bevel.js';
 import tee from './tee.js';
@@ -18,7 +19,7 @@ import { OPART_MODELS } from './opart/index.js';
 import { MODULE_MODELS } from './modules.js';
 import { getTheme } from '../theme.js';
 
-export const MODELS = { crank, shaft, gearbox, bevel, tee, hoist, waterwheel, drill, belt, beltdrive, press, storage, steam, coaldock, bridge, ...MODULE_MODELS };
+export const MODELS = { crank, shaft, clutch, gearbox, bevel, tee, hoist, waterwheel, drill, belt, beltdrive, press, storage, steam, coaldock, bridge, ...MODULE_MODELS };
 
 const FALLBACK = {
   height: 0.5,

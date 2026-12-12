@@ -453,3 +453,8 @@ export function minerDamage(sigmaA, sigmaF, cycles, m = 8, N0 = 1e6) {
   if (!(sigmaA > sigmaF)) return 0;
   return cycles / (N0 * (sigmaF / sigmaA) ** m);
 }
+
+/** Стрела провиса ленты: f = w·L²/(8·T), w — вес погонного метра, Н/м; T — натяжение, Н (парабола ≈ цепная линия). */
+export function beltSag(w, L, T) {
+  return T > 0 ? (w * L * L) / (8 * T) : Infinity;
+}

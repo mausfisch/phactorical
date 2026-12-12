@@ -25,7 +25,7 @@
 │  ├─ main.js  state.js  config.js  fmt.js  dirs.js  perf.js (A9)
 │  ├─ components.js  physics.js  formulas.js  save.js  materials.js (B6)  recipes.js (B7)
 │  ├─ sim/      sim.js  topology.js  mech.js  flow.js  steam.js
-│  │            dynamics.js (B6)  linear.js  machines.js (B7)  stress.js  thermal.js (B8)
+│  │            dynamics.js (B6)  linear.js  machines.js (B7)  stress.js (B8, нагрев внутри)
 │  ├─ edit/     history.js  selection.js  blueprints.js (A8)
 │  ├─ render/   renderer.js  iso.js  camera.js  terrain.js  drawComponents.js  overlay.js  effects.js
 │  │            theme.js  color.js  painter.js  anim.js  lighting.js  models/<тип>.js (15 шт.) + models/index.js
@@ -66,7 +66,7 @@ TZ-00 создаёт **все** файлы из списка (часть — з�
 | src/materials.js, sim/dynamics.js, tests/dynamics.test.js, energy.test.js; правки physics.js, sim/sim.js, mech.js, steam.js, docs/PHYSICS.md | **B6** | все |
 | src/recipes.js, sim/linear.js, sim/machines.js, tools/balance_modules.mjs, tests/machines.test.js, recipes.test.js; правки components.js, topology.js, flow.js, formulas.js | **B7** | A8 (`state.sim.machines`), A-полоса (модели модулей) |
 | levels/sandbox.js, src/edit/*, ui/blueprintsPanel.js, ui/statsPanel.js, tests/edit.test.js; правки input/*, palette.js, inspector.js (карточка машины), css/ui.css | **A8** | A4 (пункт меню) |
-| sim/stress.js, sim/thermal.js, tests/stress.test.js, thermal.test.js; правки physics.js, materials.js, formulas.js, sim/sim.js | **B8** | A3 (события), A7 (хуки) |
+| sim/stress.js, tests/stress.test.js, render/models/clutch.js, render/models/opart/clutch.js; правки physics.js, materials.js, formulas.js, components.js (муфта, порты сломанных), sim/sim.js, sim/mech.js (заклинивание, КПД горячих), ui/inspector.js (loadRows, ремонт) | **B8** | A3 (события), A7 (хуки) |
 | src/perf.js, ui/perfOverlay.js, tools/bench.mjs, tools/stress-map.mjs, tests/perf.test.js; правки render/* и sim/* только ради скорости, без изменения результатов | **A9** | — |
 
 ## 4. Координаты и направления (`src/dirs.js`)

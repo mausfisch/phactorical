@@ -22,6 +22,7 @@ const P = {
   la: { label: 'Плечо силы a', unit: 'м', kind: 'range', min: 0.1, max: 1.0, step: 0.1, default: 0.6 },
   lb: { label: 'Плечо груза b', unit: 'м', kind: 'range', min: 0.1, max: 1.0, step: 0.1, default: 0.2 },
   mb: { label: 'Масса бойка', unit: 'кг', kind: 'range', min: 10, max: 400, step: 10, default: 50 },
+  Mslip: { label: 'Момент сброса', unit: 'Н·м', kind: 'range', min: 500, max: 20000, step: 500, default: 5000 }, // TZ-B8
   op: { label: 'Операция', unit: '', kind: 'select', options: ['зубья', 'проточка'], default: 'зубья' },
 };
 
@@ -123,6 +124,13 @@ export const COMPONENTS = {
     params: { z1: P.z1, z2: P.z2 },
     desc: 'Меняет скорость на момент: ω₂ = ω₁·z₁/z₂.',
   },
+  clutch: {
+    id: 'clutch', name: 'Муфта', category: 'transmission', chapter: 2,
+    placeOn: ['ground', 'ore'], height: 0.55, placeable: true,
+    mech: { ports: { F: 1, B: 1 }, eta: 'ETA_SHAFT' }, items: null,
+    params: { Mslip: P.Mslip },
+    desc: 'Предохранительная фрикционная муфта: если момент выше порога, размыкается на 1 с и спасает валы и зубья.',
+  },
   bevel: {
     id: 'bevel', name: 'Угловой редуктор', category: 'transmission', chapter: 2,
     placeOn: ['ground', 'ore'], height: 0.8, placeable: true,
@@ -202,7 +210,7 @@ export const COMPONENTS = {
  */
 export function mechPorts(tile) {
   const def = COMPONENTS[tile.type];
-  if (!def || !def.mech || tile.broken) return []; // сломанная деталь рвёт сеть (TZ-B8)
+  if (!def || !def.mech || tile.broken || tile.open > 0) return []; // сломанная деталь или разомкнутая муфта рвут сеть (TZ-B8)
   const out = [];
   for (const [side, g] of Object.entries(def.mech.ports)) {
     let gv = g;
