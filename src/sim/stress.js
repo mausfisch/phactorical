@@ -6,6 +6,7 @@ import {
 import { MATERIALS, GEOM } from '../materials.js';
 import { defaultParams } from '../components.js';
 import { tileMass } from './dynamics.js';
+import { boilerPressure, BOILER } from './boiler.js';
 
 const STEEL = MATERIALS.steel;
 const IRON = MATERIALS.cast_iron;
@@ -190,6 +191,23 @@ export function updateLoads(state, next, prev, dt) {
           ev('slip', x, y, { tileType: tile.type, M });
         }
         res.load = { u: M / Ms, limit: 'slip', state: M > Ms ? 'critical' : M / Ms > 0.7 ? 'strain' : 'ok', M, Ms, open: tile.open || 0, T: T_AMB, twist: 0, vib: 0, heat: 0, crack: 0, D: 0, broken: false };
+        continue;
+      }
+      // котёл (TZ-B4): обечайка держит σ = p·r/(t·φ); выше предела — взрыв
+      if (tile.type === 'steam') {
+        const p = boilerPressure(tile);
+        const sigma = (p * BOILER.r) / (BOILER.t * BOILER.phi);
+        const u = sigma / BOILER.sigmaY;
+        const st = nextLoadState(pl || OK0, u, dt, mode);
+        const was = (pl && pl.state) || 'ok';
+        if (was === 'ok' && st.state !== 'ok') ev('overload', x, y, { tileType: tile.type });
+        if (was !== 'critical' && st.state === 'critical') ev('critical', x, y, { tileType: tile.type });
+        res.load = { u, limit: 'p', sigma, sigmaY: BOILER.sigmaY, p, pBurst: BOILER.pBurst, state: st.state, over: st.over, T: T_AMB, twist: 0, vib: 0, heat: 0, crack: 0, D: 0, broken: false };
+        if (st.state === 'broken') {
+          tile.broken = { reason: 'p' };
+          res.load.broken = true;
+          ev('explode', x, y, { tileType: tile.type, p });
+        }
         continue;
       }
       if (!SHAFTLIKE.has(tile.type) && !GEARED.has(tile.type) && !(res.loss > 0) && !(pl && pl.T > T_AMB + 0.5)) continue;

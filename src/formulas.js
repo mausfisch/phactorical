@@ -441,6 +441,17 @@ export const FORMULAS = [
       return `сейчас ${fmt(L.M, 'Н·м')} из ${fmt(L.Ms, 'Н·м')}${L.open > 0 ? ' — разомкнута' : ''}`;
     },
   }),
+  def({
+    id: 'boiler_hoop', chapter: 3, title: 'Котёл: давление рвёт обечайку',
+    html: `${i('σ')} = ${i('p')}·${i('r')} / (${i('t')}·${i('φ')})`,
+    explain: 'Пар давит на стенку котла изнутри, и лист тянется по окружности. Шов на заклёпках слабее листа (φ = 0,7). Котёл рассчитан на 6 бар с запасом 1,5 — около 9 бар он лопается. Клапан выше паспорта ставят только безумцы.',
+    appliesTo: ['steam'], unlock: { event: 'placed', tileType: 'steam' },
+    values: (ctx) => {
+      const L = ctx.res && ctx.res.load;
+      need(L && L.sigma, L && L.sigmaY);
+      return `${fmt(L.p / 1e5, 'бар')} → σ = ${fmt(L.sigma / 1e6, 'МПа')} из ${fmt(L.sigmaY / 1e6, 'МПа')}`;
+    },
+  }),
 ];
 
 const BY_ID = new Map(FORMULAS.map((f) => [f.id, f]));

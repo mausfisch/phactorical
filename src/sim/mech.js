@@ -43,7 +43,7 @@ export function sourceChar(tile, ctx, k) {
   }
   if (tile.type === 'steam') {
     const coal = ctx && ctx.coalIn && k in ctx.coalIn ? ctx.coalIn[k] : Infinity;
-    const s = steamSource(tile, coal);
+    const s = steamSource(tile, coal, ctx && ctx.steamP ? ctx.steamP[k] : undefined);
     return { ...s, info: { ...s.info, M0: s.M0, w0: s.w0, wCap: s.wCap } };
   }
   return { M0: 0, w0: 1, wCap: Infinity, info: {} };

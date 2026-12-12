@@ -45,6 +45,7 @@ export const C = deepFreeze({
     { pBar: 4, T: 416.8, rho: 2.163, q: 2654e3 },
     { pBar: 6, T: 431.9, rho: 3.169, q: 2672e3 },
     { pBar: 8, T: 443.6, rho: 4.161, q: 2685e3 },
+    { pBar: 10, T: 453.0, rho: 5.145, q: 2694e3 }, // TZ-B4: клапан до 10 бар
   ],
   ROCKET: {
     PAYLOAD_T: 1,

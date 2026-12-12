@@ -59,7 +59,7 @@ TZ-00 создаёт **все** файлы из списка (часть — з�
 | src/physics.js, tests/physics.test.js | **B1** | все |
 | src/components.js (данные создаёт TZ-00), tests/components.test.js, sim/sim.js, topology.js, mech.js, flow.js, steam.js, tests/sim.test.js | **B2** | все |
 | levels/levels.js, ch1.js, ch2.js, progression.js, src/formulas.js, tests/levels.test.js, tools/balance.mjs | **B3** | A2, A4 |
-| ui/pvDiagram.js, levels/ch3.js, tests/steam.test.js, tools/balance3.mjs | **B4** | A2 |
+| ui/pvDiagram.js, levels/ch3.js, sim/boiler.js, tests/steam.test.js, tools/balance3.mjs; правки sim/steam.js, sim/mech.js, sim/sim.js (давление котла), sim/stress.js (обечайка), components.js (клапан до 10 бар) | **B4** | A2 |
 | scenes/rocketScene.js, css/rocket.css, tests/rocket.test.js | **B5** | A4 |
 | render/color.js, css/fonts/*, docs/DESIGN.md, tests/color.test.js, tests/design.test.js; дизайн-проход (только вид, без логики) в theme.js, base.css, ui.css, palette.js (стиль), goals.js, toasts.js, hud.js, inspector.js (цвета статуса), overlay.js (цвета), terrain.js (руда) | **A6** | все, кто рисует или верстает |
 | render/dither.js, grain.js, runs.js, render/models/opart/*, tests/opart.test.js; тема `opart`, новые примитивы painter, модели `opart`, свечение; `docs/DESIGN.md` §5; tests/painter.test.js, models.test.js, design.test.js | **A7** | все, кто рисует; B8 (хуки `ctx.load`) |

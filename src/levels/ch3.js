@@ -54,7 +54,8 @@ export default {
   preplaced: [],
   palette: ['steam', 'shaft', 'gearbox', 'bevel', 'tee', 'drill', 'belt', 'beltdrive', 'press'],
   formulasAtStart: ['pv_work', 'cutoff_work', 'thermal_eff'],
-  goal: { item: 'parts', rate: 8 / 60, hold: 10, text: 'На склад ≥ 8 деталей/мин' },
+  // удержание 20 с, а не 10: запас пара в котле (≈ 15 с) не должен вытягивать цель за машину
+  goal: { item: 'parts', rate: 8 / 60, hold: 20, text: 'На склад ≥ 8 деталей/мин' },
   solution: layout(BEST.steam, BEST.gMain, BEST.gDrill),
   naive: layout({ pBar: 6, cutoff: 1 }, BEST.gMain, BEST.gDrill),
   fragility: 'real', // TZ-B8: в главе 3 детали ломаются по-настоящему

@@ -11,7 +11,7 @@ const P = {
   r: { label: 'Радиус барабана', unit: 'м', kind: 'range', min: 0.05, max: 0.3, step: 0.01, default: 0.15 },
   z1: { label: 'Зубья ведущей', unit: '', kind: 'select', options: [10, 20, 40, 80], default: 20 },
   z2: { label: 'Зубья ведомой', unit: '', kind: 'select', options: [10, 20, 40, 80], default: 20 },
-  pBar: { label: 'Давление котла', unit: 'бар', kind: 'select', options: [2, 4, 6], default: 4 },
+  pBar: { label: 'Давление котла', unit: 'бар', kind: 'select', options: [2, 4, 6, 8, 10], default: 4 }, // котёл: паспорт 6 бар, разрыв ≈ 9 бар (TZ-B4)
   cutoff: { label: 'Отсечка', unit: '', kind: 'range', min: 0.1, max: 1, step: 0.05, default: 1 },
   // модули станков (TZ-B7)
   fm: { label: 'Масса обода', unit: 'кг', kind: 'range', min: 50, max: 800, step: 50, default: 300 },

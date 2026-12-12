@@ -10,6 +10,7 @@ import { buildLinGraph } from './linear.js';
 import { findMachines, machineLoads, evaluateMachines } from './machines.js';
 import { ITEMS_ALL } from '../recipes.js';
 import { updateLoads } from './stress.js';
+import { steamPressures, updateBoilers } from './boiler.js';
 
 const MAX_ITER = 12;
 const ITEMS = ITEMS_ALL;
@@ -53,18 +54,19 @@ export function solve(state, dyn = null) {
   let machineLoadMap = machineLoads(machinesStatic, () => 0, idle);
 
   let coalIn = {};
+  const steamP = dyn && steams.length ? steamPressures(state) : undefined; // котлы (TZ-B4)
   let mech;
   let flow;
   let iterations = 0;
   let machines = [];
   for (let it = 1; it <= MAX_ITER; it++) {
     iterations = it;
-    mech = solveMech(state, graph, comps, { coalIn, beltOf, oreDepth, dyn, machineLoads: machineLoadMap });
+    mech = solveMech(state, graph, comps, { coalIn, beltOf, oreDepth, dyn, machineLoads: machineLoadMap, steamP });
     // боёк на кривошипе: энергия удара зависит от ω — уточняем нагрузку по найденной скорости
     if (machinesStatic.some((m) => m.headTile.type === 'hammerhead' && m.convTile && m.convTile.type !== 'cam')) {
       for (let fp = 0; fp < 3; fp++) {
         machineLoadMap = machineLoads(machinesStatic, (k) => (mech.tiles[k] ? mech.tiles[k].omega : 0), idle);
-        mech = solveMech(state, graph, comps, { coalIn, beltOf, oreDepth, dyn, machineLoads: machineLoadMap });
+        mech = solveMech(state, graph, comps, { coalIn, beltOf, oreDepth, dyn, machineLoads: machineLoadMap, steamP });
       }
     }
     machines = evaluateMachines(machinesStatic, mech.tiles, mech.networks);
@@ -118,7 +120,9 @@ export function solve(state, dyn = null) {
     if (m && m.status === 'ok' && f && f.status) r.status = f.status;
     if (t.type === 'steam') {
       const p = { ...defaultParams('steam'), ...(t.params || {}) };
-      r.info.coalNeed = coalRate(p.pBar, p.cutoff, r.omega);
+      r.info.coalNeed = coalRate(r.info.pBoiler || p.pBar, p.cutoff, r.omega);
+      // котёл просел ниже клапана — значит, угля меньше, чем пара уходит (TZ-B4)
+      if (r.info.pBoiler < 0.95 * p.pBar && (r.status === 'ok' || r.status === 'stalled' || r.status === 'idle')) r.status = 'coal_limited';
       if (!(r.info.coalIn >= 0) || r.info.coalIn === Infinity) r.info.coalIn = flow.coalIn[k] || 0;
     }
     out.tiles[k] = r;
@@ -168,6 +172,7 @@ export function step(state, dt) {
   const dynamics = !(state.settings && state.settings.dynamics === false);
   const next = solve(state, dynamics ? { dt, prev } : null);
   next.energy = energyLedger(prev, next, dt);
+  if (dynamics) updateBoilers(state, next, dt); // котлы паровых машин (TZ-B4)
   updateLoads(state, next, prev, dt); // нагрузка, нагрев, поломки (TZ-B8)
   for (const it of ITEMS) {
     next.storage.totals[it] = (prev.storage.totals[it] || 0) + next.storage.rates[it] * dt;

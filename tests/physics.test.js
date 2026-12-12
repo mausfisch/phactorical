@@ -39,7 +39,7 @@ test('physics: константы заморожены', () => {
 
 test('physics: таблица пара и интерполяция', () => {
   const s4 = P.satSteam(4); close(s4.T, 416.8); close(s4.rho, 2.163); close(s4.q, 2654e3);
-  close(P.satSteam(5).T, 424.35); close(P.satSteam(0.5).T, 372.8); close(P.satSteam(20).T, 443.6);
+  close(P.satSteam(5).T, 424.35); close(P.satSteam(0.5).T, 372.8); close(P.satSteam(20).T, 453.0); // выше таблицы — последняя строка (10 бар, TZ-B4)
 });
 
 test('physics: работа цикла, момент, КПД, Карно', () => {

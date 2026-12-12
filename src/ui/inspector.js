@@ -70,7 +70,8 @@ export function rowsFor(tile, res, state) {
       return [['M₀', num(I.M0, 'Н·м')], ['ω₀', num(I.w0, 'рад/с')], ['ω', num(w, 'рад/с')], ['P', num(P, 'Вт')]];
     case 'steam':
       return [['ω', num(w, 'рад/с')], ['M₀', num(I.M0, 'Н·м')], ['P', num(P, 'Вт')], ['η', pct(I.eta)], ['η Карно', pct(I.carnot)],
-        ['Уголь', `${num(I.coalIn, 'кг/с')} / нужно ${num(I.coalNeed, 'кг/с')}`]];
+        ['Уголь', `${num(I.coalIn, 'кг/с')} / нужно ${num(I.coalNeed, 'кг/с')}`],
+        ...(Number.isFinite(I.pBoiler) ? [['Котёл', `${num(I.pBoiler, 'бар')} (клапан ${num(I.pValve, 'бар')})`]] : [])];
     case 'shaft': case 'bevel': case 'tee': case 'bridge':
       return [['ω', num(w, 'рад/с')], ['Поток P', num(P, 'Вт')]];
     case 'gearbox':
@@ -121,6 +122,7 @@ export function loadRows(load) {
   const reserve = load.u >= 1 ? ` — перегруз ×${num(load.u, '')}` : load.u > 0 ? ` — запас ${num(1 / load.u, '')}` : '';
   if (load.limit === 'slip') return [['Муфта', `${num(load.M, 'Н·м')} из ${num(load.Ms, 'Н·м')}${load.open > 0 ? ' — разомкнута' : ''}`]];
   if (load.limit === 'tau') rows.push(['Кручение τ', `${num(load.tau / 1e6, 'МПа')} из ${num(load.tauY / 1e6, 'МПа')} (${pct(load.u)})${reserve}`]);
+  if (load.limit === 'p') rows.push(['Обечайка σ', `${num(load.sigma / 1e6, 'МПа')} из ${num(load.sigmaY / 1e6, 'МПа')} (${pct(load.u)})${reserve}`]);
   if (load.limit === 'sigma' || load.limit === 'hoop') rows.push([load.limit === 'hoop' ? 'Обод σ' : 'Зуб σ', `${num(load.sigma / 1e6, 'МПа')} из ${num(load.sigmaY / 1e6, 'МПа')} (${pct(load.u)})${reserve}`]);
   if (load.T > 298) rows.push(['Температура', num(load.T - 273.15, '°C')]);
   if (load.vib > 0.005) rows.push(['Вибрация', load.wc ? `ω_c = ${num(load.wc, 'рад/с')}` : 'есть']);
