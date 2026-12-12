@@ -67,3 +67,19 @@ test('physics: pV-цикл — площадь равна работе', () => {
   const area = Math.abs(pv.reduce((a, A, i) => { const B = pv[(i + 1) % pv.length]; return a + A.V * B.p - B.V * A.p; }, 0)) / 2;
   close(area, P.steamWork(4, 0.25), 0.01);
 });
+
+test('physics: Циолковский', () => {
+  close(P.tsiolkovsky(3000, 23.2, 3.2), 5943.004); eq(P.tsiolkovsky(3000, 1, 0), 0);
+  eq(P.tsiolkovsky(3000, 2, 3), 0);
+});
+
+test('physics: ступени ракеты', () => {
+  const r2 = P.rocketStages([{ engine: 'kerolox', fuel: 150 }, { engine: 'kerolox', fuel: 20 }]);
+  close(r2.dv, 10973.07); close(r2.launchMass, 184.5); ok(r2.ok);
+  close(r2.stages[1].m0, 23.2); close(r2.stages[1].m1, 3.2); close(r2.stages[1].dv, 5943.004);
+  const r1 = P.rocketStages([{ engine: 'hydrolox', fuel: 200 }]);
+  close(r1.dv, 9082.24); close(r1.launchMass, 226); ok(!r1.ok);
+  const big = P.rocketStages([{ engine: 'kerolox', fuel: 200 }, { engine: 'kerolox', fuel: 200 }]);
+  ok(big.launchMass > 300 && !big.ok);
+  const none = P.rocketStages([]); eq(none.ok, false); eq(none.dv, 0); eq(none.launchMass, 1);
+});

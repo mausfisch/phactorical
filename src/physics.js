@@ -236,3 +236,36 @@ export function pvCycle(pBar, cutoff, n = 48) {
   pts.push({ V, p: C.P_EXHAUST }, { V: 0, p: C.P_EXHAUST });
   return pts;
 }
+
+// ───────────────────────── ракета ─────────────────────────
+
+/** Уравнение Циолковского ve·ln(m0/m1), м/с; m1 ≤ 0 или m0 ≤ m1 → 0. */
+export function tsiolkovsky(ve, m0, m1) {
+  if (!(m1 > 0) || !(m0 > m1)) return 0;
+  return ve * Math.log(m0 / m1);
+}
+
+/**
+ * Многоступенчатая ракета (PHYSICS §8). stages[0] — нижняя ступень, массы в тоннах.
+ * @param {{engine:'solid'|'kerolox'|'hydrolox', fuel:number}[]} stages
+ * @returns {{stages:{engine:string, fuel:number, m0:number, m1:number, dv:number}[], dv:number, launchMass:number, ok:boolean}}
+ */
+export function rocketStages(stages, payloadT = C.ROCKET.PAYLOAD_T) {
+  const out = new Array(stages.length);
+  let above = payloadT;
+  let dv = 0;
+  for (let i = stages.length - 1; i >= 0; i--) {
+    const { engine, fuel } = stages[i];
+    const e = C.ROCKET.ENGINES[engine];
+    const f = Math.max(0, fuel || 0);
+    const m1 = above + (e ? e.mEngine + e.s * f : 0);
+    const m0 = m1 + f;
+    const d = e ? tsiolkovsky(e.ve, m0, m1) : 0;
+    out[i] = { engine, fuel: f, m0, m1, dv: d };
+    dv += d;
+    above = m0;
+  }
+  const launchMass = above;
+  const ok = stages.length > 0 && dv >= C.ROCKET.DV_TARGET && launchMass <= C.ROCKET.LAUNCH_LIMIT_T;
+  return { stages: out, dv, launchMass, ok };
+}
