@@ -188,7 +188,7 @@ held: 0, done: false, fired: [] } ]`.
    совпадающими `tileType`/`ratio`, если заданы) → открыть, событие
    `formula_unlocked {id}`.
 
-- [ ] Шаг 1. Тесты (фейковый `state.sim.storage.rates`):
+- [x] Шаг 1. Тесты (фейковый `state.sim.storage.rates`):
 
 ```js
 const s = createState(); loadLevel(s, 'ch1');
@@ -201,8 +201,8 @@ eq(s.events.filter(e => e.type === 'formula_unlocked').length, 1);
 update(s, 0); eq(s.events.filter(e => e.type === 'formula_unlocked').length, 1); // не повторяется
 ```
 
-- [ ] Шаг 2. Падают → реализовать → ✓; снять `skip` с теста баланса ch1 → ✓.
-- [ ] Шаг 3. Коммит `[TZ-B3] T3: прогрессия`.
+- [x] Шаг 2. Падают → реализовать → ✓; снять `skip` с теста баланса ch1 → ✓.
+- [x] Шаг 3. Коммит `[TZ-B3] T3: прогрессия`.
 
 ### Задача 4: глава 2 и инструмент баланса
 

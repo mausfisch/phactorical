@@ -83,3 +83,44 @@ test('formulas: подстановка с числами — рычаг и ре�
   const gr = formulaById('gear_ratio').values({ tile: makeTile('gearbox', 0, { z1: 40, z2: 10 }), res: { omega: 1.1, info: { wIn: 1.1, wOut: 4.4 } }, C, state: createState() });
   eq(gr, '1,10 рад/с · 40/10 = 4,40 рад/с');
 });
+
+test('progression: цель держится hold секунд подряд', () => {
+  const s = createState(); loadLevel(s, 'ch1');
+  s.sim.storage.rates.ore = 0.31; progression.update(s, 5); ok(!s.goals[0].done);
+  s.sim.storage.rates.ore = 0.29; progression.update(s, 0.1); eq(s.goals[0].held, 0);
+  s.sim.storage.rates.ore = 0.31; progression.update(s, 5); progression.update(s, 5); ok(s.goals[0].done);
+  ok(s.events.some((e) => e.type === 'level_complete'));
+});
+
+test('progression: формула открывается событием один раз', () => {
+  const s = createState(); loadLevel(s, 'ch1');
+  ok(s.unlockedFormulas.has('lever') && s.unlockedFormulas.has('hoist_load'));
+  ok(!s.unlockedFormulas.has('source_line'));
+  s.events = [{ type: 'stalled', x: 2, y: 3 }]; progression.update(s, 0); ok(s.unlockedFormulas.has('source_line'));
+  eq(s.events.filter((e) => e.type === 'formula_unlocked').length, 1);
+  progression.update(s, 0); eq(s.events.filter((e) => e.type === 'formula_unlocked').length, 1);
+});
+
+test('progression: пороги 25/50/75 % и событие начала удержания', () => {
+  const s = createState(); loadLevel(s, 'ch1');
+  s.sim.storage.rates.ore = 0.16; progression.update(s, 0.1);
+  eq(s.events.filter((e) => e.type === 'goal_progress').map((e) => e.ratio), [0.25, 0.5]);
+  ok(s.unlockedFormulas.has('power'));
+  s.sim.storage.rates.ore = 0.4; progression.update(s, 0.1);
+  ok(s.events.some((e) => e.type === 'goal_hold_start'));
+  progression.update(s, 0); // пауза: таймер стоит
+  eq(Math.round(s.goals[0].held * 10), 1);
+});
+
+test('progression: перезагрузка уровня сбрасывает цель и формулы главы', () => {
+  const s = createState(); loadLevel(s, 'ch1');
+  s.events = [{ type: 'stalled', x: 0, y: 0 }]; progression.update(s, 0);
+  s.sim.storage.rates.ore = 0.31; progression.update(s, 3);
+  loadLevel(s, 'ch1');
+  eq(s.goals[0].held, 0); ok(!s.unlockedFormulas.has('source_line')); eq(s.goals[0].fired, []);
+});
+
+test('баланс главы 1: эталон проходит, наивное — нет', () => {
+  ok(run('ch1', getLevel('ch1').solution, 12).goals[0].done);
+  ok(!run('ch1', getLevel('ch1').naive, 12).goals[0].done);
+});
