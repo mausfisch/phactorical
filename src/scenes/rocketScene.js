@@ -1,22 +1,623 @@
-// STUB: заменит TZ-B5
-// Финал «Космодром».
-import { COLORS } from '../config.js';
+// Финал «Космодром» (TZ-B5): конструктор ракеты, уравнение Циолковского, полёт. Владелец — TZ-B5.
+// Полёт — заранее рассчитанный план (flightPlan) и чистая функция положения от времени (rocketState);
+// анимация только проигрывает их. Случайность — лишь в искрах пламени.
+import { C, rocketStages } from '../physics.js';
+import { setScene } from './sceneManager.js';
+import { formulaById } from '../formulas.js';
+import { markCompleted } from '../save.js';
+import { showEnding, hideAll } from '../ui/modals.js';
+import { getTheme } from '../render/theme.js';
+import { syncTheme } from '../render/renderer.js';
+import * as audio from '../audio/audio.js';
 
-export function enter(state) {}
+export const LOSSES = 1500; // м/с: гравитация и сопротивление — константа
+export const FLIGHT_TIME = 8; // с
+const BURN_SHARE = 0.7; // горение — 70 % полёта
+const V_ORBIT = 7900; // м/с
+const MAX_STAGES = 3;
+const ENGINE_IDS = ['solid', 'kerolox', 'hydrolox'];
+const DEFAULT_STAGES = () => [{ engine: 'kerolox', fuel: 100 }];
 
-export function exit(state) {}
+const smooth = (x) => x * x * (3 - 2 * x);
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
-export function update(state, dt) {}
+/**
+ * План полёта. Длительность горения ступени ∝ её Δv; всё горение — 0,7·FLIGHT_TIME.
+ * @param {{engine:string, fuel:number}[]} stages stages[0] — нижняя
+ */
+export function flightPlan(stages) {
+  const r = rocketStages(stages);
+  const reason = r.launchMass > C.ROCKET.LAUNCH_LIMIT_T ? 'mass' : r.dv >= C.ROCKET.DV_TARGET ? null : 'dv';
+  const Tb = BURN_SHARE * FLIGHT_TIME;
+  const segments = [];
+  let t = 0;
+  r.stages.forEach((s, i) => {
+    const d = r.dv > 0 ? (s.dv / r.dv) * Tb : Tb / r.stages.length;
+    segments.push({ stage: i, t0: t, t1: t + d, dv: s.dv });
+    t += d;
+  });
+  if (segments.length) segments[segments.length - 1].t1 = Tb; // без накопленной ошибки
+  return { ok: reason === null, reason, dv: r.dv, launchMass: r.launchMass, vMax: Math.max(0, r.dv - LOSSES), segments, stages: r.stages };
+}
+
+/**
+ * Положение ракеты в момент t. alt, down — условные 0…1; v — м/с.
+ * Успех: после горения — орбита (alt = 1). Провал: подъём по инерции (coast), затем падение (fall), к FLIGHT_TIME — земля.
+ */
+export function rocketState(plan, t) {
+  const Tb = BURN_SHARE * FLIGHT_TIME;
+  const T = Math.min(Math.max(0, t), FLIGHT_TIME);
+  const last = plan.segments.length - 1;
+  let stage = last;
+  for (const s of plan.segments) if (T < s.t1) { stage = s.stage; break; }
+  if (plan.reason === 'mass') return { alt: 0, down: 0, v: 0, stage: 0, phase: 'fall' };
+  const f = clamp01(T / Tb); // доля сожжённого Δv (длительности ∝ Δv)
+  if (plan.ok) {
+    if (T < Tb) return { alt: smooth(f), down: f * f * f, v: plan.vMax * f, stage, phase: 'burn' };
+    return { alt: 1, down: 1 + (T - Tb) * 0.25, v: V_ORBIT, stage: last, phase: 'orbit' };
+  }
+  // провал: в конце горения высота Ab = ½·(v/v_орб); баллистика с вершиной на 40 % оставшегося времени
+  const Ab = 0.5 * Math.min(0.99, plan.vMax / V_ORBIT);
+  if (T < Tb) return { alt: Ab * smooth(f), down: 0.4 * f * f * f, v: plan.vMax * f, stage, phase: 'burn' };
+  const Tf = FLIGHT_TIME - Tb;
+  const ta = 0.4 * Tf;
+  const g = Ab / (Tf * Tf * (0.5 - 0.4));
+  const tau = T - Tb;
+  const alt = Math.max(0, Ab + g * ta * tau - (g * tau * tau) / 2);
+  const vy = g * (ta - tau); // условная вертикальная скорость
+  const v = Math.min(plan.vMax, (plan.vMax * Math.abs(vy)) / Math.max(1e-9, g * ta));
+  return { alt: tau >= Tf ? 0 : alt, down: 0.4 + 0.3 * (tau / Tf), v, stage: last, phase: tau < ta ? 'coast' : 'fall' };
+}
+
+// ───────────────────────── форматирование ─────────────────────────
+
+const NNBSP = ' ';
+const int = (x) => Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g, NNBSP);
+const t1 = (x) => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',');
+const ratio = (x) => (Math.round(x * 100) / 100).toFixed(2).replace('.', ',');
+const pct = (x) => `${Math.round(x * 100)}${NNBSP}%`;
+
+// ───────────────────────── сцена ─────────────────────────
+
+const S = {
+  stages: DEFAULT_STAGES(),
+  root: null,
+  els: null,
+  flight: null, // { plan, t, debris:[], parts:[], sepDone:Set, done, endT, crashT }
+  stars: null,
+  time: 0,
+};
+
+const HIDE = ['hud', 'goals', 'inspector', 'palette', 'toasts', 'blueprints', 'stats'];
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function click(state, fn) {
+  return () => {
+    if (S.flight && !S.flight.done) return;
+    state.events.push({ type: 'ui_click' });
+    fn();
+    render(state);
+  };
+}
+
+function unlock(state, id) {
+  if (!state.unlockedFormulas) state.unlockedFormulas = new Set();
+  if (state.unlockedFormulas.has(id)) return;
+  state.unlockedFormulas.add(id);
+  state.events.push({ type: 'formula_unlocked', id });
+}
+
+export function enter(state) {
+  S.stages = DEFAULT_STAGES();
+  S.flight = null;
+  S.time = 0;
+  unlock(state, 'tsiolkovsky');
+  if (typeof document === 'undefined') return;
+  hideAll();
+  for (const id of HIDE) {
+    const e = document.getElementById(id);
+    if (e) e.style.display = 'none';
+  }
+  S.root = document.getElementById('rocket-ui');
+  if (!S.root) return;
+  S.root.style.display = 'block';
+  build(state);
+}
+
+export function exit() {
+  S.flight = null;
+  if (S.root) {
+    S.root.style.display = 'none';
+    S.root.innerHTML = '';
+  }
+  S.root = null;
+  S.els = null;
+}
+
+/** Каркас панели: заголовок, ступени, итоги, кнопки, результат. */
+function build(state) {
+  const r = S.root;
+  r.innerHTML = '';
+  const panel = el('div', 'rk-panel');
+  const head = el('div', 'rk-head');
+  head.append(el('h1', 'rk-title', 'Космодром'));
+  head.append(el('p', 'rk-sub', `Нагрузка 1 т. Цель Δv ${int(C.ROCKET.DV_TARGET)} м/с = ${int(V_ORBIT)} орбита + ${int(LOSSES)} потери. Стартовый стол держит до ${C.ROCKET.LAUNCH_LIMIT_T} т.`));
+  const stages = el('div', 'rk-stages');
+  const add = el('button', 'rk-add', '+ ступень');
+  add.addEventListener('click', click(state, () => {
+    if (S.stages.length < MAX_STAGES) S.stages.push({ engine: 'kerolox', fuel: 20 });
+  }));
+  const totals = el('div', 'rk-totals');
+  const formulas = el('div', 'rk-formulas');
+  const actions = el('div', 'rk-actions');
+  const launchBtn = el('button', 'rk-launch primary', 'Пуск');
+  launchBtn.addEventListener('click', () => {
+    if (S.flight && !S.flight.done) return;
+    state.events.push({ type: 'ui_click' });
+    launch(state);
+  });
+  const menu = el('button', 'rk-menu', '← В меню');
+  menu.addEventListener('click', () => {
+    state.events.push({ type: 'ui_click' });
+    setScene(state, 'menu');
+  });
+  actions.append(launchBtn, menu);
+  const result = el('div', 'rk-result');
+  result.setAttribute('role', 'status');
+  panel.append(head, stages, add, totals, formulas, actions, result);
+  r.append(panel);
+  S.els = { panel, stages, add, totals, formulas, launch: launchBtn, result };
+  render(state);
+}
+
+/** Перерисовать панель по текущей конфигурации. */
+function render(state) {
+  const E = S.els;
+  if (!E) return;
+  const plan = flightPlan(S.stages);
+  const flying = !!(S.flight && !S.flight.done);
+  E.panel.classList.toggle('rk-locked', flying);
+
+  // ступени: сверху — верхняя, как на ракете
+  E.stages.innerHTML = '';
+  for (let i = S.stages.length - 1; i >= 0; i--) {
+    const st = S.stages[i];
+    const calc = plan.stages[i];
+    const card = el('div', `rk-stage rk-${st.engine}`);
+    const top = el('div', 'rk-stage-head');
+    top.append(el('span', 'rk-stage-name', `Ступень ${i + 1}${i === 0 ? ' — нижняя' : i === S.stages.length - 1 ? ' — верхняя' : ''}`));
+    if (S.stages.length > 1) {
+      const rm = el('button', 'rk-remove', '× убрать');
+      rm.disabled = flying;
+      rm.addEventListener('click', click(state, () => S.stages.splice(i, 1)));
+      top.append(rm);
+    }
+    card.append(top);
+    const seg = el('div', 'rk-seg');
+    for (const id of ENGINE_IDS) {
+      const e = C.ROCKET.ENGINES[id];
+      const b = el('button', `rk-eng${st.engine === id ? ' on' : ''}`);
+      b.append(el('span', 'rk-eng-name', e.name), el('span', 'rk-eng-meta', `vₑ ${int(e.ve)} м/с · баки ${pct(e.s)}`));
+      b.disabled = flying;
+      b.setAttribute('aria-pressed', String(st.engine === id));
+      b.addEventListener('click', click(state, () => { st.engine = id; }));
+      seg.append(b);
+    }
+    card.append(seg);
+    const fuelRow = el('label', 'rk-fuel');
+    fuelRow.append(el('span', 'rk-fuel-label', 'Топливо'));
+    const range = el('input', 'rk-range');
+    range.type = 'range';
+    range.min = '1';
+    range.max = '200';
+    range.step = '1';
+    range.value = String(st.fuel);
+    range.disabled = flying;
+    const val = el('span', 'rk-fuel-val', `${st.fuel} т`);
+    range.addEventListener('input', () => {
+      if (S.flight && !S.flight.done) return;
+      st.fuel = Math.min(200, Math.max(1, Math.round(+range.value)));
+      val.textContent = `${st.fuel} т`;
+      renderNumbers(state);
+    });
+    range.addEventListener('change', () => state.events.push({ type: 'ui_click' }));
+    fuelRow.append(range, val);
+    card.append(fuelRow);
+    const line = el('div', 'rk-line');
+    line.dataset.stage = String(i);
+    card.append(line);
+    E.stages.append(card);
+  }
+  E.add.disabled = flying || S.stages.length >= MAX_STAGES;
+  E.add.style.display = S.stages.length >= MAX_STAGES ? 'none' : '';
+  renderNumbers(state);
+}
+
+/** Числа: строки ступеней, итоги, формулы, кнопка пуска — без пересборки карточек (ползунок не теряет фокус). */
+function renderNumbers(state) {
+  const E = S.els;
+  if (!E) return;
+  const plan = flightPlan(S.stages);
+  const flying = !!(S.flight && !S.flight.done);
+  for (const line of E.stages.querySelectorAll('.rk-line')) {
+    const s = plan.stages[+line.dataset.stage];
+    line.textContent = `m₀ = ${t1(s.m0)} т, m₁ = ${t1(s.m1)} т, m₀/m₁ = ${ratio(s.m0 / s.m1)}, Δv = ${int(s.dv)} м/с`;
+  }
+
+  // итоги: полоса Δv с меткой цели, стартовая масса
+  const SCALE = 14000;
+  E.totals.innerHTML = '';
+  const dvRow = el('div', 'rk-dv');
+  dvRow.append(el('div', 'rk-dv-label', `Δv = ${int(plan.dv)} м/с из ${int(C.ROCKET.DV_TARGET)}`));
+  const track = el('div', 'rk-track');
+  const fill = el('div', `rk-fill${plan.dv >= C.ROCKET.DV_TARGET ? ' ok' : ''}`);
+  fill.style.width = `${Math.min(100, (plan.dv / SCALE) * 100)}%`;
+  const mark = el('div', 'rk-mark');
+  mark.style.left = `${(C.ROCKET.DV_TARGET / SCALE) * 100}%`;
+  track.append(fill, mark);
+  dvRow.append(track);
+  const heavy = plan.launchMass > C.ROCKET.LAUNCH_LIMIT_T;
+  const mass = el('div', `rk-mass${heavy ? ' bad' : ''}`, `Стартовая масса ${t1(plan.launchMass)} т из ${C.ROCKET.LAUNCH_LIMIT_T}`);
+  E.totals.append(dvRow, mass);
+  if (heavy) E.totals.append(el('div', 'rk-warn', 'Слишком тяжёлая для стартового стола'));
+
+  // формулы: Циолковский с подстановкой по ступеням; «Ступени» — если открыта
+  E.formulas.innerHTML = '';
+  const f = formulaById('tsiolkovsky');
+  const card = el('div', 'formula-card rk-formula');
+  card.append(el('div', 'formula-title', f ? f.title : 'Уравнение Циолковского'));
+  const html = el('div', 'formula-html');
+  html.innerHTML = f ? f.html : 'Δ<i>v</i> = <i>v</i><sub>e</sub>·ln(<i>m</i><sub>0</sub>/<i>m</i><sub>1</sub>)';
+  card.append(html);
+  plan.stages.forEach((s, i) => {
+    const ve = C.ROCKET.ENGINES[s.engine].ve;
+    card.append(el('div', 'formula-values', `Δv${'₁₂₃'[i]} = ${int(ve)}·ln(${t1(s.m0)}/${t1(s.m1)}) = ${int(s.dv)} м/с`));
+  });
+  E.formulas.append(card);
+  if (state.unlockedFormulas && state.unlockedFormulas.has('staging')) {
+    const g = formulaById('staging');
+    const c2 = el('div', 'formula-card rk-formula');
+    c2.append(el('div', 'formula-title', g.title));
+    const h2 = el('div', 'formula-html');
+    h2.innerHTML = g.html;
+    c2.append(h2, el('div', 'formula-values', `${plan.stages.map((s) => int(s.dv)).join(' + ')} = ${int(plan.dv)} м/с`));
+    c2.append(el('div', 'formula-why', g.explain));
+    E.formulas.append(c2);
+  }
+
+  E.launch.disabled = flying || plan.reason === 'mass';
+  E.launch.title = plan.reason === 'mass' ? 'Слишком тяжёлая для стартового стола' : '';
+}
+
+// ───────────────────────── полёт ─────────────────────────
+
+export function launch(state) {
+  const plan = flightPlan(S.stages);
+  if (plan.reason === 'mass') return;
+  S.flight = { plan, stages: S.stages.map((s) => ({ ...s })), t: 0, debris: [], parts: [], sep: 0, done: false, endT: 0, ended: false };
+  if (S.els) S.els.result.textContent = '';
+  state.events.push({ type: 'rocket_launch', dv: plan.dv });
+  render(state);
+}
+
+function finishFlight(state) {
+  const F = S.flight;
+  F.done = true;
+  const { plan } = F;
+  if (plan.ok) {
+    state.events.push({ type: 'orbit' });
+    markCompleted(state, 'rocket');
+    if (S.els) S.els.result.textContent = `Орбита! Запас Δv ${int(plan.dv - C.ROCKET.DV_TARGET)} м/с.`;
+  } else {
+    state.events.push({ type: 'crash' });
+    const msg = [`Не хватило Δv: ${int(plan.dv)} м/с из ${int(C.ROCKET.DV_TARGET)}.`];
+    if (F.stages.length === 1) {
+      msg.push('Одна ступень не выйдет на орбиту при любом топливе: пустые баки слишком тяжёлые. Раздели топливо на ступени.');
+      unlock(state, 'staging');
+    }
+    if (S.els) {
+      S.els.result.innerHTML = '';
+      for (const m of msg) S.els.result.append(el('p', null, m));
+      const again = el('button', 'rk-again', 'Ещё раз');
+      again.addEventListener('click', () => {
+        state.events.push({ type: 'ui_click' });
+        S.flight = null;
+        S.els.result.innerHTML = '';
+        render(state);
+      });
+      S.els.result.append(again);
+    }
+  }
+  render(state);
+}
+
+export function update(state, dt) {
+  S.time += dt;
+  const F = S.flight;
+  if (F) {
+    const prevStage = rocketState(F.plan, F.t).stage;
+    F.t += dt;
+    const cur = rocketState(F.plan, F.t);
+    // отделение ступеней
+    for (let s = prevStage; s < cur.stage; s++) {
+      state.events.push({ type: 'stage_sep', stage: s });
+      F.debris.push({ stage: s, engine: F.stages[s].engine, fuel: F.stages[s].fuel, t: 0, alt: cur.alt, down: cur.down });
+    }
+    for (const d of F.debris) d.t += dt;
+    F.debris = F.debris.filter((d) => d.t < 3);
+    // пламя: искры (случайность допустима только здесь)
+    if (cur.phase === 'burn') {
+      for (let i = 0; i < 3; i++) F.parts.push({ x: (Math.random() - 0.5) * 6, y: 0, vx: (Math.random() - 0.5) * 30, vy: 60 + Math.random() * 80, life: 0.5 + Math.random() * 0.4, t: 0 });
+    }
+    for (const p of F.parts) {
+      p.t += dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+    F.parts = F.parts.filter((p) => p.t < p.life);
+    if (F.parts.length > 240) F.parts.splice(0, F.parts.length - 240);
+    if (!F.done && F.t >= FLIGHT_TIME) finishFlight(state);
+    if (F.done && F.plan.ok && !F.ended) {
+      F.endT += dt;
+      if (F.endT >= 3) {
+        F.ended = true;
+        showEnding(() => setScene(state, 'menu'));
+      }
+    }
+  }
+  audio.update(state, dt);
+}
+
+// ───────────────────────── рисование ─────────────────────────
+
+function starField(W, H) {
+  if (S.stars && S.stars.W === W && S.stars.H === H) return S.stars.list;
+  let seed = 12345;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const list = [];
+  for (let i = 0; i < 140; i++) list.push({ x: rnd() * W, y: rnd() * H * 3, r: rnd() < 0.1 ? 1.6 : 0.9, k: 0.3 + rnd() * 0.7 });
+  S.stars = { W, H, list };
+  return list;
+}
+
+const ENGINE_STEP = { solid: 1, kerolox: 3, hydrolox: 5 }; // яркость = энергия: выше vₑ — светлее
+
+/** Ступени снизу вверх; (x, y) — низ ракеты. Возвращает верх ракеты. */
+function drawStack(ctx, th, stages, x, y, from = 0) {
+  const E = th.energy;
+  const outline = 'rgba(232,244,242,0.85)';
+  let top = y;
+  for (let i = from; i < stages.length; i++) {
+    const s = stages[i];
+    const h = 18 + 0.5 * s.fuel;
+    const w = 24 - (i - from) * 3;
+    top -= h;
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, top, w, h, 5);
+    ctx.fillStyle = E[ENGINE_STEP[s.engine]];
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = outline;
+    ctx.stroke();
+    // полоса двигателя и кольца-заклёпки
+    ctx.fillStyle = E[Math.min(6, ENGINE_STEP[s.engine] + 1)];
+    ctx.fillRect(x - w / 2 + 2, top + h - 6, w - 4, 3);
+    for (let k = 1; k < 4; k++) {
+      ctx.beginPath();
+      ctx.arc(x, top + (h * k) / 4, 1.3, 0, Math.PI * 2);
+      ctx.fillStyle = outline;
+      ctx.fill();
+    }
+    top -= 2;
+  }
+  // конус нагрузки
+  const w = 24 - (stages.length - from) * 3 + 3;
+  ctx.beginPath();
+  ctx.moveTo(x - w / 2, top);
+  ctx.quadraticCurveTo(x - w / 2, top - 14, x, top - 22);
+  ctx.quadraticCurveTo(x + w / 2, top - 14, x + w / 2, top);
+  ctx.closePath();
+  ctx.fillStyle = th.accent || E[6];
+  ctx.fill();
+  ctx.strokeStyle = outline;
+  ctx.stroke();
+  return top - 22;
+}
 
 export function draw(ctx, state) {
-  const scale = ctx.getTransform ? ctx.getTransform().a || 1 : 1;
-  const w = ctx.canvas.width / scale;
-  const h = ctx.canvas.height / scale;
-  ctx.fillStyle = COLORS.bg;
-  ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = COLORS.text;
-  ctx.font = '20px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('Ракета: скоро', w / 2, h / 2);
+  syncTheme(state);
+  const th = getTheme();
+  const E = th.energy || ['#3b2862', '#613690', '#4955a0', '#2a76b5', '#229aac', '#70c4be', '#b3dcd8'];
+  const scale = (ctx.getTransform && ctx.getTransform().a) || 1;
+  const W = ctx.canvas.width / scale;
+  const H = ctx.canvas.height / scale;
+  const panelW = W > 760 ? 360 : 0;
+  const cx = panelW + (W - panelW) / 2;
+  const F = S.flight;
+  const st = F ? rocketState(F.plan, F.t) : { alt: 0, down: 0, v: 0, stage: 0, phase: 'pad' };
+  const stages = F ? F.stages : S.stages;
+  const ok = F && F.plan.ok;
+  // отъезд камеры к орбите после горения
+  const zoom = ok && st.phase === 'orbit' ? clamp01((F.t - BURN_SHARE * FLIGHT_TIME) / (FLIGHT_TIME - BURN_SHARE * FLIGHT_TIME) + (F.endT || 0)) : 0;
+  const zk = smooth(zoom);
+
+  ctx.fillStyle = th.bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // мир: высота alt ∈ 0…1 → 2,4·H; камера держит ракету на 45 % высоты экрана
+  const padY = H * 0.82;
+  const worldUp = H * 2.4;
+  const ry = padY - st.alt * worldUp;
+  const camY = Math.min(0, ry - H * 0.45); // ≤ 0: сдвиг вверх
+  const rx = cx + st.down * (W - panelW) * 0.25;
+  const camX = Math.max(0, rx - cx);
+
+  ctx.save();
+  ctx.globalAlpha = 1 - zk;
+  // звёзды (параллакс ×0,3)
+  for (const s of starField(W, H)) {
+    const y = ((s.y - camY * 0.3) % (H * 3)) - H * 2;
+    if (y < 0 || y > H) continue;
+    ctx.globalAlpha = (1 - zk) * s.k;
+    ctx.fillStyle = E[6];
+    ctx.fillRect(s.x, y, s.r, s.r);
+  }
+  ctx.globalAlpha = 1 - zk;
+  ctx.translate(-camX, -camY);
+  // планета: дуга с кольцами
+  const R = W * 2.2;
+  const py = padY + R - 6;
+  ctx.beginPath();
+  ctx.arc(cx, py, R, 0, Math.PI * 2);
+  ctx.fillStyle = (th.ground && th.ground.top) || '#1b315e';
+  ctx.fill();
+  for (let k = 0; k < 3; k++) {
+    ctx.beginPath();
+    ctx.arc(cx, py, R - 14 - k * 22, Math.PI * 1.2, Math.PI * 1.8);
+    ctx.strokeStyle = E[2 + k];
+    ctx.globalAlpha = (1 - zk) * (0.5 - k * 0.12);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1 - zk;
+  ctx.beginPath();
+  ctx.arc(cx, py, R, Math.PI * 1.3, Math.PI * 1.7);
+  ctx.strokeStyle = E[4];
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  // стартовая башня — белые линии
+  ctx.strokeStyle = 'rgba(232,244,242,0.7)';
+  ctx.lineWidth = 1;
+  const tx = cx + 34;
+  ctx.beginPath();
+  ctx.moveTo(tx, padY);
+  ctx.lineTo(tx, padY - 170);
+  ctx.moveTo(tx + 10, padY);
+  ctx.lineTo(tx + 10, padY - 170);
+  for (let y = padY; y > padY - 170; y -= 14) {
+    ctx.moveTo(tx, y);
+    ctx.lineTo(tx + 10, y - 14);
+  }
+  ctx.moveTo(tx, padY - 60);
+  ctx.lineTo(cx + 12, padY - 60);
+  ctx.stroke();
+  ctx.fillStyle = E[1];
+  ctx.fillRect(cx - 40, padY, 90, 4);
+
+  // отработавшие ступени: падают и кувыркаются
+  if (F) {
+    for (const d of F.debris) {
+      const y0 = padY - d.alt * worldUp;
+      const x0 = cx + d.down * (W - panelW) * 0.25 - 18 * d.t;
+      ctx.save();
+      ctx.globalAlpha = (1 - zk) * clamp01(1 - d.t / 3);
+      ctx.translate(x0, y0 + 40 * d.t * d.t);
+      ctx.rotate(-1.2 * d.t);
+      drawStack(ctx, th, [{ engine: d.engine, fuel: d.fuel }], 0, 0);
+      ctx.restore();
+    }
+  }
+
+  // ракета
+  const from = F ? (st.phase === 'orbit' ? stages.length - 1 : st.stage) : 0;
+  const prev = F ? rocketState(F.plan, Math.max(0, F.t - 0.05)) : st;
+  const tilt = F && st.phase !== 'orbit' ? Math.atan2((st.down - prev.down) * (W - panelW) * 0.25, Math.max(1e-6, (st.alt - prev.alt) * worldUp)) : 0;
+  const crashed = F && F.done && !ok;
+  if (!crashed) {
+    ctx.save();
+    ctx.translate(rx, ry);
+    ctx.rotate(st.phase === 'fall' ? Math.PI * 0.85 : Math.min(1.2, Math.max(-1.2, tilt)));
+    if (F && st.phase === 'burn') {
+      // пламя: ступенчатое свечение (3 овала) + искры
+      const fl = 1 + 0.15 * Math.sin(S.time * 40);
+      const glow = [[E[6], 0.9, 7, 18], [th.accent || E[5], 0.55, 11, 30], [E[3], 0.25, 16, 46]];
+      for (const [c, a, w, h] of glow) {
+        ctx.globalAlpha = a;
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.ellipse(0, (h * fl) / 2 + 2, w, (h * fl) / 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      for (const p of F.parts) {
+        ctx.globalAlpha = clamp01(1 - p.t / p.life);
+        ctx.fillStyle = p.t < 0.2 ? E[6] : th.accent || E[5];
+        ctx.fillRect(p.x - 1, p.y, 2, 2);
+      }
+      ctx.globalAlpha = 1;
+    }
+    drawStack(ctx, th, stages, 0, 0, from);
+    ctx.restore();
+  } else {
+    // вспышка падения
+    const k = clamp01(F.t - FLIGHT_TIME);
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.arc(rx, padY, (20 + 50 * k) * (1 + i * 0.6), 0, Math.PI * 2);
+      ctx.strokeStyle = i === 0 ? th.accent || '#f30655' : E[5 - i];
+      ctx.globalAlpha = clamp01(1 - k) * (1 - i * 0.25);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+
+  // орбита: планета-круг, нагрузка на круговой орбите
+  if (zk > 0) {
+    ctx.save();
+    ctx.globalAlpha = zk;
+    const ox = cx;
+    const oy = H * 0.5;
+    const pr = Math.min(W - panelW, H) * 0.22;
+    for (let k = 0; k < 6; k++) {
+      ctx.beginPath();
+      ctx.arc(ox, oy, pr * (1 - k * 0.14), 0, Math.PI * 2);
+      ctx.fillStyle = E[Math.max(0, 3 - k)];
+      ctx.globalAlpha = zk * (k === 0 ? 1 : 0.35);
+      ctx.fill();
+    }
+    ctx.globalAlpha = zk;
+    ctx.beginPath();
+    ctx.arc(ox, oy, pr * 1.45, 0, Math.PI * 2);
+    ctx.setLineDash([2, 6]);
+    ctx.strokeStyle = E[5];
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const a = -Math.PI / 2 + (S.time * 0.6) % (Math.PI * 2);
+    ctx.beginPath();
+    ctx.arc(ox + Math.cos(a) * pr * 1.45, oy + Math.sin(a) * pr * 1.45, 5, 0, Math.PI * 2);
+    ctx.fillStyle = th.accent || E[6];
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // счётчики полёта
+  if (F) {
+    ctx.save();
+    ctx.fillStyle = E[6];
+    ctx.font = '600 14px "Plex Sans", system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    const altKm = st.phase === 'orbit' ? 200 : st.alt * 200;
+    ctx.fillText(`высота ${int(altKm)} км`, W - 24, 20);
+    ctx.fillText(`скорость ${int(st.v)} м/с`, W - 24, 40);
+    ctx.fillStyle = 'rgba(232,244,242,0.6)';
+    ctx.font = '12px "Plex Sans", system-ui, sans-serif';
+    const label = { burn: `ступень ${st.stage + 1} работает`, coast: 'по инерции', fall: 'падает', orbit: 'на орбите' }[st.phase];
+    ctx.fillText(label, W - 24, 62);
+    ctx.restore();
+  }
+}
+
+/** Для тестов и отладки: текущее состояние сцены. */
+export function _sceneState() {
+  return S;
 }
