@@ -155,13 +155,13 @@ for (const t of getLevel('ch1').solution) {
 Формат строки `values`: подставленные числа с единицами и результат,
 например `200 Н · 0,600 м · sin 90° = 120 Н·м`.
 
-- [ ] Шаг 1. Записать `FORMULAS` (23 шт.), `formulaById`, `formulasFor`
+- [x] Шаг 1. Записать `FORMULAS` (23 шт.), `formulaById`, `formulasFor`
   (открытые — в порядке таблицы; закрытые — после).
-- [ ] Шаг 2. Тест в `tests/levels.test.js`: 23 формулы, id уникальны,
+- [x] Шаг 2. Тест в `tests/levels.test.js`: 23 формулы, id уникальны,
   у каждой `appliesTo` непуст, `formulasFor('crank', new Set(['lever'])).unlocked.length === 1`,
   `values` каждой формулы с `ctx = {tile: makeTile(type), res: undefined, C, state}`
   возвращает строку (не бросает).
-- [ ] Шаг 3. Коммит `[TZ-B3] T2: формулы`.
+- [x] Шаг 3. Коммит `[TZ-B3] T2: формулы`.
 
 ### Задача 3: прогрессия и цель
 

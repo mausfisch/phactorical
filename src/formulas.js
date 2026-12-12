@@ -1,14 +1,324 @@
-// STUB: заменит TZ-B3
-// Формулы-учебник (docs/ARCHITECTURE.md §12).
+// Формулы-учебник (docs/ARCHITECTURE.md §12). Владелец — TZ-B3.
+// values(ctx) подставляет живые числа; ctx = { tile, res, C, state }. Любая ошибка → '—'.
+import { fmt, fmtPerMin } from './fmt.js';
+import { defaultParams } from './components.js';
 
-export const FORMULAS = [];
+/** Проверка чисел: если какое-то не конечное — подстановки нет. */
+function need(...xs) {
+  for (const x of xs) if (typeof x !== 'number' || !Number.isFinite(x)) throw new Error('нет данных');
+}
+
+const p = (ctx) => ({ ...defaultParams(ctx.tile.type), ...(ctx.tile.params || {}) });
+const info = (ctx) => (ctx.res && ctx.res.info) || {};
+const om = (ctx) => (ctx.res ? ctx.res.omega : undefined);
+
+function def(f) {
+  const raw = f.values || (() => '');
+  return {
+    ...f,
+    values(ctx) {
+      try {
+        return raw(ctx);
+      } catch {
+        return '—';
+      }
+    },
+  };
+}
+
+const i = (s) => `<i>${s}</i>`;
+const sub = (s) => `<sub>${s}</sub>`;
+
+export const FORMULAS = [
+  // ── глава 1 ──
+  def({
+    id: 'lever', chapter: 1, title: 'Момент силы',
+    html: `${i('M')} = ${i('F')}·${i('R')}·sin ${i('α')}`,
+    explain: 'Вращает не сила, а момент: сила × плечо × синус угла. Толкай перпендикулярно рукояти — sin 90° = 1.',
+    appliesTo: ['crank'], unlock: 'start',
+    values: (ctx) => {
+      const { R, alphaDeg } = p(ctx);
+      const F = ctx.C.F_WORKER;
+      need(F, R, alphaDeg);
+      const M = F * R * Math.sin((alphaDeg * Math.PI) / 180);
+      return `${fmt(F, 'Н')} · ${fmt(R, 'м')} · sin ${alphaDeg}° = ${fmt(M, 'Н·м')}`;
+    },
+  }),
+  def({
+    id: 'hoist_load', chapter: 1, title: 'Нагрузка подъёмника',
+    html: `${i('M')} = ${i('m')}·${i('g')}·${i('r')}`,
+    explain: 'Бадью держит трос, намотанный на барабан радиуса r. Чем тяжелее бадья и толще барабан, тем больший момент нужен.',
+    appliesTo: ['hoist'], unlock: 'start',
+    values: (ctx) => {
+      const { m, r } = p(ctx);
+      const g = ctx.C.G;
+      need(m, r, g);
+      return `${fmt(m, 'кг')} · ${fmt(g, 'м/с²')} · ${fmt(r, 'м')} = ${fmt(m * g * r, 'Н·м')}`;
+    },
+  }),
+  def({
+    id: 'source_line', chapter: 1, title: 'Характеристика источника',
+    html: `${i('M')} = ${i('M')}${sub('0')}·(1 − ${i('ω')}/${i('ω')}${sub('0')})`,
+    explain: 'Любой двигатель тем слабее, чем быстрее крутится. Если нагрузка больше M₀ — он даже не сдвинется.',
+    appliesTo: ['crank', 'waterwheel', 'steam'], unlock: { event: 'stalled' },
+    values: (ctx) => {
+      const { M0, w0 } = info(ctx);
+      const w = om(ctx);
+      need(M0, w0, w);
+      return `${fmt(M0, 'Н·м')} · (1 − ${fmt(w)}/${fmt(w0)}) = ${fmt(Math.max(0, M0 * (1 - w / w0)), 'Н·м')}`;
+    },
+  }),
+  def({
+    id: 'crank_speed', chapter: 1, title: 'Скорость ворота',
+    html: `${i('ω')}${sub('0')} = ${i('v')}${sub('max')}/${i('R')}`,
+    explain: 'Длинная рукоять даёт момент, но рукоять не может двигаться быстрее v_max: чем больше R, тем медленнее ворот.',
+    appliesTo: ['crank'], unlock: { event: 'started' },
+    values: (ctx) => {
+      const { R } = p(ctx);
+      const v = ctx.C.V_HAND;
+      need(R, v);
+      return `${fmt(v, 'м/с')} / ${fmt(R, 'м')} = ${fmt(v / R, 'рад/с')}`;
+    },
+  }),
+  def({
+    id: 'hoist_rate', chapter: 1, title: 'Добыча подъёмника',
+    html: `${i('Q')} = ${i('m')}·${i('ω')}·${i('r')}/${i('h')}`,
+    explain: 'Бадья поднимается со скоростью ω·r; за подъём на глубину h выносит m кг.',
+    appliesTo: ['hoist'], unlock: { event: 'placed', tileType: 'hoist' },
+    values: (ctx) => {
+      const { m, r } = p(ctx);
+      const w = om(ctx);
+      const h = info(ctx).h;
+      need(m, r, w, h);
+      return `${fmt(m, 'кг')} · ${fmt(w, 'рад/с')} · ${fmt(r, 'м')} / ${fmt(h, 'м')} = ${fmt((m * w * r) / h, 'кг/с')}`;
+    },
+  }),
+  def({
+    id: 'power', chapter: 1, title: 'Мощность',
+    html: `${i('P')} = ${i('M')}·${i('ω')}`,
+    explain: 'Момент без скорости бесполезен, скорость без момента — тоже. Работу делает их произведение.',
+    appliesTo: ['crank', 'waterwheel', 'steam', 'hoist', 'drill', 'press'], unlock: { event: 'goal_progress', ratio: 0.5 },
+    values: (ctx) => {
+      const M = ctx.res && ctx.res.torque;
+      const w = om(ctx);
+      need(M, w);
+      return `${fmt(M, 'Н·м')} · ${fmt(w, 'рад/с')} = ${fmt(M * w, 'Вт')}`;
+    },
+  }),
+  def({
+    id: 'max_power', chapter: 1, title: 'Максимум мощности',
+    html: `${i('P')}${sub('max')} = ${i('M')}${sub('0')}·${i('ω')}${sub('0')}/4 при ${i('ω')} = ${i('ω')}${sub('0')}/2`,
+    explain: 'Самая выгодная нагрузка — та, при которой источник крутится вдвое медленнее холостого хода.',
+    appliesTo: ['crank', 'waterwheel', 'steam'], unlock: { event: 'goal_progress', ratio: 0.75 },
+    values: (ctx) => {
+      const { M0, w0 } = info(ctx);
+      need(M0, w0);
+      return `${fmt(M0, 'Н·м')} · ${fmt(w0, 'рад/с')} / 4 = ${fmt((M0 * w0) / 4, 'Вт')}`;
+    },
+  }),
+
+  // ── глава 2 ──
+  def({
+    id: 'gear_ratio', chapter: 2, title: 'Передаточное отношение',
+    html: `${i('ω')}${sub('2')} = ${i('ω')}${sub('1')}·${i('z')}${sub('1')}/${i('z')}${sub('2')}`,
+    explain: 'Зубья не проскальзывают: маленькая шестерня крутится быстрее большой во столько раз, во сколько у неё меньше зубьев.',
+    appliesTo: ['gearbox'], unlock: 'start',
+    values: (ctx) => {
+      const { z1, z2 } = p(ctx);
+      const w1 = info(ctx).wIn;
+      need(w1, z1, z2);
+      return `${fmt(w1, 'рад/с')} · ${z1}/${z2} = ${fmt((w1 * z1) / z2, 'рад/с')}`;
+    },
+  }),
+  def({
+    id: 'gear_torque', chapter: 2, title: 'Момент через редуктор',
+    html: `${i('M')}${sub('2')} = ${i('M')}${sub('1')}·(${i('z')}${sub('2')}/${i('z')}${sub('1')})·${i('η')}`,
+    explain: 'Мощность почти не меняется: выиграл в скорости — проиграл в моменте. η съедает 5 %.',
+    appliesTo: ['gearbox'], unlock: 'start',
+    values: (ctx) => {
+      const { z1, z2 } = p(ctx);
+      const M1 = info(ctx).MIn;
+      const eta = ctx.C.ETA_GEAR;
+      need(M1, z1, z2, eta);
+      return `${fmt(M1, 'Н·м')} · ${z2}/${z1} · ${fmt(eta)} = ${fmt(M1 * (z2 / z1) * eta, 'Н·м')}`;
+    },
+  }),
+  def({
+    id: 'efficiency_chain', chapter: 2, title: 'КПД цепочки',
+    html: `${i('η')} = ${i('η')}${sub('1')}·${i('η')}${sub('2')}·…·${i('η')}${sub('n')}`,
+    explain: 'Каждый вал и редуктор теряет немного. Длинная передача — это много маленьких потерь.',
+    appliesTo: ['shaft', 'bevel', 'tee'], unlock: 'start',
+    values: (ctx) => {
+      const name = { shaft: 'ETA_SHAFT', bevel: 'ETA_BEVEL', tee: 'ETA_TEE' }[ctx.tile.type];
+      const eta = ctx.C[name];
+      need(eta);
+      return `этот тайл: η = ${fmt(eta)}; 10 таких подряд: ${fmt(eta ** 10)}`;
+    },
+  }),
+  def({
+    id: 'reflected', chapter: 2, title: 'Нагрузка на источник',
+    html: `${i('M')}${sub('ист')} = Σ ${i('M')}${sub('i')}·${i('k')}${sub('i')}/${i('η')}${sub('i')}`,
+    explain: 'Источник чувствует все станки сразу, каждый — пересчитанный через передачи. Повышающий редуктор делает нагрузку тяжелее.',
+    appliesTo: ['waterwheel', 'gearbox'], unlock: { event: 'stalled' },
+    values: (ctx) => {
+      const net = ctx.res && ctx.state && ctx.state.sim.networks[ctx.res.net];
+      need(net && net.Mref, net && net.M0);
+      return `${fmt(net.Mref, 'Н·м')} при M₀ = ${fmt(net.M0, 'Н·м')}`;
+    },
+  }),
+  def({
+    id: 'drill_rate', chapter: 2, title: 'Добыча бура',
+    html: `${i('Q')} = ${i('c')}·${i('ω')}`,
+    explain: 'Бур снимает породу за каждый оборот: быстрее крутится — больше руды. Момент ему нужен небольшой.',
+    appliesTo: ['drill'], unlock: { event: 'placed', tileType: 'drill' },
+    values: (ctx) => {
+      const c = ctx.C.C_DRILL;
+      const w = om(ctx);
+      need(c, w);
+      return `${fmt(c, 'кг/рад')} · ${fmt(w, 'рад/с')} = ${fmt(c * w, 'кг/с')}`;
+    },
+  }),
+  def({
+    id: 'belt_friction', chapter: 2, title: 'Трение ленты',
+    html: `${i('M')} = ${i('μ')}·${i('g')}·${i('m′')}·${i('L')}·${i('r')}`,
+    explain: 'Лента катится на роликах; сопротивление растёт с длиной. Длинная лента требует сильного привода.',
+    appliesTo: ['belt', 'beltdrive'], unlock: { event: 'placed', tileType: 'beltdrive' },
+    values: (ctx) => {
+      const { MU_BELT: mu, G: g, M_LIN_BELT: ml, R_ROLLER: r } = ctx.C;
+      const L = info(ctx).L;
+      need(mu, g, ml, L, r);
+      return `${fmt(mu)} · ${fmt(g)} · ${fmt(ml)} · ${fmt(L, 'м')} · ${fmt(r, 'м')} = ${fmt(mu * g * ml * L * r, 'Н·м')}`;
+    },
+  }),
+  def({
+    id: 'belt_capacity', chapter: 2, title: 'Пропускная способность',
+    html: `${i('Q')}${sub('max')} = ${i('λ')}·${i('v')},  ${i('v')} = ${i('ω')}·${i('r')}`,
+    explain: 'На метр ленты помещается не больше λ кг. Чтобы везти больше — крути быстрее.',
+    appliesTo: ['belt', 'beltdrive'], unlock: { event: 'overloaded' },
+    values: (ctx) => {
+      const lam = ctx.C.LAMBDA_MAX;
+      const { v, cap } = info(ctx);
+      need(lam, v, cap);
+      return `${fmt(lam, 'кг/м')} · ${fmt(v, 'м/с')} = ${fmt(cap, 'кг/с')}`;
+    },
+  }),
+  def({
+    id: 'press_rate', chapter: 2, title: 'Темп молота',
+    html: `${i('n')} = ${i('ω')}/(2π·${i('k')})`,
+    explain: 'Один оборот — один удар, на деталь нужно k ударов.',
+    appliesTo: ['press'], unlock: { event: 'placed', tileType: 'press' },
+    values: (ctx) => {
+      const k = ctx.C.STRIKES_PER_PART;
+      const w = om(ctx);
+      need(k, w);
+      return `${fmt(w, 'рад/с')} / (2π·${k}) = ${fmtPerMin(w / (2 * Math.PI * k), 'дет/мин')}`;
+    },
+  }),
+
+  // ── глава 3 ──
+  def({
+    id: 'pv_work', chapter: 3, title: 'Работа цикла',
+    html: `${i('W')} = ∮ ${i('p')} ${i('dV')}`,
+    explain: 'Работа пара за цикл — это площадь петли на pV-диаграмме.',
+    appliesTo: ['steam'], unlock: 'start',
+    values: (ctx) => {
+      const W = info(ctx).W;
+      need(W);
+      return `W = ${fmt(W / 1000, 'кДж')} за цикл`;
+    },
+  }),
+  def({
+    id: 'cutoff_work', chapter: 3, title: 'Работа с отсечкой',
+    html: `${i('W')} = ${i('p')}${sub('к')}·${i('V')}·${i('c')}·(1 + ln(1/${i('c')})) − ${i('p')}${sub('в')}·${i('V')}`,
+    explain: 'Впускаем пар только на часть хода c, дальше он расширяется сам и толкает поршень бесплатно.',
+    appliesTo: ['steam'], unlock: 'start',
+    values: (ctx) => {
+      const { pBar, cutoff } = p(ctx);
+      const V = ctx.C.V_S;
+      const pe = ctx.C.P_EXHAUST;
+      need(pBar, cutoff, V, pe);
+      const c = Math.min(1, Math.max(0.1, cutoff));
+      const W = pBar * 1e5 * V * c * (1 + Math.log(1 / c)) - pe * V;
+      return `${fmt(pBar, 'бар')}, c = ${fmt(c)} → ${fmt(W / 1000, 'кДж')}`;
+    },
+  }),
+  def({
+    id: 'thermal_eff', chapter: 3, title: 'Тепловой КПД',
+    html: `${i('η')} = ${i('W')}/${i('Q')}`,
+    explain: 'Какая доля тепла пара стала работой. Остальное улетает в трубу вместе с выхлопом.',
+    appliesTo: ['steam'], unlock: 'start',
+    values: (ctx) => {
+      const { W, Q, eta } = info(ctx);
+      need(W, Q, eta);
+      return `${fmt(W / 1000, 'кДж')} / ${fmt(Q / 1000, 'кДж')} = ${fmt(eta * 100, '%')}`;
+    },
+  }),
+  def({
+    id: 'carnot', chapter: 3, title: 'Предел Карно',
+    html: `${i('η')}${sub('К')} = 1 − ${i('T')}${sub('х')}/${i('T')}${sub('г')}`,
+    explain: 'Никакая машина не превзойдёт этот предел. Горячее котёл — выше потолок.',
+    appliesTo: ['steam'], unlock: { event: 'goal_progress', ratio: 0.5 },
+    values: (ctx) => {
+      const Tc = ctx.C.T_COLD;
+      const Th = info(ctx).Tsat;
+      need(Tc, Th);
+      return `1 − ${fmt(Tc, 'К')}/${fmt(Th, 'К')} = ${fmt((1 - Tc / Th) * 100, '%')}`;
+    },
+  }),
+  def({
+    id: 'coal_cap', chapter: 3, title: 'Уголь ограничивает скорость',
+    html: `${i('ω')} ≤ π·${i('ṁ')}${sub('п')}/(${i('ρ')}·${i('c')}·${i('V')})`,
+    explain: 'Котёл даёт столько пара, сколько угля сгорело. Полный впуск ест пар быстрее всего.',
+    appliesTo: ['steam', 'coaldock'], unlock: { event: 'coal_limited' },
+    values: (ctx) => {
+      const { wCap, coalIn } = info(ctx);
+      need(wCap, coalIn);
+      return `уголь ${fmt(coalIn, 'кг/с')} → ω ≤ ${fmt(wCap, 'рад/с')}`;
+    },
+  }),
+  def({
+    id: 'optimal_cutoff', chapter: 3, title: 'Лучшая отсечка',
+    html: `${i('c')}* = ${i('p')}${sub('в')}/${i('p')}${sub('к')}`,
+    explain: 'Выгоднее всего расширять пар до давления выхлопа — тогда в трубу не уходит лишнее.',
+    appliesTo: ['steam'], unlock: { event: 'goal_progress', ratio: 0.75 },
+    values: (ctx) => {
+      const { pBar } = p(ctx);
+      const pe = ctx.C.P_EXHAUST;
+      need(pBar, pe);
+      return `${fmt(pe / 1e5, 'бар')} / ${fmt(pBar, 'бар')} = ${fmt(Math.min(1, Math.max(0.1, pe / (pBar * 1e5))))}`;
+    },
+  }),
+
+  // ── финал ──
+  def({
+    id: 'tsiolkovsky', chapter: 4, title: 'Уравнение Циолковского',
+    html: `Δ${i('v')} = ${i('v')}${sub('e')}·ln(${i('m')}${sub('0')}/${i('m')}${sub('1')})`,
+    explain: 'Ракета разгоняется, выбрасывая массу. Скорость растёт лишь как логарифм отношения масс.',
+    appliesTo: ['rocket'], unlock: 'start',
+  }),
+  def({
+    id: 'staging', chapter: 4, title: 'Ступени',
+    html: `Δ${i('v')} = Δ${i('v')}${sub('1')} + Δ${i('v')}${sub('2')} + …`,
+    explain: 'Пустые баки — мёртвый груз. Сбросил ступень — и следующая начинает с лёгкой ракеты.',
+    appliesTo: ['rocket'], unlock: { event: 'crash' },
+  }),
+];
+
+const BY_ID = new Map(FORMULAS.map((f) => [f.id, f]));
 
 /** @param {string} id */
 export function formulaById(id) {
-  return FORMULAS.find((f) => f.id === id);
+  return BY_ID.get(id);
 }
 
-/** @returns {{unlocked: object[], locked: object[]}} */
+/**
+ * Формулы для типа компонента: открытые — по порядку учебника, закрытые — после.
+ * @param {string} type @param {Set<string>} unlockedSet
+ */
 export function formulasFor(type, unlockedSet) {
-  return { unlocked: [], locked: [] };
+  const all = FORMULAS.filter((f) => f.appliesTo.includes(type));
+  return {
+    unlocked: all.filter((f) => unlockedSet && unlockedSet.has(f.id)),
+    locked: all.filter((f) => !unlockedSet || !unlockedSet.has(f.id)),
+  };
 }

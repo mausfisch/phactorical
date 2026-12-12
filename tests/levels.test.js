@@ -42,3 +42,44 @@ test('levels: эталоны из палитры и на допустимом р
     ok(level.solution.length > 0 && level.naive.length > 0, `${level.id}: нет эталонов`);
   }
 });
+
+test('formulas: 23 формулы, уникальные id, у каждой есть к чему относиться', async () => {
+  const { FORMULAS } = await import('../src/formulas.js');
+  eq(FORMULAS.length, 23);
+  eq(new Set(FORMULAS.map((f) => f.id)).size, 23);
+  for (const f of FORMULAS) {
+    ok(f.appliesTo && f.appliesTo.length > 0, `${f.id}: appliesTo`);
+    ok(f.html && f.title && f.explain, `${f.id}: тексты`);
+    ok(f.unlock === 'start' || (f.unlock && f.unlock.event), `${f.id}: unlock`);
+    ok([1, 2, 3, 4].includes(f.chapter), `${f.id}: глава`);
+  }
+});
+
+test('formulas: открытые и закрытые для типа', async () => {
+  const { formulasFor, formulaById } = await import('../src/formulas.js');
+  const r = formulasFor('crank', new Set(['lever']));
+  eq(r.unlocked.length, 1); eq(r.unlocked[0].id, 'lever'); ok(r.locked.length >= 3);
+  eq(formulaById('gear_ratio').chapter, 2);
+});
+
+test('formulas: подстановка не бросает и без результатов решателя', async () => {
+  const { FORMULAS } = await import('../src/formulas.js');
+  const { makeTile } = await import('../src/components.js');
+  const { C } = await import('../src/physics.js');
+  const s = createState();
+  for (const f of FORMULAS) for (const type of f.appliesTo) {
+    if (type === 'rocket') continue;
+    const v = f.values({ tile: makeTile(type), res: undefined, C, state: s });
+    ok(typeof v === 'string', `${f.id}/${type}`);
+  }
+});
+
+test('formulas: подстановка с числами — рычаг и редуктор', async () => {
+  const { formulaById } = await import('../src/formulas.js');
+  const { makeTile } = await import('../src/components.js');
+  const { C } = await import('../src/physics.js');
+  const lever = formulaById('lever').values({ tile: makeTile('crank', 0, { R: 0.6, alphaDeg: 90 }), res: undefined, C, state: createState() });
+  eq(lever, '200 Н · 0,600 м · sin 90° = 120 Н·м');
+  const gr = formulaById('gear_ratio').values({ tile: makeTile('gearbox', 0, { z1: 40, z2: 10 }), res: { omega: 1.1, info: { wIn: 1.1, wOut: 4.4 } }, C, state: createState() });
+  eq(gr, '1,10 рад/с · 40/10 = 4,40 рад/с');
+});
