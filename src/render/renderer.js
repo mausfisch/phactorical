@@ -49,7 +49,8 @@ export function makeView(state, W, H, extra = {}) {
 
 let cssThemeVersion = 0;
 
-function syncTheme(state) {
+/** Тема из адреса/настроек и CSS-переменные интерфейса; зовут renderer.draw и меню. */
+export function syncTheme(state) {
   if (!urlChecked) {
     urlChecked = true;
     try {

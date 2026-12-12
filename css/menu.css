@@ -1,1 +1,73 @@
-/* Владелец: TZ-A4 — меню, окна глав, титры. */
+/* Меню, окна глав, титры (TZ-A4). Язык — docs/DESIGN.md §1–5: сетка 4 px, шкала 11/13/16/20/25/31,
+   нейтральный интерфейс, в «Оп-арте» — один скруглённый угол и волосяная кромка. */
+
+#menu { position: fixed; inset: 0; display: none; pointer-events: auto; }
+.menu-wrap { position: absolute; left: 8vw; top: 14vh; width: min(640px, 84vw); }
+.menu-title { margin: 0; font-size: 80px; line-height: 0.95; font-weight: 600; letter-spacing: -0.03em; color: var(--e6, var(--text)); }
+.menu-sub { margin-top: var(--s2); font-size: var(--fs-20); color: var(--muted); }
+.menu-actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s8); }
+.menu-btn {
+  border: 0; border-radius: 999px; padding: 10px 20px; cursor: pointer;
+  background: var(--line); color: var(--text); font: 600 var(--fs-16) var(--font-ui);
+  box-shadow: 0 0 0 1px var(--line) inset; transition: background 0.12s;
+}
+.menu-btn:hover:not(:disabled) { background: var(--panel); }
+.menu-btn.primary { background: var(--e6, var(--text)); color: var(--on-text); }
+.menu-btn.on { box-shadow: 0 0 0 1.5px var(--text) inset; }
+.menu-btn:disabled { opacity: 0.4; cursor: default; }
+.menu-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s2); margin-top: var(--s6); }
+.menu-card {
+  text-align: left; border: 0; cursor: pointer; padding: var(--s4); min-height: 132px;
+  background: var(--panel); color: var(--text); font: var(--fs-13) var(--font-ui);
+  box-shadow: 0 0 0 1px var(--line) inset; border-radius: 0 0 16px 0;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.menu-card:disabled { cursor: default; opacity: 0.45; }
+.menu-card-num { color: var(--muted); font-size: var(--fs-11); }
+.menu-card-title { font-size: var(--fs-20); font-weight: 600; }
+.menu-card-sub { color: var(--muted); }
+.menu-card-state { margin-top: auto; font-size: var(--fs-11); color: var(--muted); }
+.menu-card.done .menu-card-state { color: var(--ok); }
+.menu-about { margin-top: var(--s6); max-width: 560px; color: var(--text); line-height: 1.5; }
+.menu-about p { margin: 0 0 var(--s3); }
+.menu-keys { display: grid; grid-template-columns: 1fr auto; gap: var(--s1) var(--s4); margin: var(--s4) 0; font-size: var(--fs-13); }
+.menu-key-a { color: var(--muted); }
+.menu-key-b { font-weight: 600; text-align: right; }
+.menu-authors { color: var(--muted); }
+.menu-vol { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s8); color: var(--muted); font-size: var(--fs-13); width: 320px; }
+.menu-vol input { flex: 1; accent-color: var(--e5, var(--text)); }
+
+/* ── окна ── */
+#modals:empty { display: none; }
+.modal-back {
+  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(8, 10, 14, 0.62); opacity: 0; transition: opacity 0.2s;
+}
+.modal-back.in { opacity: 1; }
+.modal-card {
+  width: min(520px, 92vw); max-height: 88vh; overflow-y: auto; padding: var(--s6);
+  background: var(--panel); color: var(--text); box-shadow: 0 0 0 1px var(--line) inset, 0 24px 64px rgba(0, 0, 0, 0.4);
+  border-radius: 0 0 24px 0; transform: translateY(8px); transition: transform 0.2s;
+}
+.modal-back.in .modal-card { transform: none; }
+.modal-kicker { color: var(--muted); font-size: var(--fs-13); }
+.modal-title { margin: var(--s1) 0 0; font-size: var(--fs-31); line-height: 1.1; font-weight: 600; }
+.modal-sub { color: var(--muted); font-size: var(--fs-16); margin-top: var(--s1); }
+.modal-text { line-height: 1.5; margin: var(--s4) 0; }
+.modal-label { color: var(--muted); font-size: var(--fs-11); margin: var(--s4) 0 var(--s2); }
+.modal-goal { padding: var(--s3); box-shadow: 0 0 0 1px var(--line) inset; border-radius: 0 0 12px 0; }
+.modal-goal .modal-label { margin-top: 0; }
+.modal-goal-text { font-size: var(--fs-16); font-weight: 600; }
+.modal-icons { display: flex; flex-wrap: wrap; gap: var(--s3); }
+.modal-icon { width: 72px; text-align: center; font-size: var(--fs-11); color: var(--muted); }
+.modal-formula { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); padding: var(--s1) 0; border-top: 1px solid var(--line); }
+.modal-formula-title { color: var(--muted); font-size: var(--fs-13); }
+.modal-formula-html { font-size: var(--fs-20); white-space: nowrap; }
+.modal-formulas { max-height: 40vh; overflow-y: auto; }
+.modal-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3); margin: var(--s6) 0; }
+.modal-stat-v { font-size: var(--fs-25); font-weight: 600; color: var(--e6, var(--text)); }
+.modal-stat-k { color: var(--muted); font-size: var(--fs-11); }
+.modal-actions { display: flex; gap: var(--s2); margin-top: var(--s6); }
+.modal-btn { border: 0; border-radius: 999px; padding: 10px 18px; cursor: pointer; background: var(--line); color: var(--text); font: 600 var(--fs-13) var(--font-ui); }
+.modal-btn.primary { background: var(--e6, var(--text)); color: var(--on-text); }
+.modal-authors { color: var(--muted); margin-top: var(--s4); }
