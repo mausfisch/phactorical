@@ -1,7 +1,8 @@
 // Рабочие точки сетей валов (docs/PHYSICS.md §3–4, TZ-B2 задача 2). Владелец — TZ-B2.
 import {
-  C, crankSource, operatingPoint, reflectedTorque, hoistTorque, beltTorque,
+  C, crankSource, operatingPoint, reflectedTorque, hoistTorque, beltTorque, waterWheelChar,
 } from '../physics.js';
+import { WATER_WHEEL } from '../materials.js';
 import { COMPONENTS, mechPorts, defaultParams } from '../components.js';
 import { getTile } from '../state.js';
 import { steamSource } from './steam.js';
@@ -34,7 +35,9 @@ export function sourceChar(tile, ctx, k) {
     return { M0, w0, wCap: Infinity, info: { M0, w0, F, R: p.R, alphaDeg: p.alphaDeg, Fperp: F * Math.sin(a), Fpar: F * Math.cos(a) } };
   }
   if (tile.type === 'waterwheel') {
-    return { M0: C.WW_M0, w0: C.WW_W0, wCap: Infinity, info: { M0: C.WW_M0, w0: C.WW_W0 } };
+    // характеристика из импульса струи (TZ-B6 §5): M₀ = ρQvr, ω₀ = v/r
+    const { M0, w0 } = waterWheelChar(WATER_WHEEL.Q, WATER_WHEEL.v, WATER_WHEEL.r);
+    return { M0, w0, wCap: Infinity, info: { M0, w0, Q: WATER_WHEEL.Q, v: WATER_WHEEL.v, r: WATER_WHEEL.r } };
   }
   if (tile.type === 'steam') {
     const coal = ctx && ctx.coalIn && k in ctx.coalIn ? ctx.coalIn[k] : Infinity;

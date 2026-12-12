@@ -127,3 +127,53 @@ test('B6 энергия: за разгон и 60 с работы ch2 источ�
   ok(e2.kin > 0.05 * e2.src, 'разгон должен копить заметную кинетическую энергию');
   close((e2.kin + e2.useful + e2.loss) / e2.src, 1, 0.005);
 });
+
+// ── T3–T4: источники, ремни, котёл ──
+import { waterWheelChar, beltMaxTorque, pSat, boilerStep } from '../src/physics.js';
+import { WATER_WHEEL } from '../src/materials.js';
+import { C } from '../src/physics.js';
+
+test('B6 водяное колесо: M(ω) = ρQr(v − ωr) — M₀ и ω₀ главы 2 из расхода и скорости реки (±2 %)', () => {
+  const c = waterWheelChar(WATER_WHEEL.Q, WATER_WHEEL.v, WATER_WHEEL.r, 1000);
+  close(c.M0 / C.WW_M0, 1, 0.02);
+  close(c.w0 / C.WW_W0, 1, 0.02);
+  close(c.M(c.w0 / 2), c.M0 / 2, 1e-9);
+});
+
+test('B6 ремень по Эйлеру: e^(μθ) при μ = 0,3 и θ = π ≈ 2,566', () => {
+  close(beltMaxTorque(1, 0.3, Math.PI, 1) + 1, 2.566, 0.001);
+  close(beltMaxTorque(200, 0.4, Math.PI, 0.15), 200 * (Math.exp(0.4 * Math.PI) - 1) * 0.15, 1e-9);
+});
+
+test('B6 котёл: p_нас по Антуану — 1,013 бар при 373 К (±1 %), 10 бар при 453 К (±3 %)', () => {
+  close(pSat(373.15) / 1.01325e5, 1, 0.01);
+  close(pSat(453.15) / 10.03e5, 1, 0.03);
+  ok(pSat(400) > pSat(390));
+});
+
+test('B6 котёл: энергия сохраняется, без топлива давление падает', () => {
+  const b0 = { mw: 500, T: 440, hA: 40, pMax: 12e5 };
+  const r = boilerStep(b0, 80e3, 0.02, 1);
+  const dE = b0.mw * 4186 * (r.boiler.T - b0.T);
+  close(dE, r.Qin - r.Qsteam - r.Qloss - r.Qvent, 1e-6 * Math.abs(r.Qin) + 1e-6);
+  let b = { ...b0 };
+  let p = pSat(b.T);
+  for (let i = 0; i < 20; i++) {
+    b = boilerStep(b, 0, 0.02, 5).boiler;
+    const p2 = pSat(b.T);
+    ok(p2 < p, `давление не падает на шаге ${i}`);
+    p = p2;
+  }
+});
+
+test('B6 котёл: предохранительный клапан не даёт давлению выше паспортного', () => {
+  let b = { mw: 200, T: 455, hA: 0, pMax: 10e5 };
+  let vented = 0;
+  for (let i = 0; i < 30; i++) {
+    const r = boilerStep(b, 2e6, 0, 1);
+    b = r.boiler;
+    vented += r.Qvent;
+  }
+  ok(pSat(b.T) <= 10e5 * 1.001, `p = ${pSat(b.T)}`);
+  ok(vented > 0);
+});

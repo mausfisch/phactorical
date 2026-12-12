@@ -286,3 +286,76 @@ export function inertiaRing(m, r) {
 export function rodMass(d, L, rho) {
   return (rho * Math.PI * d * d * L) / 4;
 }
+
+// ── Источники и ремни из физики (TZ-B6 §5–6) ──
+
+/**
+ * Водяное колесо нижнего боя: струя отдаёт импульс лопаткам, M(ω) = ρ·Q·r·(v − ω·r).
+ * Это та же линейная характеристика: M₀ = ρQvr, ω₀ = v/r.
+ */
+export function waterWheelChar(Q, v, r, rho = 1000) {
+  const M0 = rho * Q * v * r;
+  const w0 = v / r;
+  return { M0, w0, M: (w) => Math.max(0, rho * Q * r * (v - w * r)) };
+}
+
+/**
+ * Предельный момент ремня по формуле Эйлера: T₁/T₂ ≤ e^(μθ) ⇒ M_max = T₂·(e^(μθ) − 1)·r [Н·м].
+ * T₂ — натяжение ведомой ветви [Н], θ — угол обхвата [рад], r — радиус шкива [м].
+ */
+export function beltMaxTorque(T2, mu, theta, r) {
+  return T2 * (Math.exp(mu * theta) - 1) * r;
+}
+
+// ── Котёл (TZ-B6 §7) ──
+
+/** Давление насыщенного пара воды [Па] по Антуану (99…374 °C): lg p[мм рт. ст.] = A − B/(C + t). */
+export function pSat(T) {
+  const t = T - 273.15;
+  return 10 ** (8.14019 - 1810.94 / (244.485 + t)) * 133.322;
+}
+
+/** Температура насыщения [К] при давлении p [Па] (обратная к pSat). */
+export function tSat(p) {
+  const t = 1810.94 / (8.14019 - Math.log10(p / 133.322)) - 244.485;
+  return t + 273.15;
+}
+
+/** Теплота парообразования [Дж/кг], линейно между 100 и 200 °C (таблица: 2257 и 1940 кДж/кг). */
+export function hfg(T) {
+  return 2257e3 - 3170 * (T - 373.15);
+}
+
+/**
+ * Шаг котла: вода массой mw (уровень держит питательный насос), температура T.
+ * C·dT/dt = Q_in − ṁ·(h_fg + c·(T − T_пит)) − hA·(T − T_окр); выше p_max открыт клапан.
+ * @param {{mw:number, T:number, hA?:number, pMax?:number}} boiler
+ * @param {number} Qin тепло от топки [Вт] @param {number} mOut расход пара в машину [кг/с] @param {number} dt [с]
+ * @returns {{boiler, Qin, Qsteam, Qloss, Qvent}} энергии за шаг [Дж]
+ */
+export function boilerStep(boiler, Qin, mOut, dt) {
+  const cw = 4186;
+  const Tfeed = 293.15;
+  const Tamb = 293.15;
+  const hA = boiler.hA ?? 50;
+  const Cb = boiler.mw * cw;
+  const sub = Math.max(1, Math.ceil(dt / 0.05));
+  const h = dt / sub;
+  let T = boiler.T;
+  let Es = 0;
+  let El = 0;
+  let Ev = 0;
+  for (let i = 0; i < sub; i++) {
+    const qs = mOut * (hfg(T) + cw * (T - Tfeed));
+    const ql = hA * (T - Tamb);
+    T += ((Qin - qs - ql) * h) / Cb;
+    Es += qs * h;
+    El += ql * h;
+    if (boiler.pMax && pSat(T) > boiler.pMax) {
+      const Tv = tSat(boiler.pMax);
+      Ev += Cb * (T - Tv); // излишек тепла уходит паром через клапан
+      T = Tv;
+    }
+  }
+  return { boiler: { ...boiler, T }, Qin: Qin * dt, Qsteam: Es, Qloss: El, Qvent: Ev };
+}
