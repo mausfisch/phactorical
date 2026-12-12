@@ -121,7 +121,7 @@ pvCycle(pBar, cutoff, n = 48) → [{V, p}]     // замкнутый конту�
 `p = p_к·c·V_S/V` при V от c·V_S до V_S (не включая начало), затем
 `(V_S, P_EXHAUST)`, `(0, P_EXHAUST)`. Всего n + 4 точек.
 
-- [ ] Шаг 1. Тесты:
+- [x] Шаг 1. Тесты:
 
 ```js
 const s4 = satSteam(4); close(s4.T, 416.8); close(s4.rho, 2.163); close(s4.q, 2654e3);
@@ -141,8 +141,8 @@ const area = Math.abs(pv.reduce((a, P, i) => { const Q = pv[(i+1) % pv.length]; 
 close(area, steamWork(4, 0.25), 0.01);
 ```
 
-- [ ] Шаг 2. Падают → реализовать → ✓.
-- [ ] Шаг 3. Коммит `[TZ-B1] T2: пар`.
+- [x] Шаг 2. Падают → реализовать → ✓.
+- [x] Шаг 3. Коммит `[TZ-B1] T2: пар`.
 
 ### Задача 3: ракета
 

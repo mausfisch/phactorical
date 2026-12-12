@@ -150,3 +150,89 @@ export function beltCapacity(v) {
 export function pressRate(w) {
   return Math.max(0, w / (2 * Math.PI * C.STRIKES_PER_PART));
 }
+
+// ───────────────────────── пар и термодинамика ─────────────────────────
+
+const clampCut = (c) => clamp(Number.isFinite(c) ? c : 1, 0.1, 1);
+
+/**
+ * Насыщенный пар при давлении pBar: { T (К), rho (кг/м³), q (Дж/кг) }.
+ * Линейная интерполяция по таблице, за краями — крайние значения.
+ */
+export function satSteam(pBar) {
+  const t = C.STEAM_TABLE;
+  if (!(pBar > t[0].pBar)) return { T: t[0].T, rho: t[0].rho, q: t[0].q };
+  const last = t[t.length - 1];
+  if (pBar >= last.pBar) return { T: last.T, rho: last.rho, q: last.q };
+  let i = 0;
+  while (t[i + 1].pBar < pBar) i++;
+  const a = t[i];
+  const b = t[i + 1];
+  const k = (pBar - a.pBar) / (b.pBar - a.pBar);
+  return { T: a.T + (b.T - a.T) * k, rho: a.rho + (b.rho - a.rho) * k, q: a.q + (b.q - a.q) * k };
+}
+
+/** Работа за цикл с отсечкой c (PHYSICS §5): p·V·c·(1+ln(1/c)) − P_EXHAUST·V, Дж. */
+export function steamWork(pBar, cutoff) {
+  const c = clampCut(cutoff);
+  return pBar * 1e5 * C.V_S * c * (1 + Math.log(1 / c)) - C.P_EXHAUST * C.V_S;
+}
+
+/** Средний момент машины двойного действия max(0, 2W/(2π)), Н·м. */
+export function steamM0(pBar, cutoff) {
+  return Math.max(0, (2 * steamWork(pBar, cutoff)) / (2 * Math.PI));
+}
+
+/** Расход пара (w/π)·ρ·c·V_S, кг/с. */
+export function steamMassRate(pBar, cutoff, w) {
+  return (Math.max(0, w) / Math.PI) * satSteam(pBar).rho * clampCut(cutoff) * C.V_S;
+}
+
+/** Расход угля на скорости w, кг/с. */
+export function coalRate(pBar, cutoff, w) {
+  return (steamMassRate(pBar, cutoff, w) * satSteam(pBar).q) / (C.COAL_HEAT * C.BOILER_ETA);
+}
+
+/** Предельная скорость машины при приходе угля coalIn (кг/с): ω_уголь, рад/с. */
+export function coalSpeedCap(pBar, cutoff, coalIn) {
+  if (!(coalIn > 0)) return 0;
+  const { rho, q } = satSteam(pBar);
+  const steam = (coalIn * C.COAL_HEAT * C.BOILER_ETA) / q;
+  return (Math.PI * steam) / (rho * clampCut(cutoff) * C.V_S);
+}
+
+/** Тепловой КПД W/(m_пара·q); при W ≤ 0 — 0. */
+export function thermalEfficiency(pBar, cutoff) {
+  const W = steamWork(pBar, cutoff);
+  if (W <= 0) return 0;
+  const { rho, q } = satSteam(pBar);
+  return W / (rho * clampCut(cutoff) * C.V_S * q);
+}
+
+/** Предел Карно 1 − Tc/Th. */
+export function carnot(Th, Tc = C.T_COLD) {
+  return Th > 0 ? Math.max(0, 1 - Tc / Th) : 0;
+}
+
+/** Отсечка с наибольшим КПД: P_EXHAUST/(pBar·1e5), в [0.1, 1]. */
+export function optimalCutoff(pBar) {
+  return clamp(C.P_EXHAUST / (pBar * 1e5), 0.1, 1);
+}
+
+/**
+ * Замкнутый pV-контур для графика: впуск, n точек гиперболы, выхлоп. n + 4 точек.
+ * @returns {{V:number, p:number}[]} V в м³, p в Па
+ */
+export function pvCycle(pBar, cutoff, n = 48) {
+  const c = clampCut(cutoff);
+  const p = pBar * 1e5;
+  const V = C.V_S;
+  const Vc = c * V;
+  const pts = [{ V: 0, p }, { V: Vc, p }];
+  for (let i = 1; i <= n; i++) {
+    const v = Vc + ((V - Vc) * i) / n;
+    pts.push({ V: v, p: (p * Vc) / v });
+  }
+  pts.push({ V, p: C.P_EXHAUST }, { V: 0, p: C.P_EXHAUST });
+  return pts;
+}

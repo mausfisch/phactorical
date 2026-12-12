@@ -36,3 +36,34 @@ test('physics: подъёмник, передачи, бур, лента, мол�
 test('physics: константы заморожены', () => {
   ok(Object.isFrozen(C)); eq(C.TILE_M, 5); eq(C.COALDOCK_RATE, 0.002);
 });
+
+test('physics: таблица пара и интерполяция', () => {
+  const s4 = P.satSteam(4); close(s4.T, 416.8); close(s4.rho, 2.163); close(s4.q, 2654e3);
+  close(P.satSteam(5).T, 424.35); close(P.satSteam(0.5).T, 372.8); close(P.satSteam(20).T, 443.6);
+});
+
+test('physics: работа цикла, момент, КПД, Карно', () => {
+  close(P.steamWork(4, 1), 6000); close(P.steamWork(4, 0.25), 2772.589);
+  close(P.steamM0(4, 1), 1909.859); eq(P.steamM0(2, 0.1), 0);
+  close(P.thermalEfficiency(4, 0.25), 0.0965957);
+  close(P.carnot(416.8), 0.1050864);
+  close(P.optimalCutoff(4), 0.25); close(P.optimalCutoff(2), 0.5);
+});
+
+test('physics: уголь', () => {
+  close(P.coalRate(4, 1, 4), 0.00835333);
+  close(P.coalSpeedCap(4, 0.25, 0.002), 3.830809); close(P.coalSpeedCap(4, 1, 0.002), 0.957702);
+  eq(P.coalSpeedCap(4, 1, 0), 0);
+  ok(Number.isFinite(P.coalSpeedCap(4, 0, 0.002)), 'отсечка 0 зажимается до 0.1');
+});
+
+test('physics: КПД модели ниже предела Карно', () => {
+  for (const p of [2, 4, 6]) for (let c = 0.1; c <= 1.0001; c += 0.05)
+    ok(P.thermalEfficiency(p, c) < P.carnot(P.satSteam(p).T), `КПД > Карно при p=${p}, c=${c}`);
+});
+
+test('physics: pV-цикл — площадь равна работе', () => {
+  const pv = P.pvCycle(4, 0.25); eq(pv.length, 52); eq(pv[0], { V: 0, p: 4e5 });
+  const area = Math.abs(pv.reduce((a, A, i) => { const B = pv[(i + 1) % pv.length]; return a + A.V * B.p - B.V * A.p; }, 0)) / 2;
+  close(area, P.steamWork(4, 0.25), 0.01);
+});
