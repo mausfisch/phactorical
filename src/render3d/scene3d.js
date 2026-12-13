@@ -18,6 +18,27 @@ let T = null;
 let S = null;
 let loading = false;
 let failed = false;
+let wanted = null; // null — ещё не решено: смотрим адрес (?renderer=3d)
+const readyHooks = [];
+
+/** Хочет ли игра 3D (настройка renderer); выставляет renderer.syncTheme. */
+export function setWanted(v) {
+  wanted = !!v;
+  if (wanted) ensure();
+}
+export function isWanted() {
+  if (wanted === null) {
+    let q = null;
+    try { q = globalThis.location ? new URLSearchParams(location.search).get('renderer') : null; } catch { /* Node */ }
+    wanted = q !== '2d'; // 3D по умолчанию (TZ-A12 T7); ?renderer=2d — прежний художник
+    if (wanted) ensure();
+  }
+  return wanted && !failed;
+}
+/** Вызвать fn, когда сцена будет готова (значки перерисуются в 3D). */
+export function onReady(fn) {
+  readyHooks.push(fn);
+}
 
 /** Готова ли сцена (three.js загружен, WebGL есть). */
 export function ready() {
@@ -36,6 +57,7 @@ export function ensure() {
     .then((mod) => {
       T = mod;
       init();
+      if (S) for (const fn of readyHooks) { try { fn(); } catch (e) { /* значки — не повод ронять игру */ } }
     })
     .catch((e) => {
       failed = true;
@@ -128,6 +150,11 @@ function init() {
       }),
       // искры энергии: светятся сами, их подхватывает свечение кадра
       glow: glowMaterial(),
+      // призрак (инструмент, удалённое): полупрозрачное стекло цвета подсказки, без теней
+      ghost: new T.MeshPhysicalMaterial({
+        color: '#ffffff', roughness: 0.15, metalness: 0, transparent: true, opacity: 0.38, depthWrite: false,
+        clearcoat: 1, iridescence: 0.6, envMapIntensity: 1.6,
+      }),
     };
     S = { canvas, renderer, scene, world, camera, key, rim, catcher, geos, mats, pools: new Map(), colors: new Map(), board: '' };
   } catch (e) {
@@ -153,7 +180,8 @@ function grow(p, cap) {
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
   mesh.instanceColor.setUsage(T.DynamicDrawUsage);
-  mesh.castShadow = true;
+  mesh.castShadow = p.cls !== 'ghost';
+  if (p.cls === 'ghost') mesh.renderOrder = 2;
   mesh.receiveShadow = p.cls === 'body';
   mesh.frustumCulled = false;
   if (p.mesh) {
@@ -220,6 +248,23 @@ export function materialResolver(opts, theme = getTheme()) {
   };
 }
 
+/** Все примитивы — классом «призрак» одного цвета. */
+export function ghostResolver(color) {
+  const r = { color, cls: 'ghost', side: { color, cls: 'ghost' } };
+  return () => r;
+}
+
+/** Обёртка: сдвиг экземпляров в мире (тряска отказа). */
+export function offsetSink(base, dx, dy) {
+  return {
+    add(shape, cls, m, color) {
+      m[12] += dx;
+      m[13] += dy;
+      base.add(shape, cls, m, color);
+    },
+  };
+}
+
 /** '#rgb', '#rrggbb', 'rgb(…)', 'rgba(…)' → '#rrggbb' (без альфы). */
 export function toHex(c) {
   if (typeof c !== 'string') return '#888888';
@@ -256,9 +301,16 @@ function syncBoard(state) {
  * Нарисовать детали. fill(sink, resolve) раскладывает детали: для каждой — primsToInstances.
  * @returns HTMLCanvasElement | null
  */
-export function render(state, W, H, fill) {
+export function render(state, W, H, fill, level = 0) {
   if (!S) return null;
-  const dpr = Math.min(2, (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1);
+  // адаптивное качество (TZ-A9): «Среднее» — пиксель 1:1, «Низкое» — ещё и без теней
+  const dpr = level >= 1 ? 1 : Math.min(2, (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1);
+  const shadows = level < 2;
+  if (S.renderer.shadowMap.enabled !== shadows) {
+    S.renderer.shadowMap.enabled = shadows;
+    S.catcher.visible = shadows;
+    for (const m of Object.values(S.mats)) m.needsUpdate = true;
+  }
   if (S.W !== W || S.H !== H || S.dpr !== dpr) {
     S.renderer.setPixelRatio(dpr);
     S.renderer.setSize(W, H, false);
@@ -287,6 +339,52 @@ export function render(state, W, H, fill) {
   }
   S.renderer.render(S.scene, c);
   return S.canvas;
+}
+
+/**
+ * Значок детали size×size в ctx: та же сцена, своя камера на клетку (0, 0), кадр — в углу холста.
+ * Раскладка значка (центр клетки на высоте 0,72·size) — как у 2D drawIcon.
+ */
+export function renderIcon(ctx, size, fill) {
+  if (!S) return false;
+  const r = S.renderer;
+  if (!S.W) {
+    const dpr = Math.min(2, (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1);
+    r.setPixelRatio(dpr);
+    r.setSize(256, 256, false);
+    S.W = 256;
+    S.H = 256;
+    S.dpr = dpr;
+  }
+  for (const p of S.pools.values()) p.n = 0;
+  fill(sink);
+  for (const p of S.pools.values()) {
+    p.mesh.count = p.n;
+    p.mesh.instanceMatrix.needsUpdate = true;
+    p.mesh.instanceColor.needsUpdate = true;
+  }
+  const z = size / 84;
+  const cam = S.iconCam || (S.iconCam = new T.OrthographicCamera(-1, 1, 1, -1, 1, 400));
+  cam.up.set(0, 0, 1);
+  cam.left = -size / (2 * KX * z);
+  cam.right = size / (2 * KX * z);
+  cam.top = (0.72 * size) / (KY * z);
+  cam.bottom = -(0.28 * size) / (KY * z);
+  cam.updateProjectionMatrix();
+  cam.position.set(0.5 + 100, 0.5 + 100, 100);
+  cam.lookAt(0.5, 0.5, 0);
+  const catcher = S.catcher.visible;
+  S.catcher.visible = false;
+  r.setScissorTest(true);
+  r.setScissor(0, 0, size, size);
+  r.setViewport(0, 0, size, size);
+  r.render(S.scene, cam);
+  r.setScissorTest(false);
+  r.setViewport(0, 0, S.W, S.H);
+  S.catcher.visible = catcher;
+  const px = size * S.dpr;
+  ctx.drawImage(S.canvas, 0, S.canvas.height - px, px, px, 0, 0, size, size);
+  return true;
 }
 
 export { primsToInstances };

@@ -10,6 +10,7 @@ import { getTheme } from './theme.js';
 import { makeFrame, drawPrims } from './painter.js';
 import { modelFor } from './models/index.js';
 import { advanceAnim, animOf, targetStep } from './anim.js';
+import * as scene3d from '../render3d/scene3d.js';
 
 export { advanceAnim };
 /** Совместимость с TZ-A1: фазы анимации тайла. */
@@ -183,6 +184,17 @@ export function getAnchors(tile, x, y, res, t) {
 
 /** Значок компонента в квадрате size×size (палитра, окна) в текущей теме. */
 export function drawIcon(ctx, type, size) {
+  // TZ-A12: в «Оп-арте» с 3D значок — та же 3D-модель со светом; пока three.js грузится — 2D, потом перерисуем
+  if (getTheme().modelSet === 'opart' && scene3d.isWanted()) {
+    if (scene3d.ready() && drawIcon3d(ctx, type, size)) return;
+    if (!scene3d.ready()) pendingIcons.push({ ctx, type, size, m: ctx.getTransform ? ctx.getTransform() : null });
+  }
+  drawIcon2d(ctx, type, size);
+}
+
+const ICON_ANIM = { tile: true, angle: 0, phase: 0.9, belt: 0.14, strike: 0.14, t: 0, scale: 1, lift: 0, du: 0, dv: 0, es: 4 };
+
+function drawIcon2d(ctx, type, size) {
   const z = size / 84;
   const view = {
     scale: z,
@@ -193,6 +205,24 @@ export function drawIcon(ctx, type, size) {
       sy: size * 0.72 + (((wx - 0.5) + (wy - 0.5)) * 16 - wz * 16) * z,
     }),
   };
-  const a = { tile: true, angle: 0, phase: 0.9, belt: 0.14, strike: 0.14, t: 0, scale: 1, lift: 0, du: 0, dv: 0, es: 4 };
-  drawTile(ctx, view, { type, rot: 0, params: defaultParams(type) }, 0, 0, { status: 'ok', omega: 0, info: {} }, a, null);
+  drawTile(ctx, view, { type, rot: 0, params: defaultParams(type) }, 0, 0, { status: 'ok', omega: 0, info: {} }, { ...ICON_ANIM }, null);
 }
+
+function drawIcon3d(ctx, type, size) {
+  const m = tileModel({ pass: 'color', scale: size / 84, icon: true }, { type, rot: 0, params: defaultParams(type) }, 0, 0, { status: 'ok', omega: 0, info: {} }, { ...ICON_ANIM }, null);
+  if (!m) return false;
+  const res = scene3d.materialResolver(m.opts);
+  return scene3d.renderIcon(ctx, size, (sink) => scene3d.primsToInstances(sink, m.frame, m.prims(), res, {}));
+}
+
+const pendingIcons = [];
+scene3d.onReady(() => {
+  for (const p of pendingIcons.splice(0)) {
+    if (p.ctx.canvas && p.ctx.canvas.isConnected === false) continue;
+    p.ctx.save();
+    if (p.m) p.ctx.setTransform(p.m);
+    p.ctx.clearRect(0, 0, p.size, p.size);
+    if (!drawIcon3d(p.ctx, p.type, p.size)) drawIcon2d(p.ctx, p.type, p.size);
+    p.ctx.restore();
+  }
+});

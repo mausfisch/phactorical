@@ -21,6 +21,8 @@
 
 - Чистый JavaScript (ES-модули, `import`/`export`), Canvas 2D, HTML/CSS-оверлей.
 - **Никаких** npm-зависимостей, фреймворков, TypeScript, сборщиков, CDN.
+- Исключение (TZ-A12, решение человека 13.12): three.js r187 — один локальный файл `src/vendor/three.min.js`,
+  грузится только динамическим `import()` внутри функций `src/render3d/scene3d.js`. Не обновлять и не дробить.
 - Node ≥ 18 нужен только для тестов (`node tests/run.js`).
 - Запуск игры: `python -m http.server 8000` в корне → http://localhost:8000
   (или `npx serve` — но ничего не устанавливать в проект).

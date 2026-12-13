@@ -71,6 +71,7 @@ export function syncTheme(state) {
       if (r) state.settings.renderer = r;
     } catch { /* не в браузере */ }
   }
+  scene3d.setWanted(state.settings.renderer !== '2d');
   const want = state.settings.theme || 'opart';
   if (getTheme().id !== want) {
     const got = setTheme(want);
@@ -174,7 +175,7 @@ function drawWorld(ctx, view, state, withUi) {
   if (withUi) drawHighlights(ctx, view, state);
   mark('render.tiles');
   // TZ-A12: детали — 3D-сцена three.js (если загружена); до загрузки и при ?renderer=2d — 2D-художник
-  const want3d = withUi && th.modelSet === 'opart' && state.settings.renderer === '3d';
+  const want3d = withUi && th.modelSet === 'opart' && state.settings.renderer !== '2d' && !scene3d.unavailable();
   if (want3d) scene3d.ensure();
   const list3d = want3d && scene3d.ready() ? [] : null;
   const padX = 3 * TILE_W * view.scale;
@@ -197,6 +198,10 @@ function drawWorld(ctx, view, state, withUi) {
   }
   if (list3d) draw3d(ctx, view, state, list3d);
   measure('render.tiles');
+  if (list3d) {
+    if (withUi) drawEditOverlay(ctx, view, state, realTime);
+    return;
+  }
   // «Оп-арт» растворяет призраки дизерингом (TZ-A7 §2.8), остальные темы — прозрачностью
   const dither = !!getTheme().modelSet;
   for (const g of ghosts(state)) {
@@ -237,7 +242,25 @@ function draw3d(ctx, view, state, list) {
       }
       scene3d.primsToInstances(sink, m.frame, m.prims(), res, { lod: view.lod });
     }
-  });
+    // призраки удалённых: растворяются стеклом, уменьшаясь и поднимаясь
+    for (const g of ghosts(state)) {
+      if (g.k < 0.12) continue;
+      const m = tileModel(view, g.tile, g.x, g.y, { status: 'ok', omega: 0, info: {} },
+        { tile: g.tile, angle: g.angle, scale: 0.55 + 0.45 * g.k, lift: (1 - g.k) * 0.4, phase: 0, belt: 0, strike: 0, t: 0, es: 2 }, null);
+      if (m) scene3d.primsToInstances(sink, m.frame, m.prims(), scene3d.ghostResolver('#c9c0ff'), { lod: view.lod });
+    }
+    // призрак инструмента: мята — можно ставить, коралл — нельзя; при отказе трясётся
+    const hv = state.hover;
+    if (state.tool && hv && hv.x >= 0 && hv.y >= 0 && hv.x < state.grid.w && hv.y < state.grid.h && !state.grid.tiles[hv.y * state.grid.w + hv.x]) {
+      const okPlace = canPlace(state, state.tool.type, hv.x, hv.y, state.tool.rot).ok;
+      const bob = 0.12 + 0.04 * Math.sin(realTime * 3);
+      const m = tileModel(view, { type: state.tool.type, rot: state.tool.rot, params: {} }, hv.x, hv.y, { status: 'ok', omega: 0, info: {} },
+        { tile: true, angle: state.tool.rot * (Math.PI / 2), scale: 1, lift: bob, phase: realTime * 2, belt: realTime, strike: 0, t: realTime, es: 3 }, state);
+      const sx = denyShake(hv.x, hv.y);
+      const a = sx / (64 * view.scale);
+      if (m) scene3d.primsToInstances(sx ? scene3d.offsetSink(sink, a, -a) : sink, m.frame, m.prims(), scene3d.ghostResolver(okPlace && !sx ? '#9ff2e6' : '#ff7a86'), { lod: view.lod });
+    }
+  }, (state.ui.quality && state.ui.quality.level) || 0);
   if (cv) ctx.drawImage(cv, 0, 0, view.W, view.H);
   for (let i = 0; i < late.length; i += 3) {
     const k = late[i + 2];
