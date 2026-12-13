@@ -4,6 +4,7 @@ import { toWorld } from './iso.js';
 
 export const ZOOM_MIN = 0.5;
 export const ZOOM_MAX = 2.0;
+const EDGE_MARGIN = 6; // клетки вне игровой сетки (TZ-A19)
 
 /**
  * Сдвиг камеры так, чтобы мир поехал вслед за мышью на (dsx, dsy) экранных пикселей.
@@ -39,10 +40,14 @@ export function fitCamera(camera, grid, W, H) {
   camera.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, 0.9 * Math.min(W / bw, H / bh)));
 }
 
-/** Держит центр камеры в пределах поля, зум — в [0.5, 2]. */
+/** Ограничивает центр полосой в шесть клеток за полем, зум — диапазоном [0.5, 2]. */
 export function clampCamera(camera, grid) {
-  camera.x = Math.min(grid.w, Math.max(0, camera.x));
-  camera.y = Math.min(grid.h, Math.max(0, camera.y));
+  const x = Math.min(grid.w + EDGE_MARGIN, Math.max(-EDGE_MARGIN, camera.x));
+  const y = Math.min(grid.h + EDGE_MARGIN, Math.max(-EDGE_MARGIN, camera.y));
+  if (camera.x !== x && camera.vx) camera.vx = 0;
+  if (camera.y !== y && camera.vy) camera.vy = 0;
+  camera.x = x;
+  camera.y = y;
   camera.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, camera.zoom));
 }
 
@@ -127,4 +132,5 @@ export function stepCamera(camera, grid, dt) {
   if (!vx && !vy && !out) return;
   [camera.x, camera.vx] = axisStep(camera.x, vx, 0, grid.w, dt);
   [camera.y, camera.vy] = axisStep(camera.y, vy, 0, grid.h, dt);
+  clampCamera(camera, grid);
 }

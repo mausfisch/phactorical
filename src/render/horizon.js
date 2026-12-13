@@ -123,3 +123,46 @@ export function drawHorizon(ctx, view, grid, theme, paintCell) {
     cache.canvas.width * factor, cache.canvas.height * factor);
   measure('render.horizon');
 }
+
+/** Тонкая граница доступной сетки. Риски через 4 клетки, подписи при зуме больше 1. */
+export function drawBoundary(ctx, view, { w, h }) {
+  const project = view.toScreen;
+  const corners = [project(0, 0, 0), project(w, 0, 0), project(w, h, 0), project(0, h, 0)];
+  ctx.save();
+  ctx.strokeStyle = LAVENDER;
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 0.36;
+  ctx.setLineDash([3, 5]);
+  ctx.beginPath();
+  ctx.moveTo(corners[0].sx, corners[0].sy);
+  for (const { sx, sy } of corners.slice(1)) ctx.lineTo(sx, sy);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = LAVENDER;
+  ctx.font = '12px system-ui';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  const tick = (x, y, dx, dy, label) => {
+    const a = project(x - dx * 0.07, y - dy * 0.07, 0);
+    const b = project(x + dx * 0.19, y + dy * 0.19, 0);
+    ctx.moveTo(a.sx, a.sy);
+    ctx.lineTo(b.sx, b.sy);
+    if (view.scale > 1 && label != null) {
+      const p = project(x + dx * 0.47, y + dy * 0.47, 0);
+      ctx.fillText(String(label), p.sx, p.sy);
+    }
+  };
+  ctx.globalAlpha = 0.53;
+  ctx.beginPath();
+  for (let x = 0; x <= w; x += 4) {
+    tick(x, 0, 0, -1);
+    tick(x, h, 0, 1, x);
+  }
+  for (let y = 0; y <= h; y += 4) {
+    tick(0, y, -1, 0);
+    tick(w, y, 1, 0, y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}

@@ -2,7 +2,7 @@
 // В проходе 'normal' рисует нормали поверхностей для шейдера освещения.
 import { getTheme, shade } from './theme.js';
 import { normalColor } from './painter.js';
-import { drawHorizon } from './horizon.js';
+import { drawBoundary, drawHorizon } from './horizon.js';
 
 const UP = normalColor(0, 0, 1);
 const N_Y = normalColor(0, 1, 0);
@@ -34,17 +34,6 @@ function quad(ctx, p) {
   ctx.moveTo(p[0].sx, p[0].sy);
   for (let i = 1; i < p.length; i++) ctx.lineTo(p[i].sx, p[i].sy);
   ctx.closePath();
-}
-
-function drawBoardEdges(ctx, view, w, h, normal, th) {
-  const t = -0.6;
-  const s = view.toScreen;
-  ctx.fillStyle = normal ? N_Y : th.ground.edgeLeft;
-  quad(ctx, [s(0, h, 0), s(w, h, 0), s(w, h, t), s(0, h, t)]);
-  ctx.fill();
-  ctx.fillStyle = normal ? N_X : th.ground.edgeRight;
-  quad(ctx, [s(w, 0, 0), s(w, h, 0), s(w, h, t), s(w, 0, t)]);
-  ctx.fill();
 }
 
 /**
@@ -140,9 +129,6 @@ function drawOpartTerrain(ctx, view, state, th) {
   boardPath(ctx, view, w, h, Math.min(0.6, th.ground.corner || 0.6));
   ctx.fillStyle = th.ground.top;
   ctx.fill();
-  ctx.strokeStyle = th.ground.edge;
-  ctx.lineWidth = Math.max(1, 1.2 * view.scale);
-  ctx.stroke();
   // полутон: диск в центре каждой клетки; размер и тон идут концентрическими ступенями
   // от центра поля — оп-арт ритм постера 2 и решётка дисков постера 3
   const cx = w / 2;
@@ -312,13 +298,14 @@ export function drawTerrain(ctx, view, state) {
   const th = getTheme();
   if (view.pass !== 'normal') drawHorizon(ctx, view, state.grid, th, drawOuterCell);
   if (th.modelSet === 'opart') {
-    if (view.pass !== 'normal') drawOpartTerrain(ctx, view, state, th);
+    if (view.pass !== 'normal') {
+      drawOpartTerrain(ctx, view, state, th);
+      drawBoundary(ctx, view, state.grid);
+    }
     return;
   }
   const normal = view.pass === 'normal';
   const { w, h, terrain } = state.grid;
-  // края поля в буфер нормалей не пишем: иначе они «отбрасывают» тени на землю у кромки
-  if (!normal) drawBoardEdges(ctx, view, w, h, normal, th);
   const time = view.realTime || 0;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -347,6 +334,7 @@ export function drawTerrain(ctx, view, state) {
       }
     }
   }
+  if (!normal) drawBoundary(ctx, view, state.grid);
 }
 
 /** Скала — тёмный блок высотой 0.6. */

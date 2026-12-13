@@ -1,4 +1,5 @@
 import { eq, ok, test } from './lib.js';
+import { clampCamera, stepCamera } from '../src/render/camera.js';
 import { outerTerrain } from '../src/render/horizon.js';
 import { canPlace } from '../src/input/placement.js';
 import { createState } from '../src/state.js';
@@ -32,4 +33,20 @@ test('A19 T1: руда редкая и детерминированная, да�
   const state = createState();
   state.level = { palette: ['shaft'], sandbox: true, freeBuild: true };
   eq(canPlace(state, 'shaft', -1, 0, 0).ok, false);
+});
+
+test('A19 T3: камера видит шесть клеток снаружи, затем резинка возвращает её на поле', () => {
+  const camera = { x: -100, y: 100, zoom: 1, vx: -7, vy: 7 };
+  clampCamera(camera, grid);
+  eq(camera.x, -6);
+  eq(camera.y, grid.h + 6);
+  eq(camera.vx, 0);
+  eq(camera.vy, 0);
+  for (let i = 0; i < 160; i++) stepCamera(camera, grid, 0.016);
+  eq(camera.x, 0);
+  eq(camera.y, grid.h);
+  camera.x = 1;
+  camera.vx = -1000;
+  stepCamera(camera, grid, 0.1);
+  eq(camera.x, -6);
 });
