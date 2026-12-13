@@ -422,3 +422,64 @@ sub { font: 600 9.5px var(--font-ui); color: var(--t3); margin-left: 1px; vertic
 .part-card footer { flex-wrap: wrap; }
 .part-card-formula { color: var(--text); font: 500 14px var(--font-math); }
 .part-card footer kbd { margin-left: auto; }
+
+/* TZ-A18 T4 — поиск по карте */
+#map-finder {
+  position: fixed;
+  top: 74px;
+  left: var(--edge, 16px);
+  z-index: 23;
+  width: min(280px, calc(100vw - 32px));
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--glass-strong);
+  box-shadow: var(--rim), var(--lift);
+  backdrop-filter: var(--blur);
+  color: var(--text);
+  font: 500 13px var(--font-ui);
+  pointer-events: auto;
+}
+#map-finder header { display: flex; align-items: center; gap: 4px; }
+#map-finder input {
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 1px solid var(--lav);
+  border-radius: 6px;
+  background: var(--fill-2);
+  color: inherit;
+  font: inherit;
+}
+#map-finder output { min-width: 18px; text-align: center; color: var(--t2); }
+#map-finder button {
+  border: 0;
+  border-radius: 6px;
+  background: var(--fill-2);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+#map-finder header button { width: 32px; height: 32px; flex: none; display: grid; place-items: center; }
+#map-finder button:hover, #map-finder button:focus-visible { background: var(--fill-3); }
+#map-finder .finder-stopped[aria-pressed="true"] { color: var(--sun); outline: 1px solid currentColor; }
+.finder-results {
+  display: grid;
+  gap: 4px;
+  max-height: min(320px, 45vh);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.finder-results:not(:empty) { margin-top: 6px; }
+#map-finder .finder-results button {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  min-height: 34px;
+  padding: 3px 7px;
+  text-align: left;
+}
+#map-finder .finder-results button.on { background: color-mix(in srgb, var(--lav) 20%, transparent); }
+.finder-results canvas { width: 28px; height: 28px; }
+.finder-results b, #map-finder output { white-space: nowrap; font-variant-numeric: tabular-nums; }

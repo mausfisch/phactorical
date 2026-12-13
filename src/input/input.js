@@ -7,6 +7,7 @@ import { toggleMinimap } from '../ui/minimap.js';
 import { dialogNext, talkAbout } from '../ui/tutorial.js';
 import { toGrid } from '../render/iso.js';
 import { togglePerf } from '../ui/perfOverlay.js';
+import { openFinder } from '../ui/finder.js';
 import { panBy, zoomAt, clampCamera, fitCamera, rubberClamp, stepCamera, flyTo } from '../render/camera.js';
 import { place, remove, rotate, lineCells, canPlace } from './placement.js';
 import { getTile } from '../state.js';
@@ -457,6 +458,7 @@ export function rotateTool(s, dir = 1) {
 /** Ctrl/Cmd-сочетания песочницы (TZ-A8): отмена, повтор, буфер, чертёж. true — обработано. */
 function editKey(ev, s) {
   switch (ev.code) {
+    case 'KeyF': openFinder(s); return true;
     case 'KeyZ':
       if (ev.shiftKey) redo(s);
       else undo(s);
