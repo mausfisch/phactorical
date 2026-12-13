@@ -379,7 +379,8 @@ sub { font: 600 9.5px var(--font-ui); color: var(--t3); margin-left: 1px; vertic
   width: min(280px, calc(100vw - 16px));
   padding: 10px 12px;
   background: var(--glass-strong);
-  border-radius: 14px;
+  outline: 1px solid var(--edge);
+  outline-offset: -1px;
   box-shadow: var(--rim), var(--lift);
   color: var(--text);
   font: 500 13px/1.25 var(--font-ui);
@@ -427,11 +428,12 @@ sub { font: 600 9.5px var(--font-ui); color: var(--t3); margin-left: 1px; vertic
 #map-finder {
   position: fixed;
   top: 74px;
-  left: var(--edge, 16px);
+  left: 16px;
   z-index: 23;
   width: min(280px, calc(100vw - 32px));
   padding: 8px;
-  border-radius: 14px;
+  outline: 1px solid var(--edge);
+  outline-offset: -1px;
   background: var(--glass-strong);
   box-shadow: var(--rim), var(--lift);
   backdrop-filter: var(--blur);
@@ -446,7 +448,7 @@ sub { font: 600 9.5px var(--font-ui); color: var(--t3); margin-left: 1px; vertic
   min-height: 32px;
   padding: 4px 6px;
   border: 1px solid var(--lav);
-  border-radius: 6px;
+  border-radius: 2px;
   background: var(--fill-2);
   color: inherit;
   font: inherit;
@@ -454,7 +456,7 @@ sub { font: 600 9.5px var(--font-ui); color: var(--t3); margin-left: 1px; vertic
 #map-finder output { min-width: 18px; text-align: center; color: var(--t2); }
 #map-finder button {
   border: 0;
-  border-radius: 6px;
+  border-radius: 2px;
   background: var(--fill-2);
   color: inherit;
   font: inherit;
