@@ -107,9 +107,15 @@ function storageCounters(ctx, state, view, O) {
     const I = (res && res.info) || {};
     const r = I.rates || {};
     const t = I.totals || {};
+    const goal = state.level && state.level.goal;
+    // в песочнице и заводских главах (TZ-B9) — главный предмет склада: цель главы или то, чего везут больше
+    let item = goal ? goal.item : 'ore';
+    if (!goal) for (const it of Object.keys(r)) if ((r[it] || 0) > (r[item] || 0)) item = it;
     const text = parts
       ? `${fmtPerMin((r.parts || 0) / k, 'дет/мин')}, всего ${fmt((t.parts || 0) / k, 'шт', 3)}`
-      : `${fmt(r.ore || 0, 'кг/с')}, всего ${fmt(t.ore || 0, 'кг')}`; // без эмодзи-значков (TZ-A10)
+      : goal && goal.unit === 'г/мин'
+        ? `${fmt((r[item] || 0) * 60000, 'г/мин')}, всего ${fmt((t[item] || 0) * 1000, 'г')}`
+        : `${fmt(r[item] || 0, 'кг/с')}, всего ${fmt(t[item] || 0, 'кг')}`; // без эмодзи-значков (TZ-A10)
     const top = scr(view, getAnchors(tile, x, y, res, animOf(state, key(x, y))).top);
     pill(ctx, top.sx, top.sy - 18, text, O);
   });

@@ -242,7 +242,7 @@ export const tpp_tower = {
       // пар над градирней
       for (let i = 0; i < 5; i++) {
         const f = ((a.t || 0) / 3 + i / 5) % 1;
-        out.push({ k: 'dot', c: [Math.sin(i * 2.1) * 0.1, Math.cos(i * 1.7) * 0.1, 3.3 + f * 1.1], r: 0.03 + f * 0.05, mat: 'e+1' });
+        out.push({ k: 'dot', c: [Math.sin(i * 2.1) * 0.1, Math.cos(i * 1.7) * 0.1, 3.3 + f * 1.1], r: 0.02 + f * 0.03, mat: 'e+1' });
       }
     }
     return out;

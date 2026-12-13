@@ -59,5 +59,5 @@ export default {
   solution: layout(BEST.steam, BEST.gMain, BEST.gDrill),
   naive: layout({ pBar: 6, cutoff: 1 }, BEST.gMain, BEST.gDrill),
   fragility: 'real', // TZ-B8: в главе 3 детали ломаются по-настоящему
-  next: 'rocket',
+  next: 'ch4',
 };

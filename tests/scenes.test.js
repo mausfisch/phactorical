@@ -51,14 +51,14 @@ test('levelScene: level_complete → следующая глава', () => {
   eq(s.scene, 'level'); eq(s.level.id, 'ch2');
 });
 
-test('levelScene: после главы 3 — сцена ракеты', () => {
+test('levelScene: после главы 4 — сцена ракеты', () => {
   const log = [];
   const s = createState();
   registerScene('menu', fakeScene(log, 'menu'));
   registerScene('rocket', fakeScene(log, 'rocket'));
   registerScene('level', levelScene);
-  setScene(s, 'level', 'ch3'); // ch3.next = 'rocket'
-  s.events.push({ type: 'level_complete', levelId: 'ch3' });
+  setScene(s, 'level', 'ch4'); // ch4.next = 'rocket' (TZ-B9: глава «Завод» перед финалом)
+  s.events.push({ type: 'level_complete', levelId: 'ch4' });
   levelScene.update(s, 0.016);
   eq(s.scene, 'rocket');
 });

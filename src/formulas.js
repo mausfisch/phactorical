@@ -411,7 +411,7 @@ export const FORMULAS = [
     values: (ctx) => {
       const T = ctx.res && ctx.res.info && ctx.res.info.tpp;
       need(T && T.coal);
-      return `${fmt(T.coal, 'кг/с')} · 29 МДж/кг · 0,88 · ${fmt(T.eta, '')} · 0,97 = ${fmt(T.Pe, 'Вт')}`;
+      return `${fmt(T.coal, 'кг/с')} · 29 МДж/кг · 0,88 · ${fmt(T.eta, '')} · 0,97 = ${fmt(T.Pe / 1e6, 'МВт')}`;
     },
   }),
   def({

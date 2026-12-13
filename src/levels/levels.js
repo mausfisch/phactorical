@@ -2,13 +2,14 @@
 import ch1 from './ch1.js';
 import ch2 from './ch2.js';
 import ch3 from './ch3.js';
+import ch4 from './ch4.js';
 import sandbox from './sandbox.js';
 import { resetLevelState, emptySim, setTile } from '../state.js';
 import { makeTile } from '../components.js';
 import { onLevelLoaded } from './progression.js';
 
 /** Уровни по порядку; null — глава ещё не готова (её заполнит своё ТЗ). */
-export const LEVELS = [ch1, ch2, ch3];
+export const LEVELS = [ch1, ch2, ch3, ch4];
 
 const TERRAIN = { '.': 'ground', '~': 'river', o: 'ore', '#': 'rock', D: 'dock', S: 'ground', C: 'dock', c: 'cu', b: 'al', k: 'coalbed' }; // c, b, k — TZ-B9
 const PREPLACED = { S: 'storage', C: 'coaldock' };

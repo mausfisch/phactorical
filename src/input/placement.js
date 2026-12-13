@@ -24,13 +24,17 @@ export function canPlace(state, type, x, y, rot) {
   if (getTile(state, x, y)) return { ok: false, reason: 'Клетка занята' };
   const terrain = getTerrain(state, x, y);
   if (terrain === 'rock') return { ok: false, reason: 'Здесь скала' };
-  // медь, бокситы, угольный пласт (TZ-B9) — для установки это «руда»
-  const kind = terrain === 'cu' || terrain === 'al' || terrain === 'coalbed' ? 'ore' : terrain;
+  const kind = terrainKind(terrain);
   if (!def.placeOn.includes(kind)) {
     const need = def.placeOn.find((t) => NEEDS[t]);
     return { ok: false, reason: need && def.placeOn.length === 1 ? NEEDS[need] : `${def.name} ставится только на ${whereList(def.placeOn)}` };
   }
   return { ok: true, reason: '' };
+}
+
+/** Медь, бокситы, угольный пласт (TZ-B9) — для установки это «руда». */
+export function terrainKind(terrain) {
+  return terrain === 'cu' || terrain === 'al' || terrain === 'coalbed' ? 'ore' : terrain;
 }
 
 /** Ставит компонент; при отказе пушит place_denied. */

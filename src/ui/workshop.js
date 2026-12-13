@@ -27,6 +27,9 @@ function el(tag, cls, text) {
 /** Клетки, которые показывает мастерская: машина целиком или одна деталь. */
 export function workshopTiles(state, x, y) {
   const k = key(x, y);
+  // ТЭЦ (TZ-B9) показывается собранной: турбина, котёл, турбогенератор, градирня
+  const tpp = state.sim && state.sim.tpp ? state.sim.tpp.find((p) => [p.turbine, p.boiler, p.gen, p.tower].includes(k)) : null;
+  if (tpp) return [tpp.turbine, tpp.boiler, tpp.gen, tpp.tower].filter(Boolean).map((kk) => parseKey(kk));
   const m = machineOf(state, k);
   const keys = m && m.tiles && m.tiles.length ? [...new Set([...(m.tiles || []), m.conv].filter(Boolean))] : [k];
   return keys.map((kk) => parseKey(kk));
@@ -90,7 +93,9 @@ function build(state) {
   back.addEventListener('click', () => closeWorkshop(state));
   const m = machineOf(state, key(ws.x, ws.y));
   const n = m && m.tiles ? new Set([...m.tiles, m.conv].filter(Boolean)).size : 1;
-  head.append(back, el('h1', 'ws-title', n > 1 ? `${def.name}: станок из ${n} модулей` : def.name), el('p', 'ws-desc', def.desc || ''));
+  const tppN = workshopTiles(state, ws.x, ws.y).length;
+  const title = def.id && def.id.startsWith('tpp_') && tppN > 1 ? `ТЭЦ: ${tppN} блока из 4` : n > 1 ? `${def.name}: станок из ${n} модулей` : def.name;
+  head.append(back, el('h1', 'ws-title', title), el('p', 'ws-desc', def.desc || ''));
   root.append(head);
   root.append(el('div', 'ws-hint', 'Тяни, чтобы повернуть. Колесо — ближе или дальше.'));
   const dial = el('div', 'ws-dial');
@@ -200,6 +205,20 @@ function statRows(state, cells) {
   const ws = state.ui.workshop;
   const r = state.sim && state.sim.tiles ? state.sim.tiles[key(ws.x, ws.y)] || state.sim.tiles[k] : null;
   if (!r) return out;
+  const W = (v) => (Math.abs(v) >= 1e6 ? fmt(v / 1e6, 'МВт') : Math.abs(v) >= 1e3 ? fmt(v / 1e3, 'кВт') : fmt(v, 'Вт'));
+  const T = r.info && r.info.tpp;
+  if (T) {
+    // ТЭЦ (TZ-B9): уголь → тепло → ток
+    out.push(['Уголь', fmt(T.coal, 'кг/с')], ['Тепло котла', W(T.Pth)], ['КПД цикла', `${Math.round(T.eta * 100)} %`], ['Ток в сеть', W(T.Pe)]);
+    return out;
+  }
+  if (r.info && r.info.ops != null && r.info.recipe) {
+    out.push(['Операций', `${fmt(r.info.ops * 60, '')} в мин`], ['Предел', `${fmt((r.info.capacity || 0) * 60, '')} в мин`]);
+    if (r.info.grid) out.push(['Сеть', `${W(r.info.grid.supply)}`], ['Доля k', `${Math.round(r.info.grid.k * 100)} %`]);
+    else out.push(['ω', fmt(r.omega || 0, 'рад/с')]);
+    return out;
+  }
+  if (r.info && r.info.Pe != null) out.push(['Ток в сеть', W(r.info.Pe)]);
   out.push(['ω', fmt(r.omega || 0, 'рад/с')]);
   if (r.torque != null) out.push(['Момент', fmt(Math.abs(r.torque || 0), 'Н·м')]);
   out.push(['Мощность', fmt(Math.abs(r.power || 0), 'Вт')]);

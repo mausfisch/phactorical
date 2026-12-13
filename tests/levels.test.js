@@ -1,3 +1,4 @@
+import { terrainKind } from '../src/input/placement.js';
 import { test, eq, ok } from './lib.js';
 import { createState, getTile } from '../src/state.js';
 import { COMPONENTS } from '../src/components.js';
@@ -36,7 +37,7 @@ test('levels: эталоны из палитры и на допустимом р
     const pm = parseMap(level.map);
     for (const t of [...level.solution, ...level.naive]) {
       ok(level.palette.includes(t.type), `${level.id}: ${t.type} не в палитре`);
-      ok(COMPONENTS[t.type].placeOn.includes(pm.terrain[t.y * pm.w + t.x]), `${level.id}: ${t.type} на ${pm.terrain[t.y * pm.w + t.x]}`);
+      ok(COMPONENTS[t.type].placeOn.includes(terrainKind(pm.terrain[t.y * pm.w + t.x])), `${level.id}: ${t.type} на ${pm.terrain[t.y * pm.w + t.x]}`);
       ok(!pm.preplaced.some((p) => p.x === t.x && p.y === t.y), `${level.id}: ${t.type} на занятой клетке`);
     }
     ok(level.solution.length > 0 && level.naive.length > 0, `${level.id}: нет эталонов`);
@@ -128,4 +129,7 @@ test('баланс главы 1: эталон проходит, наивное �
 test('баланс главы 2: эталон проходит, наивное — нет', () => {
   ok(run('ch2', getLevel('ch2').solution, 12).goals[0].done);
   ok(!run('ch2', getLevel('ch2').naive, 12).goals[0].done);
+  // TZ-B9: «Завод» — ТЭЦ без градирни не даёт тока, эталон берёт цель
+  ok(run('ch4', getLevel('ch4').solution, 12).goals[0].done);
+  ok(!run('ch4', getLevel('ch4').naive, 12).goals[0].done);
 });

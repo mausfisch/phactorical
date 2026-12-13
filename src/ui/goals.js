@@ -3,7 +3,7 @@ import { fmt, fmtPerMin } from '../fmt.js';
 
 /** Строки текущего значения, цели и таймера удержания. */
 export function formatGoal(g) {
-  const f = (x) => (g.item === 'parts' ? fmtPerMin(x, 'дет/мин') : fmt(x, 'кг/с'));
+  const f = (x) => (g.item === 'parts' ? fmtPerMin(x, 'дет/мин') : g.unit === 'г/мин' ? fmt(x * 60000, 'г/мин') : fmt(x, 'кг/с'));
   return { current: f(g.current || 0), target: f(g.target), held: `${Math.floor(g.held || 0)} / ${g.hold} с` };
 }
 
