@@ -233,15 +233,23 @@ function electricInfo(r, t, k, power, tpps) {
     if (t.type === 'lamp') r.info.lit = 0;
   }
   if (TPP_TYPES.has(t.type)) {
-    const p = tpps.find((q) => q.turbine === k || q.boiler === k || q.gen === k || q.tower === k);
+    const linked = tpps.filter((q) => q.turbine === k || q.boiler === k || q.gen === k || q.tower === k);
+    const running = linked.filter((q) => q.ok);
+    const p = running[0] || linked[0];
     if (!p) {
       r.status = 'tpp_incomplete';
       r.info.tppMissing = ['турбина рядом'];
       return;
     }
-    r.info.tpp = { Pth: p.Pth, eta: p.eta, Pe: p.Pe, coal: p.coal, missing: p.missing };
+    r.info.tpp = {
+      Pth: running.reduce((sum, q) => sum + q.Pth, 0),
+      eta: p.eta,
+      Pe: running.reduce((sum, q) => sum + q.Pe, 0),
+      coal: running.reduce((sum, q) => sum + q.coal, 0),
+      missing: p.missing,
+    };
     if (!p.ok) r.status = 'tpp_incomplete';
-    else if (p.coal <= 0) r.status = 'starved';
+    else if (r.info.tpp.coal <= 0) r.status = 'starved';
     else r.status = 'ok';
     // турбина и ротор крутятся для глаза (3000 об/мин не нарисовать — берём «видимые» 8 рад/с)
     if ((t.type === 'tpp_turbine' || t.type === 'tpp_gen') && p.ok && p.coal > 0) r.omega = 8;

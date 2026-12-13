@@ -128,3 +128,20 @@ test('завод: ТЭЦ без градирни не работает и гов
   ok(t.info.tpp.missing.includes('градирня сбоку'));
   eq(r.tiles['4,1'].status, 'no_power');
 });
+
+test('завод: две турбины делят топливо общего котла; неполная турбина его не расходует', () => {
+  const s = mk(['.....D....', '..........', '..........'], [
+    ['coaldock', 5, 0, 1], ['tpp_boiler', 5, 1, 0],
+    ['tpp_turbine', 4, 1, 2], ['tpp_gen', 3, 1], ['tpp_tower', 4, 2],
+    ['tpp_turbine', 6, 1, 0], ['tpp_gen', 7, 1], ['tpp_tower', 6, 2],
+  ]);
+  const expected = tppPower(C.COALDOCK_RATE);
+  const shared = solve(s);
+  for (const key of ['3,1', '7,1']) close(shared.tiles[key].info.Pe, expected / 2, 1e-9);
+  close(shared.tiles['5,1'].info.tpp.coal, C.COALDOCK_RATE, 1e-9);
+  close(shared.tiles['5,1'].info.tpp.Pe, expected, 1e-9);
+  setTile(s, 4, 2, null);
+  const single = solve(s);
+  eq(single.tiles['4,1'].status, 'tpp_incomplete');
+  close(single.tiles['7,1'].info.Pe, expected, 1e-9);
+});

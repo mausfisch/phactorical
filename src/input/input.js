@@ -20,8 +20,10 @@ import { begin, commit, flush, undo, redo } from '../edit/history.js';
 import { copyRegion, rotateClip, canPaste, paste, removeArea, pasteOrigin } from '../edit/selection.js';
 import { togglePanel } from '../ui/panels.js';
 import { openWorkshop, closeWorkshop } from '../ui/workshop.js';
+import { isModalOpen } from '../ui/modals.js';
 
 const LINE_TYPES = new Set(['shaft', 'belt', 'pole']); // опоры ЛЭП тянутся через пролёт C.POLE_SPAN
+const LAB_KEYS = new Set(['KeyF', 'KeyL', 'KeyM', 'KeyP', 'Space']); // лаборатория Codex: какие клавиши работают на стенде
 const PAN_SPEED = 600; // px/с
 const PAN_KEYS = {
   KeyW: [0, 1], ArrowUp: [0, 1],
@@ -61,7 +63,7 @@ function hitOf(ev) {
 }
 
 function active() {
-  return !!(stateRef && stateRef.scene === 'level' && stateRef.level);
+  return !!(stateRef && stateRef.scene === 'level' && stateRef.level && !isModalOpen());
 }
 
 /** Начать перетаскивание карты. */
@@ -86,6 +88,10 @@ function releasePan(state) {
 const builtin = {
   priority: 0,
   down(ev, state, hit) {
+    if (state.level.lab) {
+      if (ev.button === 0 || ev.button === 1) startPan(state, ev);
+      return true;
+    }
     if (ev.button === 1) {
       startPan(state, ev);
       return true;
@@ -228,6 +234,10 @@ function dispatch(kind, ev) {
 }
 
 function onKeyDown(ev) {
+  if (isModalOpen()) {
+    held.clear();
+    return;
+  }
   // мастерская (TZ-A13): пока открыта, игра клавиш не слышит; Esc и E закрывают
   const S = stateRef;
   // диалог Кассандры (TZ-A22): Пробел и Enter листают, Esc закрывает; игра клавиш не слышит
@@ -246,7 +256,7 @@ function onKeyDown(ev) {
     if (ev.code === 'Escape' || ev.code === 'KeyE') closeWorkshop(S);
     return;
   }
-  if (ev.code === 'KeyE' && active() && S && S.selected && !(ev.target && /INPUT|TEXTAREA/.test(ev.target.tagName))) {
+  if (ev.code === 'KeyE' && active() && S.selected && !S.level.lab && !(ev.target && /INPUT|TEXTAREA/.test(ev.target.tagName))) {
     openWorkshop(S, S.selected.x, S.selected.y);
     return;
   }
@@ -254,6 +264,7 @@ function onKeyDown(ev) {
   const tag = ev.target && ev.target.tagName;
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
   const s = stateRef;
+  if (s.level.lab && !PAN_KEYS[ev.code] && !LAB_KEYS.has(ev.code)) return;
   if ((ev.ctrlKey || ev.metaKey) && editKey(ev, s)) {
     ev.preventDefault();
     return;
@@ -307,6 +318,7 @@ function onKeyDown(ev) {
       s.settings.lighting = s.settings.lighting === false;
       break;
     case 'Space':
+      if (tag === 'BUTTON' || tag === 'SUMMARY') break;
       s.paused = !s.paused;
       ev.preventDefault();
       break;
@@ -508,13 +520,14 @@ export function initInput(canvas, state) {
     if (canvas.releasePointerCapture) canvas.releasePointerCapture(ev.pointerId);
     dispatch('up', ev);
   });
+  canvas.addEventListener('pointercancel', (ev) => dispatch('up', ev));
   canvas.addEventListener('pointerleave', () => {
     if (stateRef) stateRef.hover = null;
   });
   canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
   canvas.addEventListener('dblclick', () => {
     const s = stateRef;
-    if (s && s.scene === 'level' && s.selected && !s.tool && getTile(s, s.selected.x, s.selected.y)) openWorkshop(s, s.selected.x, s.selected.y);
+    if (active() && !s.level.lab && s.selected && !s.tool && getTile(s, s.selected.x, s.selected.y)) openWorkshop(s, s.selected.x, s.selected.y);
   });
   canvas.addEventListener('wheel', (ev) => {
     if (!active()) return;
@@ -531,6 +544,7 @@ export function initInput(canvas, state) {
   });
   window.addEventListener('blur', () => { if (stateRef && stateRef.ui) stateRef.ui.altView = false; });
   window.addEventListener('blur', () => held.clear());
+  window.addEventListener('resize', () => { fittedGrid = null; });
 }
 
 /** Каждый кадр: панорама с клавиш, вписывание нового уровня, палитра. */
@@ -539,6 +553,7 @@ export function update(state) {
   const dt = lastT ? Math.min(0.1, (now - lastT) / 1000) : 0;
   lastT = now;
   flush(state); // всё, что изменилось за кадр, — одно действие истории
+  if (isModalOpen()) held.clear();
   if (state.scene === 'level' && state.level && canvasRef) {
     const { W, H } = screenSize();
     if (fittedGrid !== state.grid) {

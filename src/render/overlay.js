@@ -7,13 +7,13 @@ import { getAnchors } from './drawComponents.js';
 import { animOf } from './anim.js';
 import { addPointerHandler } from '../input/input.js';
 import { getTile, key } from '../state.js';
-import { defaultParams, COMPONENTS, itemPorts } from '../components.js';
+import { defaultParams, COMPONENTS, itemPorts, mechPorts } from '../components.js';
 import { statusInfo, glyphImage, itemIcon, icon as uiIcon } from '../ui/icons.js';
 import { rateText, flowFor } from '../ui/plate.js';
 import { fmt, fmtPerMin } from '../fmt.js';
 import { C } from '../physics.js';
 import { ecoOn, ecoOf, plots, tokens, PLOT_W, PLOT_H } from '../sandboxEco.js';
-import { DIRS } from '../dirs.js';
+import { DIRS, opposite } from '../dirs.js';
 
 const TAU = Math.PI * 2;
 // Шрифт подписей на холсте — тот же, что у интерфейса (docs/DESIGN.md §2.4).
@@ -36,7 +36,7 @@ export function initOverlay(state) {
   addPointerHandler({
     priority: 10,
     down(ev, st, hit) {
-      if (ev.button !== 0 || !lever) return false;
+      if (ev.button !== 0 || !lever || st.level.lab) return false;
       if (Math.hypot(hit.sx - lever.tipX, hit.sy - lever.tipY) > 13) return false;
       dragging = { x: lever.x, y: lever.y };
       return true;
@@ -248,7 +248,7 @@ function leverInset(ctx, state, view, O, tile, x, y, res) {
   ctx.fillText(`α = ${p.alphaDeg}°`, cx, cy + 30);
   const M = C.F_WORKER * p.R * Math.sin(a);
   ctx.restore();
-  pill(ctx, cx, cy + R0 + 14, `M = F⊥·R = ${fmt(M, 'Н·м')}`, O);
+  pill(ctx, cx, cy + R0 + 14, `M = F·R·sin α = ${fmt(M, 'Н·м')}`, O);
   lever = { hx, hy, tipX, tipY, x, y };
 }
 
@@ -362,6 +362,49 @@ function hoverLabel(ctx, state, view, O) {
     const top = scr(view, getAnchors(tile, p.x, p.y, res, animOf(state, k)).top);
     pill(ctx, top.sx, top.sy - 40, `ω ${fmt(res.omega, 'рад/с')}   P ${fmt(res.power, 'Вт')}`, O);
   }
+}
+
+function drawPorts(ctx, state, view, O, tile, x, y) {
+  const items = itemPorts(tile);
+  const ports = [
+    ...mechPorts(tile).map(({ dir }) => ({ dir, kind: 'shaft' })),
+    ...items.in.map((dir) => ({ dir, kind: 'in' })),
+  ];
+  if (items.out !== null) ports.push({ dir: items.out, kind: 'out' });
+  ctx.save();
+  for (const { dir, kind } of ports) {
+    const d = DIRS[dir];
+    const other = getTile(state, x + d.dx, y + d.dy);
+    const back = opposite(dir);
+    const cargo = kind !== 'shaft';
+    let connected = false;
+    if (other) {
+      if (!cargo) connected = mechPorts(other).some((port) => port.dir === back);
+      else {
+        const otherItems = itemPorts(other);
+        connected = kind === 'in' ? otherItems.out === back : otherItems.in.includes(back);
+      }
+    }
+    const p = view.toScreen(x + 0.5 + d.dx * 0.47, y + 0.5 + d.dy * 0.47, cargo ? 0.04 : 0.54);
+    const r = cargo ? 4 : 5;
+    ctx.fillStyle = connected ? (cargo ? O.velocity : O.power) : O.label;
+    ctx.strokeStyle = O.text;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    if (cargo) ctx.rect(p.sx - r, p.sy - r, 2 * r, 2 * r);
+    else ctx.arc(p.sx, p.sy, r, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    if (!connected) {
+      ctx.beginPath();
+      ctx.moveTo(p.sx - 2, p.sy - 2);
+      ctx.lineTo(p.sx + 2, p.sy + 2);
+      ctx.moveTo(p.sx + 2, p.sy - 2);
+      ctx.lineTo(p.sx - 2, p.sy + 2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
 
 function forEachTile(state, fn) {
@@ -560,6 +603,7 @@ export function draw(ctx, state, view) {
   const sel = state.selected;
   const tile = sel && getTile(state, sel.x, sel.y);
   if (tile) {
+    if (state.physicsView) drawPorts(ctx, state, view, O, tile, sel.x, sel.y);
     const res = state.sim.tiles[key(sel.x, sel.y)];
     if (tile.type === 'crank') leverInset(ctx, state, view, O, tile, sel.x, sel.y, res);
     else if (tile.type === 'hoist') hoistInset(ctx, state, view, O, tile, sel.x, sel.y, res);

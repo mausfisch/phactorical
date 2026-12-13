@@ -202,6 +202,7 @@ let lastRows = '';
 export function updateHud(state) {
   if (!btns) return;
   setIcon(btns.pause, state.paused ? 'play' : 'pause');
+  btns.pause.setAttribute('aria-label', state.paused ? 'Продолжить' : 'Пауза');
   btns.x1.classList.toggle('on', state.speed === 1);
   btns.x2.classList.toggle('on', state.speed === 2);
   btns.x4.classList.toggle('on', state.speed === 4);

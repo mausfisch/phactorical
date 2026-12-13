@@ -86,3 +86,8 @@ input.switch::after { border-radius: 1px !important; }
 .mk-row button:disabled { background: rgba(255,255,255,.08); color: var(--t3, #8a86a0); cursor: default; }
 .mk-ok { color: var(--mint, #6ee7d8); }
 .mk-fig img { width: 30px; height: 46px; object-fit: contain; image-rendering: pixelated; }
+
+/* ── лаборатория Codex (css/jam.css): те же острые углы ── */
+.lab-panel { border-radius: 0 !important; outline: 1px solid var(--edge); outline-offset: -1px;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+.lab-btn, .lab-control, .lab-control select, .jam-model, .jam-tile-tools button { border-radius: 2px !important; }

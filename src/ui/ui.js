@@ -108,9 +108,12 @@ export function update(state) {
   const dt = lastNow ? Math.min(0.1, (now - lastNow) / 1000) : 0;
   lastNow = now;
   const show = state.scene === 'level' && !!state.level;
+  const lab = show && state.level.lab;
   for (const id of IDS) {
     const e = document.getElementById(id);
-    if (e && id !== 'inspector') e.style.display = show ? '' : 'none';
+    if (!e) continue;
+    if (lab && id !== 'hud') e.style.display = 'none';
+    else if (id !== 'inspector') e.style.display = show ? '' : 'none';
   }
   updateSettings(state);
   updateKeysHelp(state);
@@ -128,6 +131,7 @@ export function update(state) {
   updateMascot(state, !state.ui.workshop); // до ленты: реакции на события этого кадра
   updateToasts(state); // переводит события кадра в ленту
   updateHud(state);
+  if (lab) return;
   updateGoals(state);
   updateInspector(state);
   updateEvents(state, !state.ui.workshop);

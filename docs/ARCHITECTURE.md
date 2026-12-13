@@ -71,6 +71,7 @@ TZ-00 создаёт **все** файлы из списка (часть — з�
 | levels/sandbox.js, src/edit/*, ui/blueprintsPanel.js, ui/statsPanel.js, tests/edit.test.js; правки input/*, palette.js, inspector.js (карточка машины), css/ui.css | **A8** | A4 (пункт меню) |
 | sim/stress.js, tests/stress.test.js, render/models/clutch.js, render/models/opart/clutch.js; правки physics.js, materials.js, formulas.js, components.js (муфта, порты сломанных), sim/sim.js, sim/mech.js (заклинивание, КПД горячих), ui/inspector.js (loadRows, ремонт) | **B8** | A3 (события), A7 (хуки) |
 | src/perf.js, ui/perfOverlay.js, tools/bench.mjs, tools/stress-map.mjs, tests/perf.test.js; правки render/* и sim/* только ради скорости, без изменения результатов | **A9** | — |
+| src/levels/labs.js, campaignHelp.js, src/ui/lab.js, campaignHelp.js, css/jam.css, tests/jam*.test.js, docs/JAM_DEMO.md; согласованные интеграции в levelScene, menuScene, rocketScene, levels, progression, input, modals, goals, inspector, overlay, factory, sim и их тесты, index.html, README и ITCH_PAGE | **TZ-JAM** | — |
 
 ### 3.1. Фаза 2 (с 13.12)
 

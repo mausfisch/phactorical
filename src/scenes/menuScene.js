@@ -6,7 +6,7 @@ import { TRACKS } from '../assets/music/index.js';
 import { streamSegments, gearOutline } from '../render/menuArt.js';
 import * as post from '../render/post.js';
 import { setScene } from './sceneManager.js';
-import { LEVELS } from '../levels/levels.js';
+import { getLevel, LEVELS } from '../levels/levels.js';
 import { loadProgress, saveProgress, isUnlocked, levelOrder } from '../save.js';
 import { getTheme } from '../render/theme.js';
 import { paintGrain } from '../render/grain.js';
@@ -27,6 +27,13 @@ function params() {
 }
 
 const unlockAll = () => params().get('unlockall') === '1';
+
+/** Проверенный идентификатор уровня из ссылки, либо null для меню. */
+export function linkedLevel(query) {
+  if (query.get('demo') === '1') return 'lab-mine';
+  const id = query.get('level');
+  return id === 'rocket' || getLevel(id) ? id : null;
+}
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -72,6 +79,7 @@ function build(state) {
     return b;
   };
   btn('Играть', 'primary', () => go(state, nextChapter(state, order)));
+  btn('Лаборатория', '', () => go(state, 'lab-mine')); // опыты Codex: ворот и редуктор
   btn('Главы', view === 'chapters' ? 'on' : '', () => { view = view === 'chapters' ? 'main' : 'chapters'; build(state); });
   const sb = btn('Песочница', '', () => setScene(state, 'level', 'sandbox'));
   if (!isUnlocked(state.progress, 'sandbox', order, unlockAll())) {
@@ -135,13 +143,14 @@ function build(state) {
 export function enter(state) {
   if (!urlHandled) {
     urlHandled = true;
-    const id = params().get('level');
+    const id = linkedLevel(params());
     if (id) {
       go(state, id);
       return;
     }
   }
   if (typeof document === 'undefined') return;
+  syncTheme(state);
   state.progress = state.progress && state.progress.completed ? state.progress : loadProgress();
   // интерфейс уровня в меню не нужен
   for (const id of ['hud', 'goals', 'inspector', 'palette', 'toasts', 'blueprints', 'stats']) {

@@ -7,6 +7,9 @@ import { drawIcon } from '../render/drawComponents.js';
 import { formulaById, FORMULAS } from '../formulas.js';
 
 let keyHandler = null;
+let activeCard = null;
+let returnFocus = null;
+let blocked = [];
 
 function el(tag, cls, html) {
   const e = document.createElement(tag);
@@ -29,26 +32,48 @@ export function hideAll() {
     window.removeEventListener('keydown', keyHandler, true);
     keyHandler = null;
   }
+  activeCard = null;
+  for (const element of blocked) element.inert = false;
+  blocked = [];
+  if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+  returnFocus = null;
+}
+
+/** Открыт ли блокирующий игровой ввод диалог. */
+export function isModalOpen() {
+  return activeCard !== null;
 }
 
 /** Открыть окно: затемнение + карточка; Enter нажимает главную кнопку. */
 function open(card, primary) {
   hideAll();
   const root = document.getElementById('modals');
+  activeCard = card;
+  returnFocus = document.activeElement;
+  blocked = [document.getElementById('game'), ...root.parentElement.children]
+    .filter((element) => element && element !== root && !element.inert);
+  for (const element of blocked) element.inert = true;
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  const title = card.querySelector('h2');
+  if (title) {
+    title.id = 'game-dialog-title';
+    card.setAttribute('aria-labelledby', title.id);
+  }
   const back = el('div', 'modal-back');
   back.append(card);
   root.append(back);
   requestAnimationFrame(() => back.classList.add('in'));
   if (primary) {
     keyHandler = (e) => {
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' && !card.contains(document.activeElement)) {
         e.preventDefault();
         e.stopPropagation();
         primary.click();
       }
     };
     window.addEventListener('keydown', keyHandler, true);
-    setTimeout(() => primary.focus(), 0);
+    primary.focus({ preventScroll: true });
   }
 }
 
@@ -73,7 +98,7 @@ function icon(type) {
 }
 
 /** Карточка перед главой. */
-export function showIntro(level, onStart) {
+export function showIntro(level, onStart, onStarter) {
   if (typeof document === 'undefined' || !level) {
     if (onStart) onStart();
     return;
@@ -122,6 +147,7 @@ export function showIntro(level, onStart) {
   const start = button('Начать', 'primary', onStart);
   const acts = el('div', 'modal-actions');
   acts.append(start);
+  if (onStarter) acts.append(button('Настроить готовую схему', '', onStarter));
   card.append(acts);
   open(card, start);
 }
@@ -162,13 +188,18 @@ export function showWin(level, stats, onNext, onStay) {
 }
 
 /** Финальные титры. */
-export function showEnding(onMenu) {
+export function showEnding(onMenu, { demo = false } = {}) {
   if (typeof document === 'undefined') return;
   const card = el('div', 'modal-card ending');
-  card.append(txt('div', 'modal-kicker', 'Финал'), txt('h2', 'modal-title', 'Ты прошёл путь от рычага до орбиты'));
-  card.append(txt('p', 'modal-text', 'Каждая из этих формул работала у тебя на заводе:'));
+  const title = demo ? 'Лаборатория завершена' : 'Ты прошёл путь от рычага до орбиты';
+  card.append(txt('div', 'modal-kicker', 'Финал'), txt('h2', 'modal-title', title));
+  const summary = demo
+    ? 'Подъёмник заработал, передачу настроили, ракета набрала нужный запас скорости. В кампании тебя ждут паровая машина и собственный завод.'
+    : 'Каждая из этих формул работала у тебя на заводе:';
+  card.append(txt('p', 'modal-text', summary));
   const list = el('div', 'modal-formulas');
-  for (const f of FORMULAS) {
+  const formulas = demo ? ['lever', 'gear_ratio', 'tsiolkovsky'].map(formulaById) : FORMULAS;
+  for (const f of formulas) {
     const r = el('div', 'modal-formula');
     r.append(txt('span', 'modal-formula-title', f.title), el('span', 'modal-formula-html math', f.html));
     list.append(r);

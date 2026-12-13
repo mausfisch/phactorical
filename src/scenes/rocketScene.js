@@ -116,10 +116,11 @@ function unlock(state, id) {
   state.events.push({ type: 'formula_unlocked', id });
 }
 
-export function enter(state) {
+export function enter(state, options) {
   S.stages = DEFAULT_STAGES();
   S.flight = null;
   S.time = 0;
+  S.demo = options?.demo === true;
   unlock(state, 'tsiolkovsky');
   if (typeof document === 'undefined') return;
   hideAll();
@@ -338,13 +339,13 @@ function finishFlight(state) {
   const { plan } = F;
   if (plan.ok) {
     state.events.push({ type: 'orbit' });
-    markCompleted(state, 'rocket');
+    if (!S.demo) markCompleted(state, 'rocket');
     if (S.els) S.els.result.textContent = `Орбита! Запас Δv ${int(plan.dv - C.ROCKET.DV_TARGET)} м/с.`;
   } else {
     state.events.push({ type: 'crash' });
     const msg = [`Не хватило Δv: ${int(plan.dv)} м/с из ${int(C.ROCKET.DV_TARGET)}.`];
     if (F.stages.length === 1) {
-      msg.push('Одна ступень не выйдет на орбиту при любом топливе: пустые баки слишком тяжёлые. Раздели топливо на ступени.');
+      msg.push('С доступными двигателями и баками одной ступени не хватает Δv. Сбрось отработавшие баки по пути: добавь верхнюю ступень.');
       unlock(state, 'staging');
     }
     if (S.els) {
@@ -393,7 +394,7 @@ export function update(state, dt) {
       F.endT += dt;
       if (F.endT >= 3) {
         F.ended = true;
-        showEnding(() => setScene(state, 'menu'));
+        showEnding(() => setScene(state, 'menu'), { demo: S.demo });
       }
     }
   }

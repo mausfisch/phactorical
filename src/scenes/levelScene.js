@@ -8,7 +8,9 @@ import * as ui from '../ui/ui.js';
 import * as effects from '../render/effects.js';
 import * as audio from '../audio/audio.js';
 import * as renderer from '../render/renderer.js';
-import { showIntro, showWin } from '../ui/modals.js';
+import { hideAll, showIntro, showWin } from '../ui/modals.js';
+import { enterLab, exitLab } from '../ui/lab.js';
+import { closeWorkshop, isOpen as isWorkshopOpen } from '../ui/workshop.js';
 import { syncSteps, openDialog } from '../ui/tutorial.js';
 import { hideMinimap } from '../ui/minimap.js';
 import { markCompleted } from '../save.js';
@@ -19,6 +21,10 @@ let winShown = false;
 export function enter(state, levelId) {
   winShown = false;
   loadLevel(state, levelId);
+  if (state.level.lab) {
+    enterLab(state);
+    return;
+  }
   state.paused = true;
   showIntro(state.level, () => {
     state.paused = false;
@@ -32,6 +38,9 @@ export function enter(state, levelId) {
 
 export function exit(state) {
   hideMinimap(); // миникарта живёт в DOM — на космодроме и в меню её быть не должно
+  hideAll();
+  if (state.level && state.level.lab) exitLab(state); // лаборатория Codex
+  if (isWorkshopOpen(state)) closeWorkshop(state);
 }
 
 export function update(state, dt) {

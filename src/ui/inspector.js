@@ -262,17 +262,23 @@ export function buildParams(container, tile, state, x, y) {
       row.append(seg);
       controls.push(() => {
         const cur = (tile.params || {})[k] ?? pd.default;
-        btns.forEach((b, i) => b.classList.toggle('on', pd.options[i] === cur));
+        btns.forEach((b, i) => {
+          const active = pd.options[i] === cur;
+          b.classList.toggle('on', active);
+          if (b.getAttribute('aria-pressed') !== String(active)) b.setAttribute('aria-pressed', String(active));
+        });
         val.textContent = pd.unit ? `${cur} ${pd.unit}` : '';
       });
     } else {
       const input = el('input', 'insp-range');
       input.type = 'range';
+      input.setAttribute('aria-label', pd.label);
       input.min = pd.min; input.max = pd.max; input.step = pd.step;
       input.value = params[k];
       let dragging = false;
       input.addEventListener('pointerdown', () => { dragging = true; });
       input.addEventListener('pointerup', () => { dragging = false; });
+      input.addEventListener('pointercancel', () => { dragging = false; });
       input.addEventListener('input', () => set(Number(input.value)));
       row.append(input);
       controls.push(() => {

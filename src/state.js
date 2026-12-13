@@ -91,4 +91,8 @@ export function resetLevelState(state) {
   state.time = 0;
   state.paused = false;
   state.ui = {};
+  state.history = null; // действия отмены относятся к сетке, на которой они сделаны
+  state.editSel = null;
+  state.paste = null;
+  state.blueprintDraft = null;
 }
