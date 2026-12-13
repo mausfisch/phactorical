@@ -70,9 +70,10 @@ function axes(pBar) {
 }
 
 function draw(ctx, view, tile, res, phase) {
-  const { pBar, cutoff } = paramsOf(tile);
+  const { pBar: valve, cutoff } = paramsOf(tile);
+  const pBar = Number.isFinite(res?.info?.pBoiler) ? res.info.pBoiler : valve;
   const pts = pvCycle(pBar, cutoff);
-  const a = axes(pBar);
+  const a = axes(Math.max(valve, pBar));
   const col = view.colors;
   ctx.clearRect(0, 0, W_PX, H_PX);
 
@@ -90,7 +91,7 @@ function draw(ctx, view, tile, res, phase) {
   }
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
-  for (let b = 0; b <= pBar + 1; b++) {
+  for (let b = 0; b <= a.pMax / 1e5; b++) {
     const y = Math.round(a.y(b * 1e5)) + 0.5;
     ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(W_PX - PAD.r, y); ctx.stroke();
     ctx.fillText(String(b), PAD.l - 5, y);
@@ -222,7 +223,7 @@ export const steamPanel = {
     const summary = document.createElement('summary');
     summary.textContent = 'Что считает модель';
     const text = document.createElement('p');
-    text.textContent = 'Давление показано в абсолютных барах. После отсечки пар расширяется по приближению pV = const. Предел Карно — верхняя граница КПД для заданных температур.';
+    text.textContent = 'Давление показано в абсолютных барах. Петля строится по текущему давлению котла. После отсечки пар расширяется по приближению pV = const. Предел Карно — верхняя граница КПД для заданных температур.';
     model.append(summary, text);
     wrap.append(title, canvas, eta.row, car.row, coal, model);
     el.append(wrap);
