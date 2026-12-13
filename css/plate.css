@@ -370,3 +370,4 @@ sub { font: 600 9.5px var(--font-ui); color: var(--t3); margin-left: 1px; vertic
 .mm { position: fixed; left: 16px; bottom: 16px; z-index: 20; padding: 6px; border-radius: 16px;
   background: rgba(16, 14, 28, 0.72); backdrop-filter: blur(12px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
 .mm canvas { display: block; cursor: pointer; }
+.cs-sprite.mirror { transform: scaleX(-1); }

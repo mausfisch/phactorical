@@ -54,7 +54,7 @@ let sig = '';
 let lastDraw = 0;
 let drag = false;
 
-const visible = (state) => state.scene === 'level' && !!state.level && !(state.settings && state.settings.minimap === false) && !state.ui.workshop;
+const visible = (state) => state.scene === 'level' && !!state.level && !(state.settings && state.settings.minimap === false) && !state.ui.workshop && !state.ui.dialog; // в диалоге — не поверх Кассандры
 
 export function initMinimap(state) {
   if (typeof document === 'undefined') return;

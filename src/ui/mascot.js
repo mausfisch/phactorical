@@ -6,7 +6,7 @@ import { syncSteps, pickReaction, unread, openDialog, closeDialog, dialogNext, m
 import { MASCOT } from '../levels/dialogues.js';
 import { icon } from './icons.js';
 import { focusCell } from '../render/camera.js';
-import { READY, PIXEL } from '../assets/mascot/index.js';
+import { READY, PIXEL, MIRROR } from '../assets/mascot/index.js';
 import { tr, getLang } from '../i18n.js';
 
 const CPS = 45; // знаков в секунду
@@ -59,7 +59,7 @@ export function initMascot(state) {
   btn.className = 'hud-btn cs-call';
   btn.dataset.tip = MASCOT.name;
   btn.innerHTML = sprite()
-    ? `<span class="cs-face" style="background:#1d1830 url(${sprite()}) 55% 52% / auto 290% no-repeat"></span><b class="cs-bang">!</b>`
+    ? `<span class="cs-face" style="background:#1d1830 url(${sprite()}) -18px -12px / auto 72px no-repeat;image-rendering:pixelated"></span><b class="cs-bang">!</b>`
     : `<span class="cs-face">${placeholderSvg(0)}</span><b class="cs-bang">!</b>`;
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -103,7 +103,7 @@ function setPortrait(frame) {
   const n = spriteFrames || 1;
   const f = Math.min(frame, n - 1);
   els.portrait.innerHTML = src
-    ? `<span class="cs-sprite${PIXEL ? ' pixel' : ''}" style="background-image:url(${src});background-size:auto 100%;background-position:${n > 1 ? (f * 100) / (n - 1) : 50}% 100%"></span>`
+    ? `<span class="cs-sprite${PIXEL ? ' pixel' : ''}${MIRROR ? ' mirror' : ''}" style="background-image:url(${src});background-size:auto 100%;background-position:${n > 1 ? (f * 100) / (n - 1) : 50}% 100%"></span>`
     : placeholderSvg(frame);
 }
 

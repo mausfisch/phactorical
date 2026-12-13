@@ -1,4 +1,4 @@
-# Рендер Кассандры из модели человека (CATblenton.blend + две пиксельные текстуры) в три четверти.
+# Рендер Кассандры из модели человека (CATblenton.blend + две пиксельные текстуры) в три четверти. Сейчас не используется: в игре спрайтшит Skav (13.12, 22:20).
 # pip install bpy; положить cat.blend, CatHead-PixelArt.png, CatBody-PixelArt.png в /tmp/cat;
 # python3 -I tools/render-cassandra.py -- yaw=35 mode=bust cy=10.3 os=10.4 out=src/assets/mascot/cassandra.png w=600 h=800
 # Голова/тело разделены по высоте грани (t=1.3, шея): в файле Blender 2.71 текстуры висели на гранях, новые версии это не читают.
