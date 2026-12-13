@@ -99,6 +99,9 @@ export function stock(state) {
     const mods = (t.params && t.params.mods) || '';
     for (const m of String(mods).split(',')) for (const [k, n] of Object.entries(UP_CRAFT[m] || {})) out[k] = (out[k] || 0) - toKg(k, n);
   }
+  // проданное за жетоны (13.12) уходит со склада
+  const sold = state.eco && state.level && state.eco.level === state.level.id ? state.eco.sold : null;
+  if (sold) for (const [k, v] of Object.entries(sold)) out[k] = (out[k] || 0) - v;
   return out;
 }
 

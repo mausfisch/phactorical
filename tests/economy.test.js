@@ -1,3 +1,4 @@
+import { ecoOf } from '../src/sandboxEco.js';
 // 13.12: бюджет глав — эталон влезает, перерасход не даёт ставить, снос возвращает деньги.
 import { test, eq, ok } from './lib.js';
 import { createState } from '../src/state.js';
@@ -41,6 +42,7 @@ import { craftShort, stock, START_KIT } from '../src/economy.js';
 test('песочница: стройка из произведённого — набор, расход, нехватка, возврат', () => {
   const s = createState();
   loadLevel(s, 'sandbox');
+  ecoOf(s).plots = ['0,0','1,0','2,0','3,0','0,1','1,1','2,1','3,1','0,2','1,2','2,2','3,2','0,3','1,3','2,3','3,3']; // все участки куплены
   eq(stock(s).ore, START_KIT.ore);
   eq(craftShort(s, 'crank'), null);
   eq(craftShort(s, 'tpp_turbine').item, 'sheet');
@@ -64,6 +66,7 @@ import { sourceChar } from '../src/sim/mech.js';
 test('улучшения в песочнице стоят материалов со склада и возвращаются при снятии', () => {
   const s = createState();
   loadLevel(s, 'sandbox');
+  ecoOf(s).plots = ['0,0','1,0','2,0','3,0','0,1','1,1','2,1','3,1','0,2','1,2','2,2','3,2','0,3','1,3','2,3','3,3']; // все участки куплены
   ok(upCraftShort(s, 'alloy'), 'железа в наборе нет — сталь 40Х не поставить');
   const parts0 = stock(s).parts;
   const t = makeTile('shaft');

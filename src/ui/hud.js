@@ -7,6 +7,8 @@ import { ITEM_NAMES } from '../recipes.js';
 import { itemIcon, icon } from './icons.js';
 import { amountText, rateText } from './plate.js';
 import { levelBudget, moneyLeft, craftMode, stock } from '../economy.js';
+import { ecoOn, tokens } from '../sandboxEco.js';
+import { toggleMarket } from './market.js';
 
 let root = null;
 let btns = null;
@@ -81,6 +83,8 @@ export function hudModel(state) {
     const left = moneyLeft(state);
     budget = { text: String(left), total: b, level: left < 2 ? 'bad' : left < b * 0.15 ? 'warn' : 'ok' };
   }
+  // песочница (13.12): жетоны и рынок
+  if (ecoOn(state)) budget = { text: String(tokens(state)), market: true, level: 'ok' };
   return { power, store, budget };
 }
 
@@ -106,8 +110,11 @@ export function setMenuOpen(state, open) {
   state.ui.menuOpen = !!open;
 }
 
+let stateRefHud = null;
+
 export function initHud(state, hooks = {}) {
   if (typeof document === 'undefined') return;
+  stateRefHud = state;
   root = document.getElementById('hud');
   root.innerHTML = '';
   // «Динамический остров» (TZ-A11): чёрная капсула по центру сверху, внутри — группы
@@ -139,7 +146,7 @@ export function initHud(state, hooks = {}) {
   btns.x2 = mk('×2', 'Скорость ×2', () => { state.speed = 2; });
   btns.x4 = mk('×4', 'Скорость ×4', () => { state.speed = 4; });
   parent = group('hud-stat');
-  btns.money = mk('', 'Бюджет главы', () => {});
+  btns.money = mk('', 'Бюджет главы', () => { if (ecoOn(stateRefHud)) toggleMarket(stateRefHud); });
   btns.money.classList.add('hud-cap');
   btns.power = mk('', 'Мощность всех электросетей', () => {});
   btns.power.classList.add('hud-cap');
@@ -211,7 +218,7 @@ export function updateHud(state) {
     if (m.budget) {
       btns.money.innerHTML = `${icon('coins', 15)}<span>${m.budget.text}</span>`;
       btns.money.dataset.level = m.budget.level;
-      btns.money.dataset.tip = `Бюджет: осталось ${m.budget.text} из ${m.budget.total}. Снос возвращает цену.`;
+      btns.money.dataset.tip = m.budget.market ? 'Жетоны. Щёлкни, чтобы открыть рынок.' : `Бюджет: осталось ${m.budget.text} из ${m.budget.total}. Снос возвращает цену.`;
     }
     btns.power.style.display = m.power ? '' : 'none';
     if (m.power) {

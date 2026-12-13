@@ -3,6 +3,7 @@ import { COMPONENTS, makeTile } from '../components.js';
 import { getTile, setTile, getTerrain, inBounds } from '../state.js';
 import { touch } from '../edit/history.js';
 import { canAfford, costOf, craftShort } from '../economy.js';
+import { cellOwned } from '../sandboxEco.js';
 import { ITEM_NAMES } from '../recipes.js';
 
 const NEEDS = { ore: 'Нужна руда', river: 'Только на реке', dock: 'Только у пристани' };
@@ -31,6 +32,7 @@ export function canPlace(state, type, x, y, rot) {
     const need = def.placeOn.find((t) => NEEDS[t]);
     return { ok: false, reason: need && def.placeOn.length === 1 ? NEEDS[need] : `${def.name} ставится только на ${whereList(def.placeOn)}` };
   }
+  if (!cellOwned(state, x, y)) return { ok: false, reason: 'Участок не куплен' }; // 13.12: участки песочницы
   if (!canAfford(state, costOf(type))) return { ok: false, reason: 'Не хватает бюджета' }; // 13.12: бюджет глав
   const short = craftShort(state, type); // 13.12: песочница строится из произведённого
   if (short) return { ok: false, reason: `Не хватает: ${ITEM_NAMES[short.item] || short.item}` };

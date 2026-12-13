@@ -9,6 +9,7 @@ import { fmt } from '../fmt.js';
 import { upgradesFor, modsOf, toggleMod } from '../upgrades.js';
 import { canAfford, UP_COST, levelBudget, craftMode, upCraftShort, UP_CRAFT } from '../economy.js';
 import { itemIcon } from './icons.js';
+import { researched } from '../sandboxEco.js';
 import { tileModel } from '../render/drawComponents.js';
 import { animOf } from '../render/anim.js';
 import * as scene3d from '../render3d/scene3d.js';
@@ -153,6 +154,7 @@ function build(state) {
   function toggle(id, card) {
     touch(state, ws.x, ws.y, `mods:${ws.x},${ws.y}`);
     const adding = !modsOf(tile).includes(id);
+    if (adding && !researched(state, id)) { state.events.push({ type: 'place_denied', reason: 'Сначала исследуй это улучшение на рынке' }); refreshSlots(); return; }
     const short = adding ? upCraftShort(state, id) : null;
     const r = adding && !canAfford(state, UP_COST[id] || 0) ? { ok: false, reason: 'Не хватает бюджета' }
       : short ? { ok: false, reason: 'Не хватает материалов на складе' } : toggleMod(tile, id);

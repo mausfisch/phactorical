@@ -67,3 +67,22 @@ input.switch::after { border-radius: 1px !important; }
 .cs-text { line-height: 1.55 !important; }
 .cs-face, .cs-bang { border-radius: 2px !important; }
 #hud .cs-call .cs-face { box-shadow: inset 0 0 0 1px var(--edge-hi); }
+
+/* ── рынок песочницы (13.12) ── */
+#market { position: fixed; right: 16px; top: 76px; width: 340px; max-height: calc(100vh - 200px); overflow: auto; z-index: 22; padding: 14px 16px;
+  background: var(--glass-strong, rgba(18, 16, 28, 0.92)); backdrop-filter: blur(14px); color: #fff; font: 500 13px var(--font-ui); }
+.mk-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.mk-head h3 { flex: 1; margin: 0; font: 700 17px var(--font-display); }
+.mk-tok { display: inline-flex; gap: 5px; align-items: center; color: var(--sun, #ffd36e); font-weight: 700; }
+.mk-x { background: rgba(255,255,255,.08); border: 0; color: var(--t2); width: 26px; height: 26px; border-radius: 2px; cursor: pointer; display: grid; place-items: center; }
+.mk-label { margin: 12px 0 6px; font: 600 12px var(--font-ui); color: var(--lav, #9d8cff); }
+.mk-empty { color: var(--t3, #8a86a0); font-size: 12.5px; line-height: 1.45; }
+.mk-row { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid rgba(190,178,255,.1); }
+.mk-row.done { opacity: .55; }
+.mk-ic { display: grid; place-items: center; }
+.mk-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mk-name i { font-style: normal; color: var(--t3, #8a86a0); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mk-row button { display: inline-flex; gap: 4px; align-items: center; padding: 5px 9px; border: 0; border-radius: 2px; background: #8f84d6; color: #0e0c18; font: 700 12px var(--font-ui); cursor: pointer; }
+.mk-row button:disabled { background: rgba(255,255,255,.08); color: var(--t3, #8a86a0); cursor: default; }
+.mk-ok { color: var(--mint, #6ee7d8); }
+.mk-fig img { width: 30px; height: 46px; object-fit: contain; image-rendering: pixelated; }
