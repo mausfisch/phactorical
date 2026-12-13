@@ -2,6 +2,7 @@
 // Обработчики указателя вызываются по убыванию priority до первого true;
 // встроенный обработчик установки — priority 0 (A2 ставит свои выше).
 import { escapeChain } from '../ui/ui.js';
+import { toggleKeysHelp } from '../ui/keysHelp.js';
 import { toGrid } from '../render/iso.js';
 import { togglePerf } from '../ui/perfOverlay.js';
 import { panBy, zoomAt, clampCamera, fitCamera, rubberClamp, stepCamera } from '../render/camera.js';
@@ -247,6 +248,10 @@ function onKeyDown(ev) {
       togglePanel('stats');
       break;
     case 'Slash':
+      if (ev.shiftKey || ev.key === '?') {
+        toggleKeysHelp(s);
+        break;
+      }
       focusSearch();
       ev.preventDefault();
       break;

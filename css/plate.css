@@ -304,3 +304,19 @@ sub { font: 600 9.5px var(--font-ui); color: var(--t3); margin-left: 1px; vertic
 #mascot.min .ms-bubble { display: none; }
 #mascot.min .ms-portrait { width: 64px; height: 64px; border-radius: 50%; background: var(--glass-strong); box-shadow: var(--rim); overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { #mascot.new .ms-bubble { animation: none; } }
+
+/* ── шпаргалка клавиш «?» ── */
+#keys-help {
+  position: fixed; left: 50%; top: 50%; translate: -50% -48%; z-index: 30; width: min(760px, calc(100vw - 40px)); padding: 18px 22px 16px;
+  border-radius: 26px; background: var(--glass-strong); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--rim), var(--lift);
+  opacity: 0; pointer-events: none; transition: opacity 0.18s, translate 0.18s; zoom: var(--ui-scale, 1);
+}
+#keys-help.open { opacity: 1; translate: -50% -50%; pointer-events: auto; }
+.kh-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font: 700 20px var(--font-display); color: #fff; letter-spacing: -0.02em; }
+.kh-cols { columns: 3 200px; column-gap: 28px; }
+.kh-cols section { break-inside: avoid; margin-bottom: 14px; }
+.kh-cols h3 { margin: 0 0 6px; font: 600 12px var(--font-ui); color: var(--lav); }
+.kh-row { display: flex; align-items: baseline; gap: 10px; padding: 3px 0; font: 500 13px var(--font-ui); color: var(--t2); }
+#keys-help kbd { font: 600 11.5px var(--font-ui); color: #fff; background: rgba(255, 255, 255, 0.1); border-radius: 6px; padding: 2px 6px; white-space: nowrap; }
+#keys-help .kh-row { display: grid; grid-template-columns: max-content 1fr; }
+#keys-help kbd { display: inline-block; width: auto !important; min-width: 0 !important; height: auto !important; line-height: 1.5; overflow: visible; }

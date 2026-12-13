@@ -6,6 +6,7 @@ import { initInspector, updateInspector } from './inspector.js';
 import { initToasts, updateToasts } from './toasts.js';
 import { initEvents, updateEvents } from './events.js';
 import { initMascot, updateMascot } from './mascot.js';
+import { initKeysHelp, updateKeysHelp } from './keysHelp.js';
 import { initSettings, updateSettings, openSettings } from './settings.js';
 import { initOverlay } from '../render/overlay.js';
 import { initPvDiagram } from './pvDiagram.js';
@@ -26,6 +27,10 @@ const SIDE = ['blueprints', 'stats'];
  */
 export function escapeChain(state) {
   const ui = state.ui || (state.ui = {});
+  if (ui.keysOpen) {
+    ui.keysOpen = false;
+    return 'close_keys';
+  }
   if (ui.settingsOpen) {
     ui.settingsOpen = false;
     return 'close_settings';
@@ -77,6 +82,7 @@ export function initUI(state) {
   initToasts(state);
   initEvents(state, (x, y) => focusCell(state.camera, x, y));
   initMascot(state);
+  initKeysHelp(state);
   initOverlay(state);
   initPvDiagram();
   initTooltips();
@@ -98,6 +104,7 @@ export function update(state) {
     if (e && id !== 'inspector') e.style.display = show ? '' : 'none';
   }
   updateSettings(state);
+  updateKeysHelp(state);
   if (!show) {
     if (workshopOpen(state)) closeWorkshop(state);
     state.ui.menuOpen = false;
