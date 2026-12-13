@@ -359,3 +359,6 @@ sub { font: 600 9.5px var(--font-ui); color: var(--t3); margin-left: 1px; vertic
 #palette .pal-btn.poor .pal-cost { color: var(--coral); }
 .ws-up { grid-template-columns: 44px 1fr auto !important; }
 .ws-up-cost { font: 700 13px var(--font-ui); color: var(--sun); }
+.modal-stat-v { white-space: nowrap; }
+.modal-stats { gap: 18px !important; }
+.modal-stat:first-child .modal-stat-v { font-size: 22px !important; }
