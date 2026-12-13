@@ -1,6 +1,7 @@
 // Титульный экран и выбор глав (TZ-A4 T2). Владелец — TZ-A4.
 // Фон — шестерни в зацеплении (скорости по z₁/z₂), планета с орбитой и линии тока потенциального
 // обтекания вокруг них (TZ-A11, постер PHASE): меню тоже «по физике».
+import { TRACKS } from '../assets/music/index.js';
 import { streamSegments, gearOutline } from '../render/menuArt.js';
 import * as post from '../render/post.js';
 import { setScene } from './sceneManager.js';
@@ -100,7 +101,8 @@ function build(state) {
     ];
     const table = el('div', 'menu-keys');
     for (const [a, b] of keys) table.append(el('div', 'menu-key-a', a), el('div', 'menu-key-b', b));
-    about.append(table, el('p', 'menu-authors', 'Команда: ____'));
+    const credits = el('p', 'menu-credits', `Музыка (Pixabay): ${TRACKS.map((t) => `${t.author} — «${t.title}»`).join(', ')}. Значки: Lucide, Game-icons.net (CC BY 3.0). 3D: three.js.`);
+    about.append(table, el('p', 'menu-authors', 'Команда: ____'), credits);
     wrap.append(about);
   }
 

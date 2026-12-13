@@ -144,3 +144,4 @@ bash tools/build.sh             # dist/phactorical.zip для itch.io
 - **Значки интерфейса** — [Lucide](https://lucide.dev), ISC.
 - **Значки предметов** — [Game-icons.net](https://game-icons.net), CC BY 3.0 (авторы: Lorc, Delapouite и др.).
   Только нужные значки: `src/ui/iconData.js`, собирает `tools/make-icons.py`.
+- **Музыка** — 4 трека с Pixabay (Pixabay Content License), список и авторы — `src/assets/music/index.js`.

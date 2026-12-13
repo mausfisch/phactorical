@@ -51,3 +51,17 @@ test('звук: без initAudio всё — тихий no-op', () => {
   initAudio();
   ok(true);
 });
+
+// TZ-A23: фоновая музыка
+import { musicGain } from '../src/audio/music.js';
+import { TRACKS } from '../src/assets/music/index.js';
+import { existsSync } from 'node:fs';
+test('A23: музыка тише на паузе и в диалоге, молчит без звука; файлы треков на месте', () => {
+  const st = (extra = {}) => ({ scene: 'level', paused: false, settings: { volume: 1, music: 1 }, ui: {}, ...extra });
+  const g = musicGain(st());
+  ok(g > 0 && g < 0.5, `громкость ${g}`);
+  ok(musicGain(st({ paused: true })) < g);
+  ok(musicGain(st({ ui: { dialog: {} } })) < musicGain(st({ paused: true })));
+  eq(musicGain(st({ settings: { muted: true } })), 0);
+  for (const t of TRACKS) ok(existsSync(new URL(`../src/assets/music/${t.file}`, import.meta.url)), t.file);
+});

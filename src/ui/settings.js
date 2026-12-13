@@ -20,7 +20,7 @@ function persist(state) {
   const s = state.settings;
   state.progress = state.progress || { completed: [] };
   state.progress.volume = s.volume;
-  state.progress.settings = { hints: s.hints, minimap: s.minimap, uiScale: s.uiScale, quality: s.quality || 'auto' };
+  state.progress.settings = { hints: s.hints, minimap: s.minimap, uiScale: s.uiScale, quality: s.quality || 'auto', music: s.music ?? 0.7 };
   saveProgress(state.progress);
 }
 
@@ -69,6 +69,15 @@ function build(state) {
   vol.addEventListener('input', () => { s.volume = Number(vol.value); setVolume(s.volume); });
   vol.addEventListener('change', changed);
   row('Громкость', vol);
+  const mus = document.createElement('input');
+  mus.type = 'range';
+  mus.min = '0';
+  mus.max = '1';
+  mus.step = '0.05';
+  mus.value = String(s.music ?? 0.7);
+  mus.addEventListener('input', () => { s.music = Number(mus.value); });
+  mus.addEventListener('change', changed);
+  row('Музыка', mus);
 
   const toggle = (key) => {
     const b = document.createElement('input');

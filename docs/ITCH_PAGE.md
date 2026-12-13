@@ -39,6 +39,9 @@ Phactorical — фабрика, в которой станки и передач
 
 Значки: Lucide (ISC), Game-icons.net (CC BY 3.0: Lorc, Delapouite и др.). 3D: three.js (MIT).
 
+Музыка (Pixabay, Pixabay Content License): Musinova — Hyper Garden (Jungle Breakbeat Drum and Bass Loop Edit);
+BerryDeep — Radio Night; BerryDeep — Beautiful Inspiring Drum & Bass; Daljit_Kundi — Astral Realms & Ziyal, Ionosphere.
+
 ## Настройки загрузки на itch.io
 - Kind of project: **HTML**.
 - Загрузить `dist/phactorical.zip` (`bash tools/build.sh`) и отметить

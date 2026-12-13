@@ -12,6 +12,7 @@ import { initRenderer } from './render/renderer.js';
 import { initInput } from './input/input.js';
 import { initUI } from './ui/ui.js';
 import { initAudio } from './audio/audio.js';
+import { startMusic } from './audio/music.js';
 
 function boot() {
   const canvas = document.getElementById('game');
@@ -47,6 +48,7 @@ function boot() {
   // Звук можно включить только после жеста пользователя.
   const unlockAudio = () => {
     initAudio();
+    startMusic(() => state); // TZ-A23: фоновая музыка по кругу
     window.removeEventListener('pointerdown', unlockAudio);
     window.removeEventListener('keydown', unlockAudio);
   };
