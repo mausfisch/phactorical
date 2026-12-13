@@ -72,6 +72,33 @@ TZ-00 создаёт **все** файлы из списка (часть — з�
 | sim/stress.js, tests/stress.test.js, render/models/clutch.js, render/models/opart/clutch.js; правки physics.js, materials.js, formulas.js, components.js (муфта, порты сломанных), sim/sim.js, sim/mech.js (заклинивание, КПД горячих), ui/inspector.js (loadRows, ремонт) | **B8** | A3 (события), A7 (хуки) |
 | src/perf.js, ui/perfOverlay.js, tools/bench.mjs, tools/stress-map.mjs, tests/perf.test.js; правки render/* и sim/* только ради скорости, без изменения результатов | **A9** | — |
 
+### 3.1. Фаза 2 (с 13.12)
+
+Владельцы по ТЗ фазы 2. Модели новых деталей B-полоса кладёт **в новые файлы** `render/models/opart/<тема>.js`,
+а в `render/models/opart/index.js` и `render/models/index.js` добавляет по одной строке.
+Это разрешено без согласования (как в B9).
+
+| Файл(ы) | Владелец | Кто ещё читает |
+|---|---|---|
+| docs/AUDIT.md, docs/audit/* | **C1** | все |
+| ui/ui.js, hud.js, goals.js, toasts.js, panels.js, ui/events.js, ui/settings.js, css/ui.css, css/ios.css | **A14** | все A |
+| ui/palette.js, input/*, input/drag.js | **A15** | A14 (одна строка Esc) |
+| ui/inspector.js, ui/statsPanel.js, ui/history.js, render/overlay.js | **A16** | B12 (режим «Ток» — одна функция) |
+| ui/tutorial.js, levels/tutorialSteps.js, ui/keysHelp.js; поле `tutorial` в levels/ch*.js | **A17** | — |
+| render/camera.js, ui/minimap.js, ui/finder.js | **A18** | A14 (focusCell), A19 (clampCamera) |
+| render/terrain.js, render/horizon.js | **A19** | — |
+| ui/researchPanel.js, css/research.css | **A20** | — |
+| audio/audio.js, render/effects.js | **A21** | — |
+| levels/progression.js, levels.js, ch1–ch4.js (цели), тип `station` | **B10** | A14, A17 |
+| sim/structures.js, перенос ТЭЦ в sim/factory.js | **B11** | — |
+| sim/circuit.js, solvePower в sim/factory.js | **B12** | — |
+| src/research.js, тип `lab` | **B13** | A15, A20 |
+| levels/worldgen.js, levels/free.js | **B14** | A18 |
+| узлы разделителя, сортировщика, бункера, тоннеля в sim/flow.js | **B15** | B16 |
+| sim/rail.js, sim/trains.js, render3d/trains3d.js | **B16** | — |
+| levels/ch5.js, новые рецепты в recipes.js | **B17** | — |
+| README.md, docs/ITCH_PAGE.md, tools/build.sh, docs/press/* | **C2** | — |
+
 ## 4. Координаты и направления (`src/dirs.js`)
 
 - Сетка: `x` вправо, `y` вниз (в плоской логике). Клетка (x, y) занимает
