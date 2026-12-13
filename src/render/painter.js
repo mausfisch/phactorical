@@ -287,6 +287,7 @@ const px = (view, F, w) => Math.max(1, w * TU * view.scale * F.scale);
 function outlineOf(theme, o) {
   const ol = theme.stroke && theme.stroke.outline;
   if (!ol || o.pass === 'normal' || (o.fade != null && o.fade < 0.97)) return null;
+  if (o.lod >= 1) return null; // TZ-A9: на мелком зуме и «Среднем» качестве окантовка — субпиксельная, не рисуем
   return ol;
 }
 
@@ -399,10 +400,10 @@ function disc(ctx, view, F, p, mat, o, theme) {
     ctx.fillStyle = fillOf(ctx, sideMat(p, o, theme), o, theme);
     ctx.fill();
   } else if (ol) {
-    path(ctx, ellipsePts(view, pb, p.r, 0, 32));
+    path(ctx, ellipsePts(view, pb, p.r, 0, o.lod >= 1 ? 16 : 32));
     strokeOutline(ctx, view, ol);
   }
-  path(ctx, ellipsePts(view, pb, p.r, 0, 32));
+  path(ctx, ellipsePts(view, pb, p.r, 0, o.lod >= 1 ? 16 : 32));
   ctx.fillStyle = fillOf(ctx, mat, o, theme);
   ctx.fill();
 }
@@ -411,11 +412,11 @@ function ring(ctx, view, F, p, mat, o, theme) {
   if (o.pass === 'normal') return;
   const pb = planeBasis(F, p);
   const col = fillOf(ctx, mat, o, theme);
-  path(ctx, ellipsePts(view, pb, p.r, 0, 36));
+  path(ctx, ellipsePts(view, pb, p.r, 0, o.lod >= 1 ? 18 : 36));
   ctx.strokeStyle = col;
   ctx.lineWidth = px(view, F, p.w ?? theme.stroke.hair ?? 0.03);
   ctx.stroke();
-  if (p.ticks) {
+  if (p.ticks && !(o.lod >= 1)) {
     // риски по окружности — видно вращение (третичная деталь)
     ctx.lineCap = 'round';
     const ph = p.phase || 0;
@@ -471,6 +472,7 @@ function line(ctx, view, F, p, mat, o, theme) {
 
 function dot(ctx, view, F, p, mat, o, theme) {
   if (o.pass === 'normal') return;
+  if (o.lod >= 2) return; // «Низкое»: точки-заклёпки не рисуем
   const c = S(view, F.w(...p.c));
   const r = Math.max(1.2, p.r * TU * view.scale * F.scale);
   ctx.beginPath();

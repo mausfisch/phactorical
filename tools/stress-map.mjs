@@ -37,7 +37,7 @@ export function stressTiles(W = 48, H = 32) {
   return out;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv[1]}`) {
   const t = stressTiles();
   const types = {};
   for (const x of t) types[x.type] = (types[x.type] || 0) + 1;

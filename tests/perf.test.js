@@ -39,3 +39,24 @@ test('A9: perf.js — среднее и p95 по окну', () => {
   mark('m');
   ok(measure('m') >= 0);
 });
+
+test('A9: адаптивное качество — вниз после 2 с тяжёлых кадров, вверх после 5 с лёгких, не выше выбора', async () => {
+  const { stepQuality, lodFor } = await import('../src/render/quality.js');
+  let q = { level: 0, over: 0, under: 0 };
+  for (let i = 0; i < 19; i++) q = stepQuality(q, 30, 0.1);
+  eq(q.level, 0);
+  q = stepQuality(q, 30, 0.1);
+  eq(q.level, 1);
+  for (let i = 0; i < 21; i++) q = stepQuality(q, 30, 0.1);
+  eq(q.level, 2);
+  for (let i = 0; i < 60; i++) q = stepQuality(q, 30, 0.1);
+  eq(q.level, 2);
+  for (let i = 0; i < 51; i++) q = stepQuality(q, 8, 0.1);
+  eq(q.level, 1);
+  q = { level: 1, over: 0, under: 0 };
+  for (let i = 0; i < 100; i++) q = stepQuality(q, 8, 0.1, 1);
+  eq(q.level, 1);
+  eq(lodFor(0, 1), 0);
+  eq(lodFor(0, 0.5), 1);
+  eq(lodFor(2, 1.5), 2);
+});

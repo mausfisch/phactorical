@@ -116,7 +116,7 @@ export function drawTile(ctx, view, tile, x, y, res, t, state) {
   const step = a.es != null ? a.es : targetStep(res);
   drawPrims(ctx, view, frame, model.prims(params, a, mctx), {
     pass: view.pass || 'color', flat: !!view.flat, dim, category: def.category, status, glows: view.glows,
-    step, t: a.t || 0, fade: a.fade, load,
+    step, t: a.t || 0, fade: a.fade, load, lod: view.lod || 0,
   });
 }
 

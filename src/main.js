@@ -1,4 +1,6 @@
 // Точка входа: канвас, состояние, сцены, цикл кадра (docs/ARCHITECTURE.md §9). Владелец — TZ-00.
+import { mark, measure, record } from './perf.js';
+import { updatePerfOverlay } from './ui/perfOverlay.js';
 import { createState } from './state.js';
 import { loadProgress } from './save.js';
 import { registerScene, setScene, currentScene } from './scenes/sceneManager.js';
@@ -59,11 +61,17 @@ function boot() {
     try {
       const scene = currentScene(state);
       if (scene) {
+        mark('update');
         scene.update(state, dt);
+        measure('update');
+        mark('draw');
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.save();
         scene.draw(ctx, state);
         ctx.restore();
+        measure('draw');
+        record('frame', dt * 1000);
+        updatePerfOverlay(state);
       }
     } catch (err) {
       // Не роняем цикл; одинаковую ошибку не печатаем каждый кадр.

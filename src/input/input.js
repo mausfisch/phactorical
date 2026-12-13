@@ -2,6 +2,7 @@
 // Обработчики указателя вызываются по убыванию priority до первого true;
 // встроенный обработчик установки — priority 0 (A2 ставит свои выше).
 import { toGrid } from '../render/iso.js';
+import { togglePerf } from '../ui/perfOverlay.js';
 import { panBy, zoomAt, clampCamera, fitCamera, rubberClamp, stepCamera } from '../render/camera.js';
 import { place, remove, rotate, lineCells, canPlace } from './placement.js';
 import { getTile } from '../state.js';
@@ -229,6 +230,9 @@ function onKeyDown(ev) {
     case 'Space':
       s.paused = !s.paused;
       ev.preventDefault();
+      break;
+    case 'KeyP':
+      togglePerf(); // замеры кадра (TZ-A9)
       break;
     case 'KeyM':
       toggleMute();

@@ -10,6 +10,9 @@ setGrainSource(grainDataURL);
 import { paintGlow } from './painter.js';
 import { initLighting, lightingActive, renderLightMap, renderGlow } from './lighting.js';
 import { paintGrain, grainDataURL } from './grain.js';
+import { mark, measure, stats } from '../perf.js';
+import { TILE_W, TILE_H } from '../config.js';
+import { stepQuality, lodFor } from './quality.js';
 import { drawEditOverlay } from './editOverlay.js';
 import * as overlay from './overlay.js';
 import * as effects from './effects.js';
@@ -54,8 +57,11 @@ export function syncTheme(state) {
   if (!urlChecked) {
     urlChecked = true;
     try {
-      const t = globalThis.location && new URLSearchParams(location.search).get('theme');
+      const qs = globalThis.location && new URLSearchParams(location.search);
+      const t = qs && qs.get('theme');
       if (t) state.settings.theme = t;
+      const q = qs && qs.get('quality'); // high | medium | low; без параметра — «Авто» (TZ-A9)
+      if (q) state.settings.quality = q;
     } catch { /* не в браузере */ }
   }
   const want = state.settings.theme || 'opart';
@@ -86,9 +92,18 @@ export function draw(ctx, state) {
   advanceAnim(state, dt);
   const glowMode = th.light.mode === 'glow';
   const lit = !glowMode && lightingActive(state);
-  const view = makeView(state, W, H, { flat: lit, glows: lit ? [] : null });
+  // адаптивное качество (TZ-A9): «Авто» опускается при тяжёлых кадрах; выбор человека — потолок
+  const q = (state.ui.quality = state.ui.quality || { level: 0, over: 0, under: 0 });
+  const want = state.settings.quality;
+  const cap = want === 'medium' ? 1 : want === 'low' ? 2 : 0;
+  if (want === 'high') q.level = 0;
+  else Object.assign(q, stepQuality(q, stats('frame').p95, dt, cap));
+  const lod = lodFor(q.level, state.camera.zoom);
+  const view = makeView(state, W, H, { flat: lit, glows: lit ? [] : null, lod });
 
+  mark('render.world');
   drawWorld(ctx, view, state, true);
+  measure('render.world');
 
   if (lit) {
     const res = th.light.resolution;
@@ -120,18 +135,27 @@ export function draw(ctx, state) {
     ctx.restore();
   }
   // «Оп-арт»: свечение по яркости и зерно поверх сцены (подписи overlay остаются чёткими)
-  if (glowMode && !(state.settings && state.settings.lighting === false)) renderGlow(ctx, th.light.glow);
-  if (th.grain) paintGrain(ctx, W, H, th.grain);
+  mark('render.glow');
+  if (glowMode && q.level < 2 && !(state.settings && state.settings.lighting === false)) renderGlow(ctx, th.light.glow);
+  if (th.grain && q.level < 2) paintGrain(ctx, W, H, th.grain);
+  measure('render.glow');
 
+  mark('render.overlay');
   overlay.draw(ctx, state, makeView(state, W, H));
   effects.draw(ctx, state, makeView(state, W, H));
+  measure('render.overlay');
 }
 
 /** Земля, подсветка, объекты по диагоналям, призраки удалённых и инструмента. */
 function drawWorld(ctx, view, state, withUi) {
   const { w, h } = state.grid;
+  mark('render.terrain');
   drawTerrain(ctx, view, state);
+  measure('render.terrain');
   if (withUi) drawHighlights(ctx, view, state);
+  mark('render.tiles');
+  const padX = 3 * TILE_W * view.scale;
+  const padY = 3 * TILE_H * view.scale;
   for (let s = 0; s <= w + h - 2; s++) {
     for (let x = Math.max(0, s - h + 1); x <= Math.min(w - 1, s); x++) {
       const y = s - x;
@@ -139,11 +163,15 @@ function drawWorld(ctx, view, state, withUi) {
       if (state.grid.terrain[i] === 'rock') drawRock(ctx, view, x, y);
       const tile = state.grid.tiles[i];
       if (tile) {
+        // отсечение по экрану (TZ-A9): деталь далеко за краем не рисуем; запас — 3 клетки на высокие модели
+        const c = view.toScreen(x + 0.5, y + 0.5, 0);
+        if (c.sx < -padX || c.sx > view.W + padX || c.sy < -padY || c.sy > view.H + padY * 2) continue;
         const k = key(x, y);
         drawTile(ctx, view, tile, x, y, state.sim.tiles[k], animOf(state, k), state);
       }
     }
   }
+  measure('render.tiles');
   // «Оп-арт» растворяет призраки дизерингом (TZ-A7 §2.8), остальные темы — прозрачностью
   const dither = !!getTheme().modelSet;
   for (const g of ghosts(state)) {

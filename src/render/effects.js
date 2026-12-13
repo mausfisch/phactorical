@@ -183,7 +183,8 @@ export function update(state, dt) {
   const d = Math.min(0.1, Math.max(0, dt)); // вкладка в фоне не выстреливает пачкой
   const { E, accent } = ramp();
   for (const ev of state.events || []) onEvent(state, ev, E, accent);
-  if (!state.paused && state.sim && state.sim.tiles && state.grid) emitWork(state, d, E, accent);
+  const low = state.ui.quality && state.ui.quality.level >= 2; // «Низкое»: без частиц работы машин
+  if (!state.paused && !low && state.sim && state.sim.tiles && state.grid) emitWork(state, d, E, accent);
   state.ui.fx = stepParticles(fxOf(state), d);
 }
 
