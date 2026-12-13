@@ -25,6 +25,14 @@ export function initHud(state) {
   if (typeof document === 'undefined') return;
   root = document.getElementById('hud');
   root.innerHTML = '';
+  // «Динамический остров» (TZ-A11): чёрная капсула по центру сверху, внутри — группы через разделители
+  const group = (cls) => {
+    const g = document.createElement('div');
+    g.className = `hud-group ${cls || ''}`;
+    root.append(g);
+    return g;
+  };
+  let parent = root;
   const mk = (label, title, onClick) => {
     const b = document.createElement('button');
     b.className = 'hud-btn';
@@ -34,19 +42,22 @@ export function initHud(state) {
       onClick();
       state.events.push({ type: 'ui_click' });
     });
-    root.append(b);
+    parent.append(b);
     return b;
   };
-  btns = {
-    pause: mk(ICON.pause, 'Пауза [Пробел]', () => { state.paused = !state.paused; }),
-    x1: mk('×1', 'Скорость ×1', () => { state.speed = 1; }),
-    x2: mk('×2', 'Скорость ×2', () => { state.speed = 2; }),
-    x4: mk('×4', 'Скорость ×4', () => { state.speed = 4; }),
-    phys: mk('Физика <kbd>F</kbd>', 'Векторы и потоки мощности', () => { state.physicsView = !state.physicsView; }),
-    light: mk('Свет <kbd>L</kbd>', 'Освещение', () => { state.settings.lighting = state.settings.lighting === false; }),
-    sound: mk(ICON.sound, 'Звук [M]', () => { toggleMute(); state.settings.muted = !state.settings.muted; }),
-    menu: mk(ICON.menu, 'Меню', () => setScene(state, 'menu')),
-  };
+  btns = {};
+  parent = group('hud-play');
+  btns.pause = mk(ICON.pause, 'Пауза [Пробел]', () => { state.paused = !state.paused; });
+  parent = group('hud-seg');
+  btns.x1 = mk('×1', 'Скорость ×1', () => { state.speed = 1; });
+  btns.x2 = mk('×2', 'Скорость ×2', () => { state.speed = 2; });
+  btns.x4 = mk('×4', 'Скорость ×4', () => { state.speed = 4; });
+  parent = group('hud-toggles');
+  btns.phys = mk('Физика', 'Векторы и потоки мощности [F]', () => { state.physicsView = !state.physicsView; });
+  btns.light = mk('Свет', 'Свечение [L]', () => { state.settings.lighting = state.settings.lighting === false; });
+  parent = group('hud-sys');
+  btns.sound = mk(ICON.sound, 'Звук [M]', () => { toggleMute(); state.settings.muted = !state.settings.muted; });
+  btns.menu = mk(ICON.menu, 'Меню', () => setScene(state, 'menu'));
 }
 
 export function updateHud(state) {

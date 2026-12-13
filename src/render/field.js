@@ -66,7 +66,7 @@ out vec2 vQ;
 out float vS;
 out float vPink;
 void main() {
-  float r = aSrc.z * (1.0 + 0.07 * sin(uTime * 2.2 + aExtra.y * 6.2831 + aSrc.x * 0.013));
+  float r = aSrc.z * (1.0 + 0.04 * sin(uTime * 0.9 + aExtra.y * 6.2831 + aSrc.x * 0.013));
   vec2 half_ = uAxis * r;
   vec2 p = aSrc.xy + aCorner * half_;
   vQ = aCorner;              // в единицах радиуса
@@ -98,31 +98,53 @@ void main() {
   gl_Position = vec4(aCorner, 0.0, 1.0);
 }`;
 
+// Проход 2 (TZ-A11, правка человека): поле живёт в квадратах пола. Каждая клетка делится на 3×3
+// ромба; ромб показывает ступень поля в своём центре — чем сильнее, тем крупнее и светлее (полутон,
+// как решётка дисков постера 2). Медленная волна от центров (0,25 Гц, ±12 %) — видно, но не дёргает.
 const FS_BANDS = `#version 300 es
 precision highp float;
 in vec2 vUv;
 uniform sampler2D uAcc;
-uniform vec3 uRamp[6];      // ступени энергии: снаружи → внутрь
-uniform vec3 uPink[3];      // ступени тревоги
+uniform vec3 uRamp[6];
+uniform vec3 uPink[3];
 uniform float uBands[6];
 uniform float uAlpha;
+uniform vec2 uView;        // W, H (css px)
+uniform vec3 uCam;         // camera.x, camera.y, zoom
+uniform float uTime;
+uniform float uSub;        // ромбов на сторону клетки
 out vec4 o;
+const float TW = ${(TILE_W / 2).toFixed(1)};
+const float TH = ${(TILE_H / 2).toFixed(1)};
+vec2 toWorld(vec2 px) {
+  float a = (px.x - uView.x * 0.5) / (TW * uCam.z);
+  float b = (px.y - uView.y * 0.5) / (TH * uCam.z);
+  return vec2(uCam.x + (a + b) * 0.5, uCam.y + (b - a) * 0.5);
+}
+vec2 toUv(vec2 w) {
+  vec2 d = w - uCam.xy;
+  vec2 px = vec2(uView.x * 0.5 + (d.x - d.y) * TW * uCam.z, uView.y * 0.5 + (d.x + d.y) * TH * uCam.z);
+  return vec2(px.x / uView.x, 1.0 - px.y / uView.y);
+}
 void main() {
-  vec2 a = texture(uAcc, vUv).rg / ${ACC_SCALE.toFixed(4)};
+  vec2 px = vec2(vUv.x * uView.x, (1.0 - vUv.y) * uView.y);
+  vec2 g = toWorld(px) * uSub;
+  vec2 cell = floor(g);
+  vec2 loc = fract(g) - 0.5;
+  vec2 a = texture(uAcc, toUv((cell + 0.5) / uSub)).rg / ${ACC_SCALE.toFixed(4)};
   float f = a.r + a.g;
+  // волна: медленно расходится по полю
+  f *= 1.0 + 0.12 * sin(f * 3.0 - uTime * 1.6 + (cell.x + cell.y) * 0.35);
   if (f < uBands[0]) { o = vec4(0.0); return; }
   int b = 0;
   for (int i = 1; i < 6; i++) if (f >= uBands[i]) b = i;
-  vec3 c;
-  if (a.g > a.r) {
-    int pb = b > 2 ? 2 : b;
-    c = uPink[pb];
-  } else {
-    c = uRamp[b];
-  }
-  // внешняя ступень полупрозрачна — форма «выходит» из поля, а не наклеена на него
-  float al = b == 0 ? 0.55 : (b == 1 ? 0.8 : 1.0);
-  o = vec4(c * al * uAlpha, al * uAlpha);
+  // размер ромба по ступени: 34 % … 84 % ячейки, зазор всегда остаётся — видно решётку пола
+  float size = 0.34 + 0.1 * float(b);
+  float d = abs(loc.x) + abs(loc.y);
+  if (max(abs(loc.x), abs(loc.y)) > size * 0.5) { o = vec4(0.0); return; }
+  vec3 c = a.g > a.r ? uPink[b > 2 ? 2 : b] : uRamp[b];
+  float al = (b == 0 ? 0.28 : (b == 1 ? 0.45 : 0.68)) * uAlpha;
+  o = vec4(c * al, al);
 }`;
 
 let gl = null;
@@ -277,6 +299,11 @@ export function drawField(ctx, view, sources, colors, o = {}) {
   gl.uniform3fv(gl.getUniformLocation(P.bands, 'uPink'), colors.pink.flatMap(hexToRgb));
   gl.uniform1fv(gl.getUniformLocation(P.bands, 'uBands'), BANDS);
   gl.uniform1f(gl.getUniformLocation(P.bands, 'uAlpha'), o.alpha ?? 1);
+  gl.uniform2f(gl.getUniformLocation(P.bands, 'uView'), W, H);
+  const cam = o.camera || { x: 0, y: 0, zoom: 1 };
+  gl.uniform3f(gl.getUniformLocation(P.bands, 'uCam'), cam.x, cam.y, cam.zoom);
+  gl.uniform1f(gl.getUniformLocation(P.bands, 'uTime'), o.time || 0);
+  gl.uniform1f(gl.getUniformLocation(P.bands, 'uSub'), o.sub || 3);
   gl.bindVertexArray(P.vaoFull);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   gl.bindVertexArray(null);

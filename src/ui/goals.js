@@ -18,40 +18,58 @@ export function initGoals() {
   root = document.getElementById('goals');
 }
 
+// Виджет цели (TZ-A11): как виджет «Активность» iOS — кольцо прогресса слева, крупное число справа,
+// снизу — линейка с рисками, как шкала постера PHASE: цель на 2/3, бегунок — текущее значение.
+const RULER_MAX = 1.5; // шкала до 150 % цели
 function build(state) {
   root.innerHTML = '';
   const lv = state.level;
-  const t = document.createElement('div');
-  t.className = 'goal-chapter';
-  t.textContent = lv.sandbox ? 'Свободный режим' : `Глава ${lv.index} · ${lv.title}`;
-  const text = document.createElement('div');
-  text.className = 'goal-text';
-  text.textContent = lv.sandbox ? 'Песочница' : (lv.goal && lv.goal.text) || '';
-  const bar = document.createElement('div');
-  bar.className = 'goal-bar';
-  const fill = document.createElement('div');
-  fill.className = 'goal-fill';
-  bar.append(fill);
-  // Иерархия (docs/DESIGN.md §2.4): крупно — сколько есть сейчас, мелко — цель и таймер.
-  const nums = document.createElement('div');
-  nums.className = 'goal-nums';
-  const value = document.createElement('span');
-  value.className = 'goal-value';
-  const unit = document.createElement('span');
-  unit.className = 'goal-unit';
-  const target = document.createElement('span');
-  target.className = 'goal-target';
-  nums.append(value, unit, target);
-  const held = document.createElement('div');
-  held.className = 'goal-held';
+  const mk = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const t = mk('div', 'goal-chapter', lv.sandbox ? 'Свободный режим' : `Глава ${lv.index} · ${lv.title}`);
+  const text = mk('div', 'goal-text', lv.sandbox ? 'Песочница' : (lv.goal && lv.goal.text) || '');
   if (lv.sandbox) {
     // целей нет — вместо прогресса подсказка по инструментам
-    const hint = document.createElement('div');
-    hint.className = 'goal-held';
-    hint.textContent = 'Ctrl+Z — отменить, Shift и мышь — выделить, Ctrl+C и Ctrl+V — копировать, B — чертежи, T — статистика';
-    root.append(t, text, hint);
-  } else root.append(t, text, nums, bar, held);
-  els = { fill, nums, value, unit, target, held, prev: {} };
+    root.append(t, text, mk('div', 'goal-held', 'Ctrl+Z — отменить, Shift и мышь — выделить, Ctrl+C и Ctrl+V — копировать, B — чертежи, T — статистика'));
+    els = null;
+    builtFor = lv;
+    return;
+  }
+  const ring = mk('div', 'goal-ring');
+  const pct = mk('div', 'goal-pct');
+  ring.append(pct);
+  const nums = mk('div', 'goal-nums');
+  const value = mk('span', 'goal-value');
+  const unit = mk('span', 'goal-unit');
+  nums.append(value, unit);
+  const target = mk('div', 'goal-target');
+  const main = mk('div', 'goal-main');
+  main.append(t, text, nums, target);
+  const body = mk('div', 'goal-body');
+  body.append(ring, main);
+  // линейка: 31 риска, каждая 5-я длиннее; метка цели и бегунок
+  const ruler = mk('div', 'goal-ruler');
+  for (let i = 0; i <= 30; i++) {
+    const k = mk('i', i % 5 === 0 ? 'tick major' : 'tick');
+    k.style.left = `${(i / 30) * 100}%`;
+    ruler.append(k);
+  }
+  const goalMark = mk('span', 'goal-mark');
+  goalMark.style.left = `${(1 / RULER_MAX) * 100}%`;
+  ruler.append(goalMark, mk('span', 'goal-mark-label', 'цель'));
+  ruler.lastChild.style.left = `${(1 / RULER_MAX) * 100}%`;
+  const runner = mk('div', 'goal-runner');
+  runner.append(mk('span', 'goal-runner-dot'));
+  ruler.append(runner);
+  const held = mk('div', 'goal-held');
+  // совместимость: старая полоса остаётся невидимой (тесты и другие модули её не трогают)
+  const fill = mk('div', 'goal-fill');
+  root.append(body, ruler, held);
+  els = { fill, ring, pct, runner, nums, value, unit, target, held, prev: {} };
   builtFor = lv;
 }
 
@@ -62,6 +80,13 @@ export function updateGoals(state) {
   if (now - last < 100) return;
   last = now;
   const g = state.goals[0];
+  // Нижняя кромка панели цели — для колонки уведомлений под ней.
+  const bottom = Math.round(root.getBoundingClientRect().bottom);
+  if (bottom !== lastBottom) {
+    lastBottom = bottom;
+    document.documentElement.style.setProperty('--goals-bottom', `${bottom}px`);
+  }
+  if (!els) return;
   if (!g) {
     els.fill.style.scale = '0 1';
     els.value.textContent = '';
@@ -79,21 +104,22 @@ export function updateGoals(state) {
       el.textContent = v;
     }
   };
-  const sc = `${r.toFixed(3)} 1`;
-  if (els.prev.sc !== sc) {
-    els.prev.sc = sc;
-    els.fill.style.scale = sc; // полоса едет transform-ом, не шириной
+  const deg = `${(r * 360).toFixed(1)}deg`;
+  // настоящее отношение «сейчас / цель» (ratio решателя обрезан на 1)
+  const q = g.target > 0 ? (g.current || 0) / g.target : g.ratio || 0;
+  const tr = `${((Math.min(RULER_MAX, q) / RULER_MAX) * 100).toFixed(2)}% 0`;
+  if (els.prev.deg !== deg || els.prev.tr !== tr) {
+    els.prev.deg = deg;
+    els.prev.tr = tr;
+    els.ring.style.setProperty('--deg', deg);
+    // бегунок линейки едет transform-ом: ширина обёртки = ширине линейки
+    els.runner.style.translate = tr;
   }
-  els.fill.classList.toggle('done', (g.ratio || 0) >= 1);
+  els.ring.classList.toggle('done', !!g.done);
+  set(els.pct, 'p', `${Math.round(Math.min(9.99, q) * 100)}%`);
   const cut = f.current.indexOf('\u00a0');
   set(els.value, 'v', cut > 0 ? f.current.slice(0, cut) : f.current);
   set(els.unit, 'u', cut > 0 ? f.current.slice(cut + 1) : '');
   set(els.target, 't', `цель ${f.target}`);
-  // Нижняя кромка панели цели — для колонки уведомлений под ней.
-  const bottom = Math.round(root.getBoundingClientRect().bottom);
-  if (bottom !== lastBottom) {
-    lastBottom = bottom;
-    document.documentElement.style.setProperty('--goals-bottom', `${bottom}px`);
-  }
   set(els.held, 'h', g.done ? 'Цель выполнена' : (g.ratio || 0) >= 1 ? `Держится ${f.held}` : `Нужно продержать ${g.hold} с`);
 }
