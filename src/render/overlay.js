@@ -409,28 +409,48 @@ function itemPortMarks(ctx, state, view) {
 }
 
 /** Рисуется рендером поверх мира (без освещения). */
-// ── край мира (13.12): поле не обрывается стеной, а рассыпается пузырями в пустоту ──
+// ── край мира (13.12, правка Skav): пол растворяется — плитка у края распадается на полутоновые точки,
+//    которые лежат на самом полу и мельчают к пустоте. Точки — круги в плоскости поля (через аффинное
+//    преобразование клетки), «дышат» медленно, без случайных частиц. ──
+const DOT = 0.5; // шаг полутона, клетки
+const RINGS = 6; // рядов точек наружу
 function edgeBubbles(ctx, state, view, t) {
   const g = state.grid;
+  const o = view.toScreen(0, 0, 0);
+  const ax = view.toScreen(1, 0, 0);
+  const by = view.toScreen(0, 1, 0);
+  const a = [ax.sx - o.sx, ax.sy - o.sy];
+  const b = [by.sx - o.sx, by.sy - o.sy];
   ctx.save();
-  const ring = (x, y, nx, ny) => {
-    for (let k = 1; k <= 5; k++) {
-      const h = Math.sin(x * 12.9898 + y * 78.233 + k * 3.1) * 43758.5453;
-      const j = h - Math.floor(h); // детерминированный разброс 0…1
-      if (j < 0.35 + k * 0.08) continue;
-      const d = k * 0.55 + j * 0.4;
-      const p = view.toScreen(x + 0.5 + nx * d + (j - 0.5) * 0.6 * ny, y + 0.5 + ny * d + (j - 0.5) * 0.6 * nx, Math.sin(t * 0.6 + j * 6) * 0.06);
-      const r = (6 - k) * 2.2 * (view.scale || 1) * (0.6 + j * 0.6);
-      ctx.globalAlpha = 0.5 * (1 - k / 6);
-      ctx.beginPath();
-      ctx.arc(p.sx, p.sy, Math.max(0.8, r), 0, TAU);
-      ctx.strokeStyle = 'rgba(157,140,255,0.9)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
+  // мировые координаты → экран: x·a + y·b + o (поверх текущего масштаба холста)
+  ctx.transform(a[0], a[1], b[0], b[1], o.sx, o.sy);
+  ctx.fillStyle = 'rgba(28, 24, 50, 0.95)';
+  ctx.strokeStyle = 'rgba(157, 140, 255, 0.35)';
+  ctx.lineWidth = 0.03;
+  const dot = (wx, wy, d) => {
+    const h = Math.sin(wx * 12.9898 + wy * 78.233) * 43758.5453;
+    const j = h - Math.floor(h);
+    const k = d / (RINGS * DOT); // 0 у края → 1 в пустоте
+    const r = DOT * 0.5 * (1 - k) ** 1.4 * (0.75 + 0.25 * Math.sin(t * 0.8 + j * 6.28)) * (j > 0.12 + k * 0.5 ? 1 : 0);
+    if (r < 0.02) return;
+    ctx.beginPath();
+    ctx.arc(wx, wy, r, 0, TAU);
+    ctx.fill();
+    if (k < 0.5) ctx.stroke();
   };
-  for (let x = 0; x < g.w; x++) { ring(x, 0, 0, -1); ring(x, g.h - 1, 0, 1); }
-  for (let y = 0; y < g.h; y++) { ring(0, y, -1, 0); ring(g.w - 1, y, 1, 0); }
+  for (let i = 1; i <= RINGS; i++) {
+    const d = i * DOT - DOT / 2;
+    for (let x = DOT / 2; x < g.w; x += DOT) { dot(x, -d, d); dot(x, g.h + d, d); }
+    for (let y = DOT / 2; y < g.h; y += DOT) { dot(-d, y, d); dot(g.w + d, y, d); }
+    // углы — дугой, чтобы край не ломался
+    for (let q = 0; q < 4; q++) {
+      const cx = q % 2 ? g.w : 0;
+      const cy = q < 2 ? 0 : g.h;
+      const s0 = q % 2 ? 1 : -1;
+      const s1 = q < 2 ? -1 : 1;
+      for (let u = DOT / 2; u < d; u += DOT) dot(cx + s0 * u, cy + s1 * Math.sqrt(Math.max(0, d * d - u * u)), d);
+    }
+  }
   ctx.restore();
 }
 
