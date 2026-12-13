@@ -7,7 +7,8 @@ import { COMPONENTS, outSides } from '../components.js';
 import { key, parseKey } from '../state.js';
 import { fmt } from '../fmt.js';
 import { upgradesFor, modsOf, toggleMod } from '../upgrades.js';
-import { canAfford, UP_COST, levelBudget } from '../economy.js';
+import { canAfford, UP_COST, levelBudget, craftMode, upCraftShort, UP_CRAFT } from '../economy.js';
+import { itemIcon } from './icons.js';
 import { tileModel } from '../render/drawComponents.js';
 import { animOf } from '../render/anim.js';
 import * as scene3d from '../render3d/scene3d.js';
@@ -131,9 +132,20 @@ function build(state) {
     const ic = el('span', 'ws-up-icon');
     ic.innerHTML = upgradeIcon(u.id);
     const body = el('span', 'ws-up-body');
-    body.append(el('span', 'ws-up-name', u.short || u.name), el('span', 'ws-up-formula', u.formula));
+    body.append(el('span', 'ws-up-name', u.short || u.name), el('span', 'ws-up-what', u.what), el('span', 'ws-up-formula', u.formula));
     card.append(ic, body);
     if (levelBudget(state.level) != null) card.append(el('span', 'ws-up-cost', String(UP_COST[u.id] || 0)));
+    else if (craftMode(state.level)) {
+      // песочница: цена в предметах — значок и число
+      const cost = el('span', 'ws-up-cost craft');
+      for (const [k, n] of Object.entries(UP_CRAFT[u.id] || {})) {
+        const c = el('span', 'ws-up-ci');
+        c.innerHTML = itemIcon(k, 14);
+        c.append(String(n));
+        cost.append(c);
+      }
+      card.append(cost);
+    }
     card.addEventListener('click', () => toggle(u.id, card));
     list.append(card);
     return { u, card };
@@ -141,7 +153,9 @@ function build(state) {
   function toggle(id, card) {
     touch(state, ws.x, ws.y, `mods:${ws.x},${ws.y}`);
     const adding = !modsOf(tile).includes(id);
-    const r = adding && !canAfford(state, UP_COST[id] || 0) ? { ok: false, reason: 'Не хватает бюджета' } : toggleMod(tile, id);
+    const short = adding ? upCraftShort(state, id) : null;
+    const r = adding && !canAfford(state, UP_COST[id] || 0) ? { ok: false, reason: 'Не хватает бюджета' }
+      : short ? { ok: false, reason: 'Не хватает материалов на складе' } : toggleMod(tile, id);
     if (r.ok) state.events.push({ type: 'param_changed', x: ws.x, y: ws.y, key: 'mods', value: tile.params.mods || '' });
     else {
       // гнёзд нет — трясём гнёзда, слов не нужно

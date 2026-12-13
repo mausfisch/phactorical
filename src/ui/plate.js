@@ -267,7 +267,9 @@ export function renderInventory(box, I) {
 }
 
 // ── улучшения: гнёзда-квадраты, как слоты модулей в Factorio ──
-const UP_ICON = { bearings: () => icon('bearing', 20), alloy: () => `<svg class="it" viewBox="0 0 512 512" width="22" height="22" aria-hidden="true">${GAME.anvil}</svg>`, fins: () => icon('heater', 20) };
+const UP_ICON = { bearings: () => icon('bearing', 20), alloy: () => `<svg class="it" viewBox="0 0 512 512" width="22" height="22" aria-hidden="true">${GAME.anvil}</svg>`, fins: () => icon('heater', 20),
+  carbide: () => `<svg class="it" viewBox="0 0 512 512" width="22" height="22" aria-hidden="true">${GAME['metal-disc']}</svg>`,
+  buckets: () => icon('droplet', 20), airfoil: () => icon('fan', 20) };
 
 /** Значок улучшения. */
 export function upgradeIcon(id) {

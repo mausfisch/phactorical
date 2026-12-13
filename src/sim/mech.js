@@ -7,7 +7,7 @@ import { COMPONENTS, mechPorts, defaultParams, tileParams } from '../components.
 import { getTile, parseKey } from '../state.js';
 import { steamSource } from './steam.js';
 import { tileInertia, bearingFriction, stepSourced, stepCoast } from './dynamics.js';
-import { upgradedEta } from '../upgrades.js';
+import { upgradedEta, wheelFactor, windCp } from '../upgrades.js';
 
 const tileAt = (state, k) => {
   const [x, y] = parseKey(k);
@@ -39,11 +39,14 @@ export function sourceChar(tile, ctx, k) {
   }
   if (tile.type === 'waterwheel') {
     // характеристика из импульса струи (TZ-B6 §5): M₀ = ρQvr, ω₀ = v/r
-    const { M0, w0 } = waterWheelChar(WATER_WHEEL.Q, WATER_WHEEL.v, WATER_WHEEL.r);
+    const ww = waterWheelChar(WATER_WHEEL.Q, WATER_WHEEL.v, WATER_WHEEL.r);
+    const M0 = ww.M0 * wheelFactor(tile); // ковши (13.12)
+    const w0 = ww.w0;
     return { M0, w0, wCap: Infinity, info: { M0, w0, Q: WATER_WHEEL.Q, v: WATER_WHEEL.v, r: WATER_WHEEL.r } };
   }
   if (tile.type === 'windmill') {
-    const { M0, w0, Pmax } = windmillChar(p.R);
+    const cp = windCp(tile); // профильные лопасти (13.12)
+    const { M0, w0, Pmax } = cp ? windmillChar(p.R, undefined, undefined, cp) : windmillChar(p.R);
     return { M0, w0, wCap: Infinity, info: { M0, w0, Pmax, R: p.R, v: C.WIND_V } };
   }
   if (tile.type === 'steam') {

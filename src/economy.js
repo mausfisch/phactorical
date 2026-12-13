@@ -12,7 +12,7 @@ export const COST = {
   smelter: 50, electrolyzer: 60, rollmill: 50, wiredraw: 45, assembler: 70,
   tpp_boiler: 80, tpp_turbine: 90, tpp_gen: 70, tpp_tower: 60, storage: 0, coaldock: 0,
 };
-export const UP_COST = { bearings: 8, alloy: 12, fins: 6 };
+export const UP_COST = { bearings: 8, alloy: 12, fins: 6, carbide: 15, buckets: 20, airfoil: 18 };
 
 export function costOf(type) {
   return COST[type] ?? 10;
@@ -72,6 +72,12 @@ export const CRAFT = {
   tpp_gen: { wire: 10, sheet: 10 }, tpp_tower: { iron: 40 },
 };
 export const START_KIT = { ore: 60, parts: 30 };
+// улучшения в песочнице тоже из произведённого (13.12): подшипники — детали, сталь и рёбра — железо,
+// твёрдый сплав — железо и детали, ковши и профиль — листы
+export const UP_CRAFT = {
+  bearings: { parts: 2 }, alloy: { iron: 4 }, fins: { iron: 2 },
+  carbide: { iron: 6, parts: 4 }, buckets: { sheet: 4, parts: 2 }, airfoil: { sheet: 6 },
+};
 
 const PART_KG = 2; // C.ORE_PER_PART: на складе детали лежат в кг
 const toKg = (item, n) => (item === 'parts' ? n * PART_KG : n);
@@ -90,6 +96,8 @@ export function stock(state) {
   for (const t of (state.grid && state.grid.tiles) || []) {
     if (!t || t.locked) continue;
     for (const [k, n] of Object.entries(CRAFT[t.type] || {})) out[k] = (out[k] || 0) - toKg(k, n);
+    const mods = (t.params && t.params.mods) || '';
+    for (const m of String(mods).split(',')) for (const [k, n] of Object.entries(UP_CRAFT[m] || {})) out[k] = (out[k] || 0) - toKg(k, n);
   }
   return out;
 }
@@ -99,5 +107,13 @@ export function craftShort(state, type, count = 1) {
   if (!craftMode(state.level)) return null;
   const st = stock(state);
   for (const [k, n] of Object.entries(CRAFT[type] || {})) if ((st[k] || 0) + 1e-9 < toKg(k, n) * count) return { item: k, need: n * count, have: k === 'parts' ? (st[k] || 0) / PART_KG : st[k] || 0 };
+  return null;
+}
+
+/** Чего не хватает на улучшение id в песочнице (null — хватает или не песочница). */
+export function upCraftShort(state, id) {
+  if (!craftMode(state.level)) return null;
+  const st = stock(state);
+  for (const [k, n] of Object.entries(UP_CRAFT[id] || {})) if ((st[k] || 0) + 1e-9 < toKg(k, n)) return { item: k, need: n, have: k === 'parts' ? (st[k] || 0) / PART_KG : st[k] || 0 };
   return null;
 }

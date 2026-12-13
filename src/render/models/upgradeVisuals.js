@@ -26,6 +26,15 @@ export function upgradePrims(tile) {
       for (const t of [-0.16, 0.16]) out.push({ k: 'ring', c: along(t), r: 0.09, w: 0.03, plane: main[2], mat: 'metal' });
     } else if (id === 'fins') {
       for (let i = 0; i < 5; i++) out.push({ k: 'disc', c: along(-0.22 + i * 0.11), r: 0.145, h: 0.014, plane: main[2], mat: 'e' });
+    } else if (id === 'carbide') {
+      // твёрдосплавные зубья: тёмные кольца на коронке бура
+      for (const z of [0.12, 0.2]) out.push({ k: 'ring', c: [0, 0, z], r: 0.13, w: 0.025, plane: 'z', mat: 'e+2' });
+    } else if (id === 'buckets') {
+      // ковши: светлый обод колеса
+      out.push({ k: 'ring', c: [0, 0, 0.45], r: 0.36, w: 0.03, plane: 'u', mat: 'e+1' });
+    } else if (id === 'airfoil') {
+      // профиль: обтекатель ступицы
+      out.push({ k: 'disc', c: [0, 0, 0.7], r: 0.09, h: 0.06, plane: 'u', mat: 'e+1' });
     }
   }
   return out;

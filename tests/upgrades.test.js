@@ -46,8 +46,8 @@ test('upgrades: подшипники — потери × 0,4; рёбра — т�
 
 test('upgrades: каждое улучшение видно на модели', () => {
   for (const id of Object.keys(UPGRADES)) {
-    const t = makeTile('shaft');
-    toggleMod(t, id);
+    const t = makeTile(UPGRADES[id].applies[0]);
+    ok(toggleMod(t, id).ok, id);
     ok(upgradePrims(t).length > 0, id);
   }
   eq(upgradePrims(makeTile('shaft')), []);

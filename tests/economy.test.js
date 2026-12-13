@@ -55,3 +55,39 @@ test('песочница: стройка из произведённого — �
   s.sim.storage.totals.parts = 100;
   ok(canPlace(s, 'steam', free[5] % s.grid.w, Math.floor(free[5] / s.grid.w), 0).ok, 'привезённое железо не засчиталось');
 });
+
+import { upCraftShort, UP_CRAFT } from '../src/economy.js';
+import { toggleMod, drillFactor, wheelFactor } from '../src/upgrades.js';
+import { makeTile } from '../src/components.js';
+import { sourceChar } from '../src/sim/mech.js';
+
+test('улучшения в песочнице стоят материалов со склада и возвращаются при снятии', () => {
+  const s = createState();
+  loadLevel(s, 'sandbox');
+  ok(upCraftShort(s, 'alloy'), 'железа в наборе нет — сталь 40Х не поставить');
+  const parts0 = stock(s).parts;
+  const t = makeTile('shaft');
+  s.grid.tiles[0] = t;
+  const p1 = stock(s).parts;
+  toggleMod(t, 'bearings');
+  eq(stock(s).parts, p1 - UP_CRAFT.bearings.parts * 2);
+  toggleMod(t, 'bearings');
+  eq(stock(s).parts, p1);
+  ok(parts0 > p1);
+});
+
+test('улучшения выработки: бур × 1,6, колесо × 1,8 по моменту', () => {
+  const d = makeTile('drill');
+  eq(drillFactor(d), 1);
+  toggleMod(d, 'carbide');
+  eq(drillFactor(d), 1.6);
+  const w = makeTile('waterwheel');
+  const m0 = sourceChar(w).M0;
+  toggleMod(w, 'buckets');
+  ok(Math.abs(sourceChar(w).M0 / m0 - 1.8) < 1e-9);
+  eq(wheelFactor(w), 1.8);
+  const wm = makeTile('windmill');
+  const p0 = sourceChar(wm).info.Pmax;
+  toggleMod(wm, 'airfoil');
+  ok(sourceChar(wm).info.Pmax > p0 * 1.3);
+});

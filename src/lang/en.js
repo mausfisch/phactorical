@@ -359,7 +359,7 @@ export const DICT = {
  "Поставка": "Supply",
  "Поставка угля": "Coal supply",
  "Потери": "Losses",
- "Потери в детали × 0,4": "Losses in the part × 0.4",
+ "Потери в детали × 0,4": "Part losses × 0.4",
  "Потери на трение": "Friction losses",
  "Потери превращаются в тепло. Деталь греется, пока теплоотдача не сравняется с потерями: T = T₀ + P/(hA). Выше 90 °C смазка сдаёт, выше 200 °C — заклинивание.": "Losses turn into heat. The part warms up until heat transfer matches the losses: T = T₀ + P/(hA). Above 90 °C the grease gives up, above 200 °C — seizure.",
  "Поток P": "Flow P",
@@ -708,7 +708,20 @@ export const DICT = {
  "Кассандра расскажет о детали": "Cassandra will explain this part",
  "Здесь открыто всё, но строишь ты из того, что произвёл сам. Для начала у тебя 60 кг руды и 30 деталей.": "Everything is unlocked here, but you build from what you produce yourself. To start you have 60 kg of ore and 30 parts.",
  "Наведи на деталь в панели, и увидишь, из чего она собирается. Снос возвращает всё обратно.": "Hover a part in the panel to see what it's made of. Removing a part gives everything back.",
- "Не хватает материалов": "Not enough materials"
+ "Не хватает материалов": "Not enough materials",
+ "Твёрдосплавные зубья": "Carbide teeth",
+ "Твёрдый сплав": "Carbide",
+ "Добыча бура × 1,6 при той же мощности": "Drill output × 1.6 at the same power",
+ "Карбид вольфрама вдвое твёрже стали: зуб не тупится и за оборот снимает больше породы. Момент тот же — значит, на килограмм уходит меньше джоулей.": "Tungsten carbide is twice as hard as steel: the tooth stays sharp and cuts more rock per turn. Same torque, so fewer joules per kilogram.",
+ "Ковши вместо лопаток": "Buckets instead of paddles",
+ "Ковши": "Buckets",
+ "Момент колеса × 1,8": "Wheel torque × 1.8",
+ "Плоская лопатка гасит струю, ковш разворачивает её назад: импульс меняется почти вдвое (колесо Пелтона).": "A flat paddle stops the jet, a bucket turns it back: the momentum change nearly doubles (Pelton wheel).",
+ "Профильные лопасти": "Airfoil blades",
+ "Профиль": "Airfoil",
+ "Cp 0,35 → 0,47": "Cp 0.35 → 0.47",
+ "Лопасть-крыло работает подъёмной силой, а не напором: ветряк снимает больше энергии ветра. Потолок — предел Беца 0,59.": "A wing-shaped blade works by lift, not drag: the windmill takes more energy from the wind. The ceiling is the Betz limit, 0.59.",
+ "Не хватает материалов на складе": "Not enough materials in storage"
 };
 
 export const TEMPLATES = [
