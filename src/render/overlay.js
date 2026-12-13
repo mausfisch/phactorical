@@ -492,7 +492,7 @@ function figurine(ctx, state, view) {
   const x = (i % g.w) + 1.6;
   const y = Math.floor(i / g.w) - 0.4;
   const p = view.toScreen(x, y, 0);
-  const h = 70 * (view.scale || 1);
+  const h = 120 * (view.scale || 1);
   const w = h * (figImg.naturalWidth / figImg.naturalHeight);
   ctx.save();
   ctx.globalAlpha = 0.35;
