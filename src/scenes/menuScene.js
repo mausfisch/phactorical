@@ -1,6 +1,7 @@
 // Титульный экран и выбор глав (TZ-A4 T2). Владелец — TZ-A4.
-// Фон — шестерни в зацеплении (скорости по z₁/z₂), дуга планеты и спутник: меню тоже «по физике».
-import { drawField } from '../render/field.js';
+// Фон — шестерни в зацеплении (скорости по z₁/z₂), планета с орбитой и линии тока потенциального
+// обтекания вокруг них (TZ-A11, постер PHASE): меню тоже «по физике».
+import { streamSegments, gearOutline } from '../render/menuArt.js';
 import { setScene } from './sceneManager.js';
 import { LEVELS } from '../levels/levels.js';
 import { loadProgress, saveProgress, isUnlocked, levelOrder } from '../save.js';
@@ -153,94 +154,276 @@ export function update(state, dt) {
   t += dt;
 }
 
-/** Фон: пара шестерён в зацеплении, дуга планеты, спутник на орбите. */
+/** Слой линий тока кэшируется по размеру экрана: геометрия обтекания не меняется. */
+let flow = null;
+function flowLayer(W, H, cyl, color) {
+  const key = `${W}x${H}`;
+  if (flow && flow.key === key) return flow;
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const c = cv.getContext('2d');
+  const seg = streamSegments(W, H, cyl, { step: 4, dc: 11, c0: -33 });
+  c.strokeStyle = color;
+  c.lineWidth = 1;
+  c.beginPath();
+  for (let i = 0; i < seg.length; i += 4) {
+    c.moveTo(seg[i], seg[i + 1]);
+    c.lineTo(seg[i + 2], seg[i + 3]);
+  }
+  c.stroke();
+  // слева линии уходят в ноль — там текст
+  c.globalCompositeOperation = 'destination-in';
+  const g = c.createLinearGradient(W * 0.34, 0, W * 0.56, 0);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(0,0,0,1)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, W, H);
+  const tmp = document.createElement('canvas');
+  tmp.width = W;
+  tmp.height = H;
+  flow = { key, cv, tmp };
+  return flow;
+}
+
+function strokePoly(ctx, pts) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+  ctx.closePath();
+  ctx.stroke();
+}
+
+const LAV = '#a99bff';
+const IRIS = ['#ff7a90', '#b28bff', '#6ee7d8'];
+
+/**
+ * Фон в духе постера PHASE: шестерни-чертёж в зацеплении (ω₂ = −ω₁·z₁/z₂), каркасная планета
+ * с орбитой, линии тока обтекают их, линейка глав внизу показывает путь «от рычага до орбиты».
+ */
 export function draw(ctx, state) {
   syncTheme(state);
   const th = getTheme();
   const scale = (ctx.getTransform && ctx.getTransform().a) || 1;
   const W = ctx.canvas.width / scale;
   const H = ctx.canvas.height / scale;
+  const opart = th.modelSet === 'opart';
   const E = th.energy || [th.ui.muted, th.ui.muted, th.ui.muted, th.ui.text, th.ui.text, th.ui.text, th.ui.text];
-  ctx.fillStyle = th.bg;
+  const line = opart ? LAV : E[3];
+  ctx.fillStyle = opart ? '#050407' : th.bg;
   ctx.fillRect(0, 0, W, H);
-  // планета и орбита
-  const R = Math.max(W, H) * 1.1;
-  ctx.beginPath();
-  ctx.arc(W * 0.5, H + R * 0.86, R, 0, Math.PI * 2);
-  ctx.fillStyle = th.ground && th.ground.top ? th.ground.top : '#1b315e';
-  ctx.fill();
-  ctx.strokeStyle = E[3];
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(W * 0.5, H + R * 0.86, R * 1.08, R * 1.02, 0, Math.PI * 1.1, Math.PI * 1.9);
-  ctx.strokeStyle = E[1];
-  ctx.setLineDash([2, 6]);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  const a = Math.PI * 1.15 + ((t * 0.05) % 0.7);
-  ctx.beginPath();
-  ctx.arc(W * 0.5 + Math.cos(a) * R * 1.08, H + R * 0.86 + Math.sin(a) * R * 1.02, 5, 0, Math.PI * 2);
-  ctx.fillStyle = E[6];
-  ctx.fill();
-  // шестерни: ω₂ = −ω₁·z₁/z₂ (зацепление)
+  // шестерни: модуль общий, межосевое = m·(z₁ + z₂)/2
+  const m = Math.min(W, H) * 0.0078;
   const gears = [
-    { x: W * 0.72, y: H * 0.38, z: 24, w: 0.35 },
-    { x: 0, y: 0, z: 12, w: 0 },
-    { x: 0, y: 0, z: 36, w: 0 },
+    { x: W * 0.66, y: H * 0.42, z: 32, w: 0.22 },
+    { x: 0, y: 0, z: 14, w: 0 },
+    { x: 0, y: 0, z: 22, w: 0 },
   ];
-  const m = Math.min(W, H) * 0.0085; // модуль: r = m·z/2
-  gears[1].x = gears[0].x + (m * (gears[0].z + gears[1].z)) / 2;
-  gears[1].y = gears[0].y;
-  gears[1].w = (-gears[0].w * gears[0].z) / gears[1].z;
-  const ang = Math.PI * 0.62;
-  const d2 = (m * (gears[0].z + gears[2].z)) / 2;
-  gears[2].x = gears[0].x + Math.cos(ang) * d2;
-  gears[2].y = gears[0].y + Math.sin(ang) * d2;
-  gears[2].w = (-gears[0].w * gears[0].z) / gears[2].z;
-  // поле энергии вокруг шестерён (TZ-A11): центр и зубчатый венец — источники, полосы сливаются
-  if (th.modelSet === 'opart') {
-    const src = [];
-    gears.forEach((g, i) => {
-      const r = (m * g.z) / 2;
-      const ph = t * g.w;
-      src.push({ x: g.x, y: g.y, r: r * 1.9, s: 1.3, pink: 0, ph: i * 0.3 });
-      for (let k = 0; k < 10; k++) {
-        const q = ph + (k / 10) * Math.PI * 2;
-        src.push({ x: g.x + Math.cos(q) * r, y: g.y + Math.sin(q) * r, r: r * 0.55, s: 0.55, pink: 0, ph: k / 10 });
-      }
-    });
-    drawField(ctx, { W, H, scale: 1, toScreen: (x, y) => ({ sx: x, sy: y }) }, src,
-      { ramp: [E[1], E[2], E[3], E[4], E[5], E[6]], pink: [th.accent, th.accent, th.accent] }, { time: t, res: 0.5, axis: [1, 1] });
+  const link = (i, j, ang) => {
+    const d = (m * (gears[i].z + gears[j].z)) / 2;
+    gears[j].x = gears[i].x + Math.cos(ang) * d;
+    gears[j].y = gears[i].y + Math.sin(ang) * d;
+    gears[j].w = (-gears[i].w * gears[i].z) / gears[j].z;
+  };
+  link(0, 1, -0.32);
+  link(0, 2, Math.PI * 0.7);
+  // фаза малых колёс: зуб входит во впадину (половина шага на линии центров)
+  const phaseOf = (i, ang) => (i === 0 ? t * gears[0].w : t * gears[i].w + ang + Math.PI + Math.PI / gears[i].z - (gears[0].z / gears[i].z) * (ang - t * gears[0].w));
+  const P = { x: W * 0.87, y: H * 0.76, R: Math.min(W, H) * 0.085 };
+  const cyl = gears.map((g) => ({ x: g.x, y: g.y, R: (m * g.z) / 2 + m * 2.2 })).concat([{ x: P.x, y: P.y, R: P.R * 1.25 }]);
+
+  if (typeof document !== 'undefined') {
+    const f = flowLayer(Math.round(W), Math.round(H), cyl, line);
+    ctx.globalAlpha = 0.2;
+    ctx.drawImage(f.cv, 0, 0, W, H);
+    // переливчатая полоса по линиям: три ступени (коралл → лаванда → мята), проходит экран за ~18 с
+    const c = f.tmp.getContext('2d');
+    c.globalCompositeOperation = 'source-over';
+    c.clearRect(0, 0, W, H);
+    c.drawImage(f.cv, 0, 0);
+    c.globalCompositeOperation = 'source-in';
+    const bx = (((t * 0.055) % 1.5) - 0.25) * W;
+    const bw = W * 0.06;
+    const g = c.createLinearGradient(bx - 2 * bw, 0, bx + 2 * bw, 0);
+    const stops = [[0, 'rgba(0,0,0,0)'], [0.25, IRIS[0]], [0.5, IRIS[1]], [0.75, IRIS[2]], [1, 'rgba(0,0,0,0)']];
+    for (let i = 0; i < stops.length - 1; i++) {
+      g.addColorStop(stops[i][0], stops[i][1]);
+      g.addColorStop(Math.min(1, stops[i + 1][0] - 0.0001), stops[i][1]);
+    }
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 0.75;
+    ctx.drawImage(f.tmp, 0, 0, W, H);
+    ctx.globalAlpha = 1;
   }
+
+  // шестерни — чертёж: контур зубьев, делительная окружность пунктиром, ступица
   gears.forEach((g, i) => {
     const r = (m * g.z) / 2;
-    const ph = t * g.w + (i === 1 ? Math.PI / g.z : 0);
-    // тёмная фигура в три ступени (как детали в мире) поверх светящегося поля
-    if (th.figure) {
-      for (const [k, c] of [[1, th.figure[1]], [0.66, E[0]], [0.33, E[2]]]) {
-        ctx.beginPath();
-        ctx.arc(g.x, g.y, r * 0.92 * k, 0, Math.PI * 2);
-        ctx.fillStyle = c;
-        ctx.fill();
-      }
-    }
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = th.figure ? E[6] : E[[5, 6, 3][i]];
+    const ang = i === 1 ? -0.32 : Math.PI * 0.7;
+    const ph = phaseOf(i, ang);
+    ctx.fillStyle = opart ? '#050407' : th.bg;
+    ctx.beginPath();
+    ctx.arc(g.x, g.y, r + m, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = line;
+    ctx.lineWidth = 1.2;
+    ctx.lineJoin = 'round';
+    strokePoly(ctx, gearOutline(g.x, g.y, g.z, m, ph));
+    ctx.globalAlpha = 0.45;
+    ctx.setLineDash([2, 5]);
     ctx.beginPath();
     ctx.arc(g.x, g.y, r, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    // спицы: показывают вращение
     ctx.beginPath();
-    for (let k = 0; k < g.z; k++) {
-      const q = ph + (k / g.z) * Math.PI * 2;
-      ctx.moveTo(g.x + Math.cos(q) * r * 0.88, g.y + Math.sin(q) * r * 0.88);
-      ctx.lineTo(g.x + Math.cos(q) * r * 1.06, g.y + Math.sin(q) * r * 1.06);
+    for (let k = 0; k < 6; k++) {
+      const q = ph + (k / 6) * Math.PI * 2;
+      ctx.moveTo(g.x + Math.cos(q) * r * 0.3, g.y + Math.sin(q) * r * 0.3);
+      ctx.lineTo(g.x + Math.cos(q) * (r - 2.2 * m), g.y + Math.sin(q) * (r - 2.2 * m));
     }
+    ctx.globalAlpha = 0.5;
     ctx.stroke();
+    ctx.globalAlpha = 1;
+    // ступица: три ступени переливчатого цвета, большая — со штриховкой, как диски постера Nebula
+    const hub = r * (i === 0 ? 0.3 : 0.26);
+    IRIS.forEach((col, k) => {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, hub * (1 - k * 0.3), 0, Math.PI * 2);
+      ctx.fill();
+    });
+    if (i === 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, hub, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = '#050407';
+      for (let y = g.y - hub; y < g.y + hub; y += 4) ctx.fillRect(g.x - hub, y + 2.6, hub * 2, 1.4);
+      ctx.restore();
+    }
+    ctx.fillStyle = '#050407';
     ctx.beginPath();
-    ctx.arc(g.x, g.y, r * 0.18, 0, Math.PI * 2);
-    ctx.fillStyle = E[[6, 6, 4][i]];
+    ctx.arc(g.x, g.y, hub * 0.22, 0, Math.PI * 2);
     ctx.fill();
   });
-  if (th.grain) paintGrain(ctx, W, H, th.grain);
+  // перекрестие на большой шестерне
+  const G = gears[0];
+  const L = ((m * G.z) / 2 + m) * 1.3;
+  ctx.strokeStyle = line;
+  ctx.globalAlpha = 0.55;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(G.x - L, G.y);
+  ctx.lineTo(G.x - L * 0.82, G.y);
+  ctx.moveTo(G.x + L * 0.82, G.y);
+  ctx.lineTo(G.x + L, G.y);
+  ctx.moveTo(G.x, G.y - L);
+  ctx.lineTo(G.x, G.y - L * 0.82);
+  ctx.moveTo(G.x, G.y + L * 0.82);
+  ctx.lineTo(G.x, G.y + L);
+  ctx.stroke();
+  ctx.setLineDash([1, 6]);
+  ctx.beginPath();
+  ctx.arc(G.x, G.y, L * 0.9, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+
+  // каркасная планета: параллели и медленно вращающиеся меридианы
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 1;
+  ctx.fillStyle = opart ? '#050407' : th.bg;
+  ctx.beginPath();
+  ctx.arc(P.x, P.y, P.R, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.globalAlpha = 0.5;
+  for (let k = -3; k <= 3; k++) {
+    const y = (P.R * k) / 4;
+    const hw = Math.sqrt(P.R * P.R - y * y);
+    ctx.beginPath();
+    ctx.ellipse(P.x, P.y + y, hw, hw * 0.16, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  for (let k = 0; k < 6; k++) {
+    const q = ((k / 6) * Math.PI + t * 0.12) % Math.PI;
+    ctx.beginPath();
+    ctx.ellipse(P.x, P.y, Math.abs(Math.cos(q)) * P.R + 0.01, P.R, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  // орбита и спутник (коралловый — единственный тёплый акцент)
+  const ox = P.R * 1.9;
+  const oy = P.R * 0.55;
+  ctx.save();
+  ctx.translate(P.x, P.y);
+  ctx.rotate(-0.28);
+  ctx.setLineDash([3, 5]);
+  ctx.globalAlpha = 0.7;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, ox, oy, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+  const sa = t * 0.35;
+  ctx.fillStyle = '#ff7a86';
+  ctx.beginPath();
+  ctx.arc(Math.cos(sa) * ox, Math.sin(sa) * oy, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // линейка глав: путь «от рычага до орбиты»; пройденное — коралловым, следующая глава — ромб
+  const order = levelOrder(LEVELS);
+  const names = LEVELS.map((l, i) => (l ? l.title : `Глава ${i + 1}`)).concat(['Орбита']);
+  const done = state.progress && state.progress.completed ? order.filter((id) => state.progress.completed.includes(id)).length : 0;
+  const x0 = W * 0.08;
+  const x1 = W * 0.92;
+  const y0 = H - 58;
+  const n = names.length - 1;
+  const step = (x1 - x0) / (n * 8);
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 0.55;
+  ctx.beginPath();
+  for (let k = 0; k <= n * 8; k++) {
+    const x = Math.round(x0 + k * step) + 0.5;
+    const h = k % 8 === 0 ? 10 : k % 4 === 0 ? 6 : 3;
+    ctx.moveTo(x, y0);
+    ctx.lineTo(x, y0 - h);
+  }
+  ctx.moveTo(x0, y0 + 0.5);
+  ctx.lineTo(x1, y0 + 0.5);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  const cur = Math.min(n, done);
+  if (cur > 0) {
+    ctx.strokeStyle = '#ff7a86';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0 + 0.5);
+    ctx.lineTo(x0 + cur * 8 * step, y0 + 0.5);
+    ctx.stroke();
+  }
+  const cx = x0 + cur * 8 * step;
+  ctx.fillStyle = '#ff7a86';
+  ctx.save();
+  ctx.translate(cx, y0 + 0.5);
+  ctx.rotate(Math.PI / 4);
+  ctx.fillRect(-3.5, -3.5, 7, 7);
+  ctx.restore();
+  ctx.font = '500 11px -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif';
+  ctx.textBaseline = 'top';
+  names.forEach((name, i) => {
+    const x = x0 + i * 8 * step;
+    ctx.textAlign = i === 0 ? 'left' : i === n ? 'right' : 'center';
+    ctx.fillStyle = i <= cur ? '#ff9aa5' : 'rgba(235,235,245,0.4)';
+    ctx.fillText(name, x, y0 + 12);
+    ctx.fillStyle = 'rgba(169,155,255,0.75)';
+    ctx.fillText(String(i + 1).padStart(2, '0'), x, y0 - 26);
+  });
+  if (th.grain) paintGrain(ctx, W, H, th.grain * 0.6);
 }

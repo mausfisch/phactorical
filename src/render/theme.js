@@ -81,7 +81,7 @@ export const THEMES = {
     },
     terrain: {
       ore: { base: oklch(0.19, 0.04, 275), dot: OP_ORE },
-      river: { base: oklch(0.29, 0.07, 245), streak: OP_RAMP[4] },
+      river: { base: oklch(0.215, 0.05, 262), streak: OP_RAMP[5] },
       rock: { top: OP_BG, side: OP_BG },
       dock: { base: oklch(0.26, 0.01, 250), plank: OP_RAMP[0] },
     },

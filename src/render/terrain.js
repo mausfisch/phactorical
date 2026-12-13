@@ -167,7 +167,6 @@ function drawOpartTerrain(ctx, view, state, th) {
         cellPath(ctx, view, x, y, 0);
         ctx.fillStyle = th.terrain.river.base;
         ctx.fill();
-        drawRiver(ctx, view, x, y, time, th);
       } else if (t === 'dock') {
         cellPath(ctx, view, x, y, 0, 0.04);
         ctx.fillStyle = th.terrain.dock.base;
@@ -178,6 +177,7 @@ function drawOpartTerrain(ctx, view, state, th) {
       }
     }
   }
+  drawOpartRiver(ctx, view, state, th, time);
   // волосяная сетка раз в 4 клетки
   ctx.strokeStyle = th.ground.line;
   ctx.globalAlpha = 0.35;
@@ -196,6 +196,83 @@ function drawOpartTerrain(ctx, view, state, th) {
     ctx.lineTo(p1.sx, p1.sy);
   }
   ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+/**
+ * Вода «Оп-арта» (TZ-A11, правка человека): не яркие штрихи, а тёмная гладь с тонкими параллельными
+ * линиями течения (как «Current» Бриджет Райли). Линии слегка волнятся и огибают то, что стоит в воде
+ * (колесо), — расходятся перед ним и сходятся за ним. По течению медленно идёт светлая волна,
+ * яркость линий — три ступени. Кромка русла — волосяная лавандовая линия.
+ */
+export const RIVER_LINES = 4;
+export function riverOffset(X, Y, time, obstacles) {
+  let u = 0.03 * Math.sin(Y * 1.7 + X * 2.3 - time * 0.6);
+  for (const o of obstacles) {
+    const dy = Y - o.y;
+    const side = X - o.x;
+    const a = Math.abs(side);
+    if (a > 1 || Math.abs(dy) > 1.6) continue;
+    const k = Math.exp(-(dy * dy) / 0.32) * (1 - a);
+    u += (side >= 0 ? 1 : -1) * 0.42 * k;
+  }
+  return u;
+}
+
+function drawOpartRiver(ctx, view, state, th, time) {
+  const { w, h, terrain, tiles } = state.grid;
+  const isRiver = (x, y) => x >= 0 && y >= 0 && x < w && y < h && terrain[y * w + x] === 'river';
+  const obstacles = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (isRiver(x, y) && tiles && tiles[y * w + x]) obstacles.push({ x: x + 0.5, y: y + 0.5 });
+  const paths = [new Path2D(), new Path2D(), new Path2D()];
+  const SEG = 5;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!isRiver(x, y)) continue;
+      for (let i = 0; i < RIVER_LINES; i++) {
+        const X = x + (i + 0.5) / RIVER_LINES;
+        for (let k = 0; k < SEG; k++) {
+          const y0 = y + k / SEG;
+          const y1 = y + (k + 1) / SEG;
+          // светлая волна по течению: период ~12 с, три ступени яркости
+          const b = 0.5 + 0.5 * Math.sin((y0 + 0.1) * 0.8 - time * 0.5 + X * 0.15);
+          const p = paths[b < 0.55 ? 0 : b < 0.85 ? 1 : 2];
+          const a = view.toScreen(X + riverOffset(X, y0, time, obstacles), y0, 0.005);
+          const c = view.toScreen(X + riverOffset(X, y1, time, obstacles), y1, 0.005);
+          p.moveTo(a.sx, a.sy);
+          p.lineTo(c.sx, c.sy);
+        }
+      }
+    }
+  }
+  ctx.lineWidth = Math.max(0.75, 0.9 * view.scale);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = th.terrain.river.streak;
+  [0.12, 0.22, 0.4].forEach((al, i) => {
+    ctx.globalAlpha = al;
+    ctx.stroke(paths[i]);
+  });
+  // кромка русла
+  const edge = new Path2D();
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!isRiver(x, y)) continue;
+      const seg = (u0, v0, u1, v1) => {
+        const a = view.toScreen(u0, v0, 0.005);
+        const b = view.toScreen(u1, v1, 0.005);
+        edge.moveTo(a.sx, a.sy);
+        edge.lineTo(b.sx, b.sy);
+      };
+      if (!isRiver(x - 1, y) && x > 0) seg(x, y, x, y + 1);
+      if (!isRiver(x + 1, y) && x < w - 1) seg(x + 1, y, x + 1, y + 1);
+      if (!isRiver(x, y - 1) && y > 0) seg(x, y, x + 1, y);
+      if (!isRiver(x, y + 1) && y < h - 1) seg(x, y + 1, x + 1, y + 1);
+    }
+  }
+  ctx.globalAlpha = 0.6;
+  ctx.strokeStyle = th.ground.edge;
+  ctx.lineWidth = 1;
+  ctx.stroke(edge);
   ctx.globalAlpha = 1;
 }
 

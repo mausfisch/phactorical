@@ -165,7 +165,7 @@ function drawWorld(ctx, view, state, withUi) {
     const E = th.energy;
     drawField(ctx, view, fieldSources(state, (t) => (COMPONENTS[t] ? COMPONENTS[t].category : 'transmission')),
       { ramp: [E[1], E[2], E[3], E[4], E[5], E[6]], pink: ['#5a1038', th.accent || '#f30655', '#ff8fb8'] },
-      { time: realTime, res: [0.5, 0.4, 0.3][(state.ui.quality && state.ui.quality.level) || 0], camera: state.camera, sub: 3 });
+      { time: realTime, res: [0.5, 0.4, 0.3][(state.ui.quality && state.ui.quality.level) || 0], camera: state.camera, sub: 2, amp: 0.3 });
     measure('render.field');
   }
   if (withUi) drawHighlights(ctx, view, state);

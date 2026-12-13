@@ -186,3 +186,22 @@
     linear-gradient(var(--lav-line), var(--lav-line)) bottom right / 18px 1px no-repeat,
     linear-gradient(var(--lav-line), var(--lav-line)) bottom right / 1px 18px no-repeat;
 }
+
+/* ── Меню: заголовок-постер PHASE — коралловый широкий гротеск, без градиента ── */
+.menu-title { color: #ff7a86 !important; background: none !important; -webkit-text-fill-color: #ff7a86; font-size: clamp(56px, 7.2vw, 104px) !important; letter-spacing: -0.045em !important; line-height: 0.95 !important; }
+.menu-sub { color: rgba(235, 235, 245, 0.62) !important; font-size: 20px !important; margin-top: 14px !important; }
+.menu-vol { color: rgba(235, 235, 245, 0.5) !important; }
+.menu-btn { min-height: 46px; padding: 12px 24px !important; font-weight: 600 !important; }
+.menu-btn:not(.primary) { -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--rim); }
+
+/* ── Шторка главы: номер главы — крупный коралловый контур, как цифры постера PHASE ── */
+.modal-card { position: relative; }
+.modal-kicker { color: var(--lav) !important; font: 600 13px var(--font-ui) !important; }
+.modal-kicker[data-num]::after {
+  content: attr(data-num); position: absolute; top: 18px; right: 28px; pointer-events: none;
+  font: 700 76px / 1 var(--font-display); letter-spacing: -0.05em; color: transparent; -webkit-text-stroke: 1px #ff7a86;
+}
+.modal-actions { display: flex; gap: 10px; }
+.modal-actions .modal-btn { flex: 1; min-height: 50px; font: 600 16px var(--font-ui) !important; }
+.modal-btn:focus-visible, .menu-btn:focus-visible { outline: 2px solid var(--lav) !important; outline-offset: 3px; }
+.modal-btn.primary:focus:not(:focus-visible) { outline: none !important; }

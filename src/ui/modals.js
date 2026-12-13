@@ -76,7 +76,9 @@ export function showIntro(level, onStart) {
     return;
   }
   const card = el('div', 'modal-card');
-  card.append(txt('div', 'modal-kicker', level.sandbox ? 'Свободный режим' : `Глава ${level.index}`));
+  const kick = txt('div', 'modal-kicker', level.sandbox ? 'Свободный режим' : `Глава ${level.index}`);
+  if (!level.sandbox) kick.dataset.num = String(level.index).padStart(2, '0');
+  card.append(kick);
   card.append(txt('h2', 'modal-title', level.title), txt('div', 'modal-sub', level.subtitle || ''));
   card.append(txt('p', 'modal-text', level.intro || ''));
   if (level.goal) {
@@ -121,7 +123,9 @@ export function showWin(level, stats, onNext, onStay) {
     return;
   }
   const card = el('div', 'modal-card win');
-  card.append(txt('div', 'modal-kicker', `Глава ${level.index}`), txt('h2', 'modal-title', 'Глава пройдена'));
+  const kick = txt('div', 'modal-kicker', `Глава ${level.index}`);
+  kick.dataset.num = String(level.index).padStart(2, '0');
+  card.append(kick, txt('h2', 'modal-title', 'Глава пройдена'));
   const grid = el('div', 'modal-stats');
   const stat = (k, v) => {
     const s = el('div', 'modal-stat');

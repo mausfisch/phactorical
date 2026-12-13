@@ -1,11 +1,11 @@
-// Поле энергии (TZ-A11) — главный образ оп-арта: под работающими деталями по полу расходятся
-// ступенчатые полосы (фиолет → синий → бирюза → мята), пятна соседних деталей сливаются в одну
-// текучую форму (метаболы), как на постере 1. Вставшие машины — розовые полосы (постер 3).
-// Сила пятна — от реальной мощности; радиус «дышит» с фазой вращения — полосы идут волнами.
+// Поле энергии (TZ-A11) — главный образ оп-арта: работающие детали искривляют тонкую сетку пола,
+// линии огибают их, как у Бриджет Райли. Пятна соседних деталей сливаются (метаболы) — линии
+// обтекают всю цепочку целиком. Вставшие машины — коралловые линии.
+// Сила пятна — от реальной мощности.
 //
 // Устройство (WebGL2, без библиотек):
 //   1) каждая деталь — квад-«капля» с ядром (1 − d²/r²)², складываются сложением в текстуру ½ экрана;
-//   2) полноэкранный проход квантует сумму в 6 ступеней палитры — края ступеней чёткие.
+//   2) полноэкранный проход смещает сетку пола по градиенту суммы и рисует её тонкими линиями.
 // Если WebGL2 нет — слой просто не рисуется (игра остаётся как есть).
 // Чистые функции (fieldSources, bandOf) проверяются в Node.
 
@@ -98,52 +98,76 @@ void main() {
   gl_Position = vec4(aCorner, 0.0, 1.0);
 }`;
 
-// Проход 2 (TZ-A11, правка человека): поле живёт в квадратах пола. Каждая клетка делится на 3×3
-// ромба; ромб показывает ступень поля в своём центре — чем сильнее, тем крупнее и светлее (полутон,
-// как решётка дисков постера 2). Медленная волна от центров (0,25 Гц, ±12 %) — видно, но не дёргает.
+// Проход 2 (TZ-A11, вторая правка человека): поле не закрашивает пол, а ИСКРИВЛЯЕТ его. Тонкая сетка пола
+// (3 линии на клетку) смещается по градиенту поля: w' = w + A·∇f — линии расходятся вокруг работающей
+// детали и огибают цепочки валов, как линии Бриджет Райли огибают форму. Видны только там, где поле есть;
+// цвет — три ступени палитры (фиолет → синий → мята), яркость — плавно от силы поля.
+// Волна: амплитуда изгиба «дышит» ±18 % раз в ~9 с, фаза бежит от центров наружу — спокойно, без мигания.
+// Меню: те же линии, но горизонтальные и в экранных координатах (uMode = 1).
 const FS_BANDS = `#version 300 es
 precision highp float;
 in vec2 vUv;
 uniform sampler2D uAcc;
 uniform vec3 uRamp[6];
 uniform vec3 uPink[3];
-uniform float uBands[6];
 uniform float uAlpha;
 uniform vec2 uView;        // W, H (css px)
 uniform vec3 uCam;         // camera.x, camera.y, zoom
 uniform float uTime;
-uniform float uSub;        // ромбов на сторону клетки
+uniform float uSub;        // линий сетки на клетку
+uniform float uAmp;        // сила изгиба, клетки
+uniform float uMode;       // 0 — изометрия пола, 1 — экран (меню)
+uniform float uCell;       // режим 1: размер «клетки» в px
+uniform vec2 uFam;         // какие семейства линий рисовать (x, y)
+uniform float uMax;        // предел смещения, клетки
 out vec4 o;
 const float TW = ${(TILE_W / 2).toFixed(1)};
 const float TH = ${(TILE_H / 2).toFixed(1)};
+const float S = ${ACC_SCALE.toFixed(4)};
 vec2 toWorld(vec2 px) {
+  if (uMode > 0.5) return px / uCell;
   float a = (px.x - uView.x * 0.5) / (TW * uCam.z);
   float b = (px.y - uView.y * 0.5) / (TH * uCam.z);
   return vec2(uCam.x + (a + b) * 0.5, uCam.y + (b - a) * 0.5);
 }
 vec2 toUv(vec2 w) {
-  vec2 d = w - uCam.xy;
-  vec2 px = vec2(uView.x * 0.5 + (d.x - d.y) * TW * uCam.z, uView.y * 0.5 + (d.x + d.y) * TH * uCam.z);
+  vec2 px;
+  if (uMode > 0.5) px = w * uCell;
+  else {
+    vec2 d = w - uCam.xy;
+    px = vec2(uView.x * 0.5 + (d.x - d.y) * TW * uCam.z, uView.y * 0.5 + (d.x + d.y) * TH * uCam.z);
+  }
   return vec2(px.x / uView.x, 1.0 - px.y / uView.y);
 }
+vec2 acc(vec2 w) { return texture(uAcc, toUv(w)).rg / S; }
+float F(vec2 w) { vec2 a = acc(w); return a.r + a.g; }
 void main() {
   vec2 px = vec2(vUv.x * uView.x, (1.0 - vUv.y) * uView.y);
-  vec2 g = toWorld(px) * uSub;
-  vec2 cell = floor(g);
-  vec2 loc = fract(g) - 0.5;
-  vec2 a = texture(uAcc, toUv((cell + 0.5) / uSub)).rg / ${ACC_SCALE.toFixed(4)};
+  vec2 w = toWorld(px);
+  vec2 a = acc(w);
   float f = a.r + a.g;
-  // волна: медленно расходится по полю
-  f *= 1.0 + 0.12 * sin(f * 3.0 - uTime * 1.6 + (cell.x + cell.y) * 0.35);
-  if (f < uBands[0]) { o = vec4(0.0); return; }
-  int b = 0;
-  for (int i = 1; i < 6; i++) if (f >= uBands[i]) b = i;
-  // размер ромба по ступени: 34 % … 84 % ячейки, зазор всегда остаётся — видно решётку пола
-  float size = 0.34 + 0.1 * float(b);
-  float d = abs(loc.x) + abs(loc.y);
-  if (max(abs(loc.x), abs(loc.y)) > size * 0.5) { o = vec4(0.0); return; }
-  vec3 c = a.g > a.r ? uPink[b > 2 ? 2 : b] : uRamp[b];
-  float al = (b == 0 ? 0.28 : (b == 1 ? 0.45 : 0.68)) * uAlpha;
+  if (f < 0.03) { o = vec4(0.0); return; }
+  // градиент поля в координатах пола
+  const float e = 0.24;
+  vec2 g = vec2(F(w + vec2(e, 0.0)) - F(w - vec2(e, 0.0)), F(w + vec2(0.0, e)) - F(w - vec2(0.0, e))) / (2.0 * e);
+  // медленная волна изгиба: бежит от центров (фаза по f), период ~9 с
+  float amp = uAmp * (1.0 + 0.18 * sin(uTime * 0.7 - f * 2.2));
+  vec2 dsp = g * amp;
+  float m = length(dsp);
+  if (m > uMax) dsp *= uMax / m;
+  vec2 q = (w + dsp) * uSub;
+  vec2 dist = abs(fract(q) - 0.5);
+  dist = 0.5 - dist;                       // расстояние до ближайшей линии, в долях шага
+  vec2 fw = max(fwidth(q), vec2(1e-4));
+  vec2 dpx = dist / fw;                    // то же в пикселях
+  float hw = 0.45 + 0.25 * smoothstep(0.8, 2.0, f);
+  vec2 cov = (1.0 - smoothstep(hw - 0.5, hw + 0.6, dpx)) * uFam;
+  float line = max(cov.x, cov.y);
+  if (line <= 0.0) { o = vec4(0.0); return; }
+  // три ступени цвета, яркость — плавная
+  float st = f < 0.55 ? 0.0 : (f < 1.25 ? 1.0 : 2.0);
+  vec3 c = a.g > a.r ? uPink[int(st)] : uRamp[int(st) * 2];
+  float al = smoothstep(0.03, 0.35, f) * (0.16 + 0.3 * smoothstep(0.2, 1.8, f)) * line * uAlpha;
   o = vec4(c * al, al);
 }`;
 
@@ -182,6 +206,8 @@ function init() {
     canvas = document.createElement('canvas');
     gl = canvas.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false });
     if (!gl) throw new Error('нет WebGL2');
+    // сумма — во float16: в 8 битах градиент «шумит», и линии сетки дрожат
+    const half = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
     const splat = program(VS_SPLAT, FS_SPLAT);
     const bands = program(VS_FULL, FS_BANDS);
     const quad = gl.createBuffer();
@@ -214,7 +240,7 @@ function init() {
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
-    P = { splat, bands, inst, acc, fbo, vaoSplat, vaoFull, accW: 0, accH: 0, data: new Float32Array(MAX_SOURCES * 6) };
+    P = { splat, bands, inst, acc, fbo, vaoSplat, vaoFull, half, accW: 0, accH: 0, data: new Float32Array(MAX_SOURCES * 6) };
     return true;
   } catch (e) {
     failed = true;
@@ -243,7 +269,8 @@ export function drawField(ctx, view, sources, colors, o = {}) {
   }
   if (P.accW !== aw || P.accH !== ah) {
     gl.bindTexture(gl.TEXTURE_2D, P.acc);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, aw, ah, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    if (P.half) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, aw, ah, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, aw, ah, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -297,13 +324,17 @@ export function drawField(ctx, view, sources, colors, o = {}) {
   gl.uniform1i(gl.getUniformLocation(P.bands, 'uAcc'), 0);
   gl.uniform3fv(gl.getUniformLocation(P.bands, 'uRamp'), colors.ramp.flatMap(hexToRgb));
   gl.uniform3fv(gl.getUniformLocation(P.bands, 'uPink'), colors.pink.flatMap(hexToRgb));
-  gl.uniform1fv(gl.getUniformLocation(P.bands, 'uBands'), BANDS);
   gl.uniform1f(gl.getUniformLocation(P.bands, 'uAlpha'), o.alpha ?? 1);
   gl.uniform2f(gl.getUniformLocation(P.bands, 'uView'), W, H);
   const cam = o.camera || { x: 0, y: 0, zoom: 1 };
   gl.uniform3f(gl.getUniformLocation(P.bands, 'uCam'), cam.x, cam.y, cam.zoom);
   gl.uniform1f(gl.getUniformLocation(P.bands, 'uTime'), o.time || 0);
   gl.uniform1f(gl.getUniformLocation(P.bands, 'uSub'), o.sub || 3);
+  gl.uniform1f(gl.getUniformLocation(P.bands, 'uAmp'), o.amp ?? 0.32);
+  gl.uniform1f(gl.getUniformLocation(P.bands, 'uMode'), o.screen ? 1 : 0);
+  gl.uniform1f(gl.getUniformLocation(P.bands, 'uCell'), o.cell || 24);
+  gl.uniform2fv(gl.getUniformLocation(P.bands, 'uFam'), o.fam || [1, 1]);
+  gl.uniform1f(gl.getUniformLocation(P.bands, 'uMax'), o.max ?? 0.42);
   gl.bindVertexArray(P.vaoFull);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   gl.bindVertexArray(null);
