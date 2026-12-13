@@ -730,10 +730,17 @@ export const DICT = {
  "запомнить / применить настройки": "copy / paste settings",
  "Shift+ПКМ / Shift+ЛКМ": "Shift+RMB / Shift+LMB",
  "Настройки запомнены.": "Settings copied.",
- "Настройки применены.": "Settings pasted."
+ "Настройки применены.": "Settings pasted.",
+ "к складу": "to storage",
+ "запомнить / вернуть вид": "save / recall view",
+ "Shift+1…4 / Alt+1…4": "Shift+1…4 / Alt+1…4"
 };
 
 export const TEMPLATES = [
+ [
+  "Вид {0} запомнен.",
+  "View {0} saved."
+ ],
  [
   "Не хватает: {0}",
   "Not enough: {0}"

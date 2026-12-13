@@ -97,6 +97,13 @@ export function focusCell(camera, x, y, ms = 450) {
   camera.vy = 0;
 }
 
+/** Перелёт к точке мира (x, y — клетки) с зумом (TZ-A18): ease-out, ввод камеры перебивает. */
+export function flyTo(camera, x, y, zoom = camera.zoom, ms = 450) {
+  camera.fly = { x0: camera.x, y0: camera.y, x1: x, y1: y, z0: camera.zoom, z1: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom)), t: 0, ms };
+  camera.vx = 0;
+  camera.vy = 0;
+}
+
 function stepFly(camera, dt) {
   const f = camera.fly;
   f.t += dt * 1000;
@@ -104,6 +111,7 @@ function stepFly(camera, dt) {
   const e = 1 - (1 - u) ** 3; // ease-out
   camera.x = f.x0 + (f.x1 - f.x0) * e;
   camera.y = f.y0 + (f.y1 - f.y0) * e;
+  if (f.z1 != null) camera.zoom = f.z0 * (f.z1 / f.z0) ** e; // зум — по логарифму, ровно на глаз
   if (u >= 1) camera.fly = null;
 }
 

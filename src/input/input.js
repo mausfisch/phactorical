@@ -6,7 +6,7 @@ import { toggleKeysHelp } from '../ui/keysHelp.js';
 import { dialogNext, talkAbout } from '../ui/tutorial.js';
 import { toGrid } from '../render/iso.js';
 import { togglePerf } from '../ui/perfOverlay.js';
-import { panBy, zoomAt, clampCamera, fitCamera, rubberClamp, stepCamera } from '../render/camera.js';
+import { panBy, zoomAt, clampCamera, fitCamera, rubberClamp, stepCamera, flyTo } from '../render/camera.js';
 import { place, remove, rotate, lineCells, canPlace } from './placement.js';
 import { getTile } from '../state.js';
 import { C } from '../physics.js';
@@ -303,13 +303,53 @@ function onKeyDown(ev) {
       toggleMute();
       s.settings.muted = !s.settings.muted; // как кнопка в HUD: флаг для иконки
       break;
+    case 'KeyH':
+      goHome(s); // к складу главы или к центру поля
+      break;
     default:
+      if (/^Digit[1-4]$/.test(ev.code) && (ev.shiftKey || ev.altKey)) {
+        // закладки вида (TZ-A18): Shift+1…4 — запомнить, Alt+1…4 — перелететь
+        ev.preventDefault();
+        const i = Number(ev.code.slice(5));
+        if (ev.shiftKey) saveView(s, i);
+        else loadView(s, i);
+        break;
+      }
       if (/^Digit[0-9]$/.test(ev.code)) {
         const n = Number(ev.code.slice(5));
         const type = visibleTools(s)[(n === 0 ? 10 : n) - 1];
         if (type) selectTool(s, type);
       }
   }
+}
+
+/** H — домой: к складу главы (первому), иначе к центру поля. */
+export function goHome(s) {
+  const g = s.grid;
+  let at = null;
+  for (let i = 0; i < g.tiles.length && !at; i++) if (g.tiles[i] && g.tiles[i].type === 'storage') at = { x: (i % g.w) + 0.5, y: Math.floor(i / g.w) + 0.5 };
+  if (!at) at = { x: g.w / 2, y: g.h / 2 };
+  flyTo(s.camera, at.x, at.y, Math.max(s.camera.zoom, 1));
+}
+
+const viewsOf = (s) => {
+  s.ui.views = s.ui.views || {};
+  const id = (s.level && s.level.id) || '';
+  return (s.ui.views[id] = s.ui.views[id] || {});
+};
+
+/** Shift+1…4: запомнить вид. */
+export function saveView(s, i) {
+  viewsOf(s)[i] = { x: s.camera.x, y: s.camera.y, zoom: s.camera.zoom };
+  s.events.push({ type: 'view_saved', n: i }, { type: 'ui_click' });
+}
+
+/** Alt+1…4: перелететь к запомненному виду (false — пусто). */
+export function loadView(s, i) {
+  const v = viewsOf(s)[i];
+  if (!v) return false;
+  flyTo(s.camera, v.x, v.y, v.zoom);
+  return true;
 }
 
 /** Пипетка Q (TZ-A15): взять тип, поворот и параметры детали под курсором; над пустым — снять инструмент. */
