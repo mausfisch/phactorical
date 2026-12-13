@@ -4,11 +4,11 @@
 html, body { margin: 0; width: 630px; height: 500px; background: #000; overflow: hidden; }
 .wrap { position: relative; width: 630px; height: 500px; }
 svg { position: absolute; left: 0; top: 0; }
-h1 { position: absolute; left: 0; right: 0; bottom: 70px; margin: 0; text-align: center; font: 700 64px 'Unbounded'; letter-spacing: -0.03em; color: #ff7a86; }
+h1 { position: absolute; left: 0; right: 0; bottom: 58px; margin: 0; text-align: center; font: 700 64px 'Unbounded'; letter-spacing: -0.03em; color: #fff; }
 p { position: absolute; left: 0; right: 0; bottom: 40px; margin: 0; text-align: center; font: 400 15px 'Plex Sans'; letter-spacing: 0.02em; color: #8a86a0; }
 </style></head><body><div class="wrap">
 <svg width="630" height="500" viewBox="0 0 630 500" id="g"></svg>
-<h1>Phactorical</h1><p>lever to orbit</p></div>
+<h1>Phactorical</h1></div>
 <script>
 // шестерня: 18 зубьев, лавандовый контур как в меню; центр — полутоновое кольцо цвета названия
 const svg = document.getElementById('g');
@@ -20,18 +20,18 @@ for (let i = 0; i < n; i++) {
   for (const [ang, r] of p) d += (d ? 'L' : 'M') + (cx + r * Math.cos(ang)).toFixed(2) + ' ' + (cy + r * Math.sin(ang)).toFixed(2) + ' ';
 }
 d += 'Z';
-let html = `<path d="${d}" fill="none" stroke="#9d8cff" stroke-width="2.2" stroke-linejoin="round"/>`;
-html += `<circle cx="${cx}" cy="${cy}" r="86" fill="none" stroke="#9d8cff" stroke-width="1.2" opacity=".55"/>`;
+let html = `<path d="${d}" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>`;
+html += `<circle cx="${cx}" cy="${cy}" r="86" fill="none" stroke="#fff" stroke-width="1.2" opacity=".55"/>`;
 for (let i = 0; i < 6; i++) {
   const a = (i / 6) * Math.PI * 2 + 0.26;
-  html += `<line x1="${cx + 30 * Math.cos(a)}" y1="${cy + 30 * Math.sin(a)}" x2="${cx + 86 * Math.cos(a)}" y2="${cy + 86 * Math.sin(a)}" stroke="#9d8cff" stroke-width="1.2" opacity=".55"/>`;
+  html += `<line x1="${cx + 30 * Math.cos(a)}" y1="${cy + 30 * Math.sin(a)}" x2="${cx + 86 * Math.cos(a)}" y2="${cy + 86 * Math.sin(a)}" stroke="#fff" stroke-width="1.2" opacity=".55"/>`;
 }
 // полутон в ступице
 for (let y = -30; y <= 30; y += 4) for (let x = -30; x <= 30; x += 4) {
   const r = Math.hypot(x, y); if (r > 30) continue;
   const k = 1 - r / 30;
-  html += `<circle cx="${cx + x}" cy="${cy + y}" r="${(0.4 + 1.5 * k).toFixed(2)}" fill="${r < 12 ? '#6ee7d8' : '#ff7a86'}"/>`;
+  html += `<circle cx="${cx + x}" cy="${cy + y}" r="${(0.4 + 1.5 * k).toFixed(2)}" fill="${r < 12 ? '#fff' : '#fff'}"/>`;
 }
-html += `<circle cx="${cx}" cy="${cy}" r="30" fill="none" stroke="#ff7a86" stroke-width="2"/>`;
+html += `<circle cx="${cx}" cy="${cy}" r="30" fill="none" stroke="#fff" stroke-width="2"/>`;
 svg.innerHTML = html;
 </script></body></html>
