@@ -10,6 +10,7 @@ import { togglePerf } from '../ui/perfOverlay.js';
 import { panBy, zoomAt, clampCamera, fitCamera, rubberClamp, stepCamera, flyTo } from '../render/camera.js';
 import { place, remove, rotate, lineCells, canPlace } from './placement.js';
 import { getTile } from '../state.js';
+import { cellOwned, plotKey, buyPlot, plots } from '../sandboxEco.js';
 import { C } from '../physics.js';
 import { COMPONENTS, outSides } from '../components.js';
 import { touch as touchParam } from '../edit/history.js';
@@ -133,6 +134,12 @@ const builtin = {
       if (LINE_TYPES.has(t.type)) {
         drag = { kind: 'line', type: t.type, start: { x: hit.gx, y: hit.gy }, startPlaced: placed, rotated: false, done: new Set([`${hit.gx},${hit.gy}`]) };
       }
+      return true;
+    }
+    // песочница (13.12): щелчок по чужому участку — купить его
+    if (!cellOwned(state, hit.gx, hit.gy) && hit.gx >= 0 && hit.gy >= 0 && hit.gx < state.grid.w && hit.gy < state.grid.h) {
+      const key = plotKey(hit.gx, hit.gy);
+      if (!buyPlot(state, key)) state.events.push({ type: 'place_denied', x: hit.gx, y: hit.gy, reason: plots(state).find((p) => p.key === key)?.buyable ? 'Не хватает жетонов: продай что-нибудь на рынке' : 'Сначала купи соседний участок' });
       return true;
     }
     if (getTile(state, hit.gx, hit.gy)) {

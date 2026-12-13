@@ -37,6 +37,8 @@ export function soundForEvent(ev) {
     case 'overheat': return { name: 'hiss' };
     case 'repair': return { name: 'repair' };
     case 'voice': return { name: 'voice', ch: ev.ch };
+    case 'plot_bought': case 'research_done': case 'figurine_bought': return { name: 'repair' };
+    case 'sold': return { name: 'select' };
     default: return null;
   }
 }

@@ -862,10 +862,50 @@ export const DICT = {
  "Плечо, к которому приложена сила. Чем оно длиннее, тем больше сила на грузе.": "The arm the force is applied to. Longer means more force on the load.",
  "Плечо груза. Чем оно короче, тем больше сила, но путь меньше.": "The load arm. Shorter means more force on the load, but a shorter travel.",
  "Тяжёлый боёк бьёт сильнее, но поднимать его дороже.": "A heavier head strikes harder, but costs more to lift.",
- "Нарезать зубья или проточить заготовку.": "What the cutter does: cut gear teeth or turn a blank."
+ "Нарезать зубья или проточить заготовку.": "What the cutter does: cut gear teeth or turn a blank.",
+ "Участок куплен.": "Plot bought.",
+ "Участок куплен": "Plot bought",
+ "Исследование завершено.": "Research done.",
+ "Исследование завершено": "Research done",
+ "Фигурка стоит у склада.": "The figurine stands by the storage.",
+ "Фигурка стоит у склада": "The figurine stands by the storage",
+ "Участок не куплен": "Plot not owned",
+ "Не хватает жетонов: продай что-нибудь на рынке": "Not enough tokens: sell something at the market",
+ "Сначала купи соседний участок": "Buy a neighbouring plot first",
+ "Не хватает жетонов": "Not enough tokens",
+ "Сначала исследуй это улучшение на рынке": "Research this upgrade at the market first",
+ "Рынок": "Market",
+ "Продать со склада": "Sell from storage",
+ "Склад пуст. Всё, что привезут ленты, можно продать здесь.": "Storage is empty. Anything the belts bring in can be sold here.",
+ "Участки": "Plots",
+ "Исследования улучшений": "Upgrade research",
+ "Сувенир": "Souvenir",
+ "Фигурка кошки": "Cat figurine",
+ "Встанет рядом со складом.": "It will stand next to the storage.",
+ "Жетоны. Щёлкни, чтобы открыть рынок.": "Tokens. Click to open the market.",
+ "Железная руда": "Iron ore",
+ "Угольный пласт": "Coal seam",
+ "Река": "River",
+ "Скала": "Rock",
+ "Пристань": "Dock",
+ "Лишнее можно продать на рынке, он открывается кнопкой с жетонами наверху. На жетоны покупаются соседние участки, исследования улучшений и одна фигурка.": "You can sell what you don't need at the market; it opens from the token button at the top. Tokens buy neighbouring plots, upgrade research and one figurine.",
+ "Пока твой только участок со складом. Тёмные участки с ценой можно купить щелчком.": "For now only the plot with the storage is yours. Click a dark plot with a price on it to buy it.",
+ "Детали строятся из того, что лежит на складе, на старте там 60 кг руды и 30 деталей. Лишнее продаётся на рынке за жетоны, а на жетоны покупаются новые участки, исследования и фигурка. Клавиша ? покажет все клавиши.": "Parts are built from what's in storage; you start with 60 kg of ore and 30 parts. Sell what you don't need at the market for tokens, and spend tokens on new plots, research and a figurine. Press ? to see all keys."
 };
 
 export const TEMPLATES = [
+ [
+  "Щёлкни по тёмному участку рядом со своими, чтобы купить его. Следующий стоит {0}.",
+  "Click a dark plot next to yours to buy it. The next one costs {0}."
+ ],
+ [
+  "{0} за кг",
+  "{0} per kg"
+ ],
+ [
+  "{0} за шт",
+  "{0} per pc"
+ ],
  [
   "Вид {0} запомнен.",
   "View {0} saved."

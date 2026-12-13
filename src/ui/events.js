@@ -101,6 +101,9 @@ export function eventsFromSim(state, t = nowSec()) {
       // перенос настроек (TZ-A15): значок и имя детали, без слов
       const copied = ev.type === 'settings_copied';
       logEvent(state, { kind: 'settings', replace: true, text: copied ? 'Настройки запомнены.' : 'Настройки применены.', label: nameAt(state, ev.x, ev.y) || '', icon: copied ? 'copy' : 'clipboard-paste', x: ev.x, y: ev.y, level: 'info' }, t);
+    } else if (ev.type === 'plot_bought' || ev.type === 'research_done' || ev.type === 'figurine_bought') {
+      const text = ev.type === 'plot_bought' ? 'Участок куплен.' : ev.type === 'research_done' ? 'Исследование завершено.' : 'Фигурка стоит у склада.';
+      logEvent(state, { kind: ev.type, text, label: text.replace('.', ''), icon: 'coins', level: 'info' }, t);
     } else if (ev.type === 'view_saved') {
       logEvent(state, { kind: 'view', replace: true, text: `Вид ${ev.n} запомнен.`, label: `${ev.n}`, icon: 'flag', level: 'info' }, t);
     } else if (ev.type === 'goal_progress') {

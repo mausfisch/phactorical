@@ -38,8 +38,10 @@ export const INTRO = {
       en: 'There are no tasks here. Every part is unlocked, but they\'re built from what\'s in storage.' },
     { say: 'На старте у тебя шестьдесят килограммов руды и тридцать деталей. Хватит на шахту и молот, а потом склад начнёт пополняться сам.',
       en: 'You start with sixty kilograms of ore and thirty parts. That covers a mine and a hammer, and after that storage fills up on its own.' },
-    { say: 'Если что-то снесёшь, материалы вернутся на склад.',
-      en: 'If you remove something, the materials go back to storage.' },
+    { say: 'Лишнее можно продать на рынке, он открывается кнопкой с жетонами наверху. На жетоны покупаются соседние участки, исследования улучшений и одна фигурка.',
+      en: 'You can sell what you don\'t need at the market; it opens from the token button at the top. Tokens buy neighbouring plots, upgrade research and one figurine.' },
+    { say: 'Пока твой только участок со складом. Тёмные участки с ценой можно купить щелчком.',
+      en: 'For now only the plot with the storage is yours. Click a dark plot with a price on it to buy it.' },
   ],
 };
 

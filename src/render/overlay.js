@@ -12,6 +12,7 @@ import { statusInfo, glyphImage, itemIcon, icon as uiIcon } from '../ui/icons.js
 import { rateText, flowFor } from '../ui/plate.js';
 import { fmt, fmtPerMin } from '../fmt.js';
 import { C } from '../physics.js';
+import { ecoOn, ecoOf, plots, tokens, PLOT_W, PLOT_H } from '../sandboxEco.js';
 import { DIRS } from '../dirs.js';
 
 const TAU = Math.PI * 2;
@@ -408,10 +409,128 @@ function itemPortMarks(ctx, state, view) {
 }
 
 /** Рисуется рендером поверх мира (без освещения). */
+// ── край мира (13.12): поле не обрывается стеной, а рассыпается пузырями в пустоту ──
+function edgeBubbles(ctx, state, view, t) {
+  const g = state.grid;
+  ctx.save();
+  const ring = (x, y, nx, ny) => {
+    for (let k = 1; k <= 5; k++) {
+      const h = Math.sin(x * 12.9898 + y * 78.233 + k * 3.1) * 43758.5453;
+      const j = h - Math.floor(h); // детерминированный разброс 0…1
+      if (j < 0.35 + k * 0.08) continue;
+      const d = k * 0.55 + j * 0.4;
+      const p = view.toScreen(x + 0.5 + nx * d + (j - 0.5) * 0.6 * ny, y + 0.5 + ny * d + (j - 0.5) * 0.6 * nx, Math.sin(t * 0.6 + j * 6) * 0.06);
+      const r = (6 - k) * 2.2 * (view.scale || 1) * (0.6 + j * 0.6);
+      ctx.globalAlpha = 0.5 * (1 - k / 6);
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, Math.max(0.8, r), 0, TAU);
+      ctx.strokeStyle = 'rgba(157,140,255,0.9)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  };
+  for (let x = 0; x < g.w; x++) { ring(x, 0, 0, -1); ring(x, g.h - 1, 0, 1); }
+  for (let y = 0; y < g.h; y++) { ring(0, y, -1, 0); ring(g.w - 1, y, 1, 0); }
+  ctx.restore();
+}
+
+// ── участки песочницы (13.12): чужие — затемнены, у соседних — цена; щелчок покупает ──
+function plotLayer(ctx, state, view) {
+  if (!ecoOn(state)) return;
+  const all = plots(state);
+  const g = state.grid;
+  const corner = (x, y) => view.toScreen(x, y, 0);
+  ctx.save();
+  for (const p of all) {
+    if (p.owned) continue;
+    const x0 = p.px * PLOT_W;
+    const y0 = p.py * PLOT_H;
+    const x1 = Math.min(g.w, x0 + PLOT_W);
+    const y1 = Math.min(g.h, y0 + PLOT_H);
+    const q = [corner(x0, y0), corner(x1, y0), corner(x1, y1), corner(x0, y1)];
+    ctx.beginPath();
+    ctx.moveTo(q[0].sx, q[0].sy);
+    for (let i = 1; i < 4; i++) ctx.lineTo(q[i].sx, q[i].sy);
+    ctx.closePath();
+    ctx.fillStyle = p.buyable ? 'rgba(6,5,12,0.62)' : 'rgba(6,5,12,0.82)';
+    ctx.fill();
+    ctx.setLineDash([4, 5]);
+    ctx.strokeStyle = p.buyable ? 'rgba(255,211,110,0.55)' : 'rgba(157,140,255,0.18)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (p.buyable) {
+      const c = view.toScreen((x0 + x1) / 2, (y0 + y1) / 2, 0);
+      const can = tokens(state) >= p.price;
+      ctx.font = `700 13px ${FONT}`;
+      const text = `${p.price}`;
+      const w = ctx.measureText(text).width + 34;
+      ctx.fillStyle = can ? '#ffd36e' : 'rgba(20,18,30,0.9)';
+      ctx.fillRect(c.sx - w / 2, c.sy - 12, w, 24);
+      ctx.strokeStyle = '#ffd36e';
+      ctx.strokeRect(c.sx - w / 2 + 0.5, c.sy - 11.5, w - 1, 23);
+      const img = glyphImage(uiIcon('coins', 32), 'ui:coins');
+      if (img) ctx.drawImage(img, c.sx - w / 2 + 7, c.sy - 8, 16, 16);
+      ctx.fillStyle = can ? '#14111f' : '#ffd36e';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, c.sx + 10, c.sy + 0.5);
+    }
+  }
+  ctx.restore();
+}
+
+// ── фигурка кошки у склада (купленная на рынке) ──
+let figImg = null;
+function figurine(ctx, state, view) {
+  if (!ecoOn(state) || !ecoOf(state).figurine || typeof Image === 'undefined') return;
+  if (!figImg) { figImg = new Image(); figImg.src = 'src/assets/figurine.png'; }
+  if (!figImg.complete || !figImg.naturalWidth) return;
+  const g = state.grid;
+  const i = g.tiles.findIndex((t) => t && t.type === 'storage');
+  if (i < 0) return;
+  const x = (i % g.w) + 1.6;
+  const y = Math.floor(i / g.w) - 0.4;
+  const p = view.toScreen(x, y, 0);
+  const h = 70 * (view.scale || 1);
+  const w = h * (figImg.naturalWidth / figImg.naturalHeight);
+  ctx.save();
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.ellipse(p.sx, p.sy, w * 0.45, w * 0.18, 0, 0, TAU);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.drawImage(figImg, p.sx - w / 2, p.sy - h, w, h);
+  ctx.restore();
+}
+
+// ── что лежит в клетке под курсором (13.12: «непонятно, какая руда где») ──
+const DEPOSIT_NAME = { ore: 'Железная руда', cu: 'Медная руда', al: 'Бокситы', coalbed: 'Угольный пласт', river: 'Река', rock: 'Скала', dock: 'Пристань' };
+const DEPOSIT_ITEM = { ore: 'ore', cu: 'cu_ore', al: 'bauxite', coalbed: 'coal', dock: 'coal' };
+function depositLabel(ctx, state, view, O) {
+  const h = state.hover;
+  if (!h || state.paste) return;
+  const g = state.grid;
+  if (h.x < 0 || h.y < 0 || h.x >= g.w || h.y >= g.h) return;
+  const ter = g.terrain[h.y * g.w + h.x];
+  const tile = g.tiles[h.y * g.w + h.x];
+  if (!DEPOSIT_NAME[ter] || (tile && tile.type !== 'hoist' && tile.type !== 'drill')) return;
+  const p = view.toScreen(h.x + 0.5, h.y + 0.5, 0);
+  const it = DEPOSIT_ITEM[ter];
+  const img = it ? glyphImage(itemIcon(it, 32), `item:${it}`) : null;
+  pill(ctx, p.sx, p.sy + 22 * (view.scale || 1), DEPOSIT_NAME[ter], O, img);
+}
+
 export function draw(ctx, state, view) {
   lever = null;
   if (!state.level || !state.grid) return;
   const O = getTheme().overlay;
+  const now = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
+  edgeBubbles(ctx, state, view, now);
+  plotLayer(ctx, state, view);
+  figurine(ctx, state, view);
+  depositLabel(ctx, state, view, O);
   if (state.physicsView) physicsLayer(ctx, state, view, O);
   storageCounters(ctx, state, view, O);
   itemPortMarks(ctx, state, view);
