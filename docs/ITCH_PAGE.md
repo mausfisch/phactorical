@@ -50,3 +50,14 @@ BerryDeep — Radio Night; BerryDeep — Beautiful Inspiring Drum & Bass; Daljit
 - Включить **Fullscreen button**.
 - **Mobile friendly** — выключить (нужны мышь и клавиатура).
 - Теги: physics, factory, educational, simulation, sandbox.
+
+## Скриншоты (1920×1080, `docs/press/`)
+
+1. `1-menu.jpg` — главное меню
+2. `2-chapter2.jpg` — глава 2, водяное колесо → кузнечный молот, открыт инспектор
+3. `3-power-plant.jpg` — глава 4, ТЭЦ и окно победы
+4. `4-workshop.jpg` — мастерская редуктора
+5. `5-cassandra.jpg` — Кассандра объясняет водяное колесо (пока заглушка, заменить после спрайта)
+6. `6-rocket.jpg` — космодром, полёт ракеты
+
+Обложка itch — 630×500: кадр из `1-menu.jpg` (шестерни + название).
