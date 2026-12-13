@@ -162,7 +162,7 @@ function storageCounters(ctx, state, view, O) {
     let item = goal ? goal.item : 'ore';
     if (!goal) for (const it of Object.keys(r)) if ((r[it] || 0) > (r[item] || 0)) item = it;
     // значок предмета и поток в минуту; запас — в инспекторе склада
-    if (!((r[item] || 0) > 0)) return; // пустой склад молчит
+    if (!((r[item] || 0) > 1e-6)) return; // пустой склад (и ползучий поток вставшей сети) молчит
     const text = rateText(item, r[item] || 0);
     const img = glyphImage(itemIcon(item, 32), `item:${item}`);
     const top = scr(view, getAnchors(tile, x, y, res, animOf(state, key(x, y))).top);

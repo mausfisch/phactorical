@@ -7,7 +7,9 @@ import { itemIcon, itemName, icon } from './icons.js';
 export function goalNumbers(g) {
   const k = g.item === 'parts' ? 60 : g.unit === 'г/мин' ? 60000 : 60;
   const unit = g.item === 'parts' ? 'шт/мин' : g.unit === 'г/мин' ? 'г/мин' : 'кг/мин';
-  return { cur: (g.current || 0) * k, target: (g.target || 0) * k, unit };
+  // ползучий поток вставшей сети (1e-7 кг/с) — это ноль, а не «0,00000545»
+  const cur = (g.current || 0) < (g.target || 0) * 1e-3 ? 0 : (g.current || 0) * k;
+  return { cur, target: (g.target || 0) * k, unit };
 }
 
 /** Строки текущего значения, цели и удержания (окно победы, подсказки). */

@@ -45,3 +45,9 @@ test('ui: угол силы по положению курсора', () => {
   eq(alphaFromPointer(0, 0, 10, 5), 0); // ниже рукояти — упор в 0
   eq(alphaFromPointer(0, 0, -10, 5), 180);
 });
+
+import { goalNumbers as gn2 } from '../src/ui/goals.js';
+test('цель: ползучий поток вставшей сети показывается нулём', () => {
+  eq(gn2({ item: 'ore', current: 1.9e-7, target: 0.3 }).cur, 0);
+  ok(gn2({ item: 'ore', current: 0.1, target: 0.3 }).cur > 5);
+});
