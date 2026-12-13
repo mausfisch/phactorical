@@ -173,7 +173,7 @@ export function showEnding(onMenu) {
     r.append(txt('span', 'modal-formula-title', f.title), el('span', 'modal-formula-html math', f.html));
     list.append(r);
   }
-  card.append(list, txt('p', 'modal-authors', 'Команда: ____'));
+  card.append(list, txt('p', 'modal-authors', 'Команда: MissMadina'));
   const menu = button('В меню', 'primary', onMenu);
   const acts = el('div', 'modal-actions');
   acts.append(menu);

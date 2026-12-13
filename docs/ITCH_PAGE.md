@@ -35,7 +35,7 @@ Phactorical — фабрика, в которой станки и передач
 | Чертежи, статистика | B, T |
 
 ## Авторы
-Команда: ____
+Команда: MissMadina
 
 Значки: Lucide (ISC), Game-icons.net (CC BY 3.0: Lorc, Delapouite и др.). 3D: three.js (MIT).
 

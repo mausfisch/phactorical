@@ -5,4 +5,4 @@
 export const READY = ['cassandra']; // 13.12, 22:20: спрайтшит Skav — 3 кадра 136×181 (лицо, моргание, рот), пиксель-арт
 export const PIXEL = true;
 // MIRROR = true — отразить по горизонтали, чтобы смотрела в сторону диалога (вправо)
-export const MIRROR = true;
+export const MIRROR = false;

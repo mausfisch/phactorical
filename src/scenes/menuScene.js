@@ -104,7 +104,7 @@ function build(state) {
     for (const [a, b] of keys) table.append(el('div', 'menu-key-a', a), el('div', 'menu-key-b', b));
     const credits = el('div', 'menu-credits');
     credits.append(el('p', null, `Музыка (Pixabay): ${TRACKS.map((t) => `${t.author} — «${t.title}»`).join(', ')}`), el('p', null, 'Значки: Lucide, Game-icons.net (CC BY 3.0). 3D: three.js.'));
-    about.append(table, el('p', 'menu-authors', 'Команда: ____'), credits);
+    about.append(table, el('p', 'menu-authors', 'Команда: MissMadina'), credits);
     wrap.append(about);
   }
 

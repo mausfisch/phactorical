@@ -170,7 +170,7 @@ export const DICT = {
  "Ковка пластин в детали: нужен удар с энергией ≥ 0,5 кДж.": "Forging plates into parts: needs a blow of at least 0.5 kJ.",
  "Колесо медленное, а буру нужна скорость. Редуктор меняет момент на обороты.": "The wheel is slow, and the drill needs speed. A gearbox trades torque for speed.",
  "Колодки держат известный момент; если вал всё равно крутится со скоростью ω, машина отдаёт ровно M·ω — всё уходит в тепло колодок. Так в XIX веке мерили мощность паровых машин.": "The shoes hold a known torque; if the shaft still turns at ω, the engine gives exactly M·ω — all of it heats the shoes. That's how steam engines were measured in the 19th century.",
- "Команда: ____": "Team: ____",
+ "Команда: MissMadina": "Team: MissMadina",
  "Копит энергию E = ½·J·ω² и отдаёт её на пиках нагрузки: слабый источник бьёт сильно.": "Stores energy E = ½·J·ω² and gives it back at load peaks: a weak source strikes hard.",
  "Космодром": "Cosmodrome",
  "Котлу не хватает угля.": "The boiler is short of coal.",
