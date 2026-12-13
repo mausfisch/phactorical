@@ -97,6 +97,10 @@ export function eventsFromSim(state, t = nowSec()) {
     } else if (ev.type === 'place_denied') {
       const r = ev.reason || 'Сюда нельзя';
       logEvent(state, { kind: 'place_denied', text: /[.!?]$/.test(r) ? r : `${r}.`, label: r, icon: 'ban', x: ev.x, y: ev.y, level: 'warn' }, t);
+    } else if (ev.type === 'settings_copied' || ev.type === 'settings_pasted') {
+      // перенос настроек (TZ-A15): значок и имя детали, без слов
+      const copied = ev.type === 'settings_copied';
+      logEvent(state, { kind: 'settings', replace: true, text: copied ? 'Настройки запомнены.' : 'Настройки применены.', label: nameAt(state, ev.x, ev.y) || '', icon: copied ? 'copy' : 'clipboard-paste', x: ev.x, y: ev.y, level: 'info' }, t);
     } else if (ev.type === 'goal_progress') {
       const p = Math.round(ev.ratio * 100);
       logEvent(state, { kind: 'goal_progress', replace: true, text: `Требование выполнено на ${p} %.`, label: `${p} %`, icon: 'flag', level: 'info' }, t);

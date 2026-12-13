@@ -726,7 +726,11 @@ export const DICT = {
  "Выход вперёд [O]": "Output forward [O]",
  "Выход влево [O]": "Output left [O]",
  "Выход вправо [O]": "Output right [O]",
- "Выход назад [O]": "Output back [O]"
+ "Выход назад [O]": "Output back [O]",
+ "запомнить / применить настройки": "copy / paste settings",
+ "Shift+ПКМ / Shift+ЛКМ": "Shift+RMB / Shift+LMB",
+ "Настройки запомнены.": "Settings copied.",
+ "Настройки применены.": "Settings pasted."
 };
 
 export const TEMPLATES = [

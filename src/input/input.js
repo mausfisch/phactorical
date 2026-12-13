@@ -9,6 +9,7 @@ import { togglePerf } from '../ui/perfOverlay.js';
 import { panBy, zoomAt, clampCamera, fitCamera, rubberClamp, stepCamera } from '../render/camera.js';
 import { place, remove, rotate, lineCells, canPlace } from './placement.js';
 import { getTile } from '../state.js';
+import { C } from '../physics.js';
 import { COMPONENTS, outSides } from '../components.js';
 import { touch as touchParam } from '../edit/history.js';
 import { toggleMute } from '../audio/audio.js';
@@ -18,7 +19,7 @@ import { copyRegion, rotateClip, canPaste, paste, removeArea, pasteOrigin } from
 import { togglePanel } from '../ui/panels.js';
 import { openWorkshop, closeWorkshop } from '../ui/workshop.js';
 
-const LINE_TYPES = new Set(['shaft', 'belt']);
+const LINE_TYPES = new Set(['shaft', 'belt', 'pole']); // опоры ЛЭП тянутся через пролёт C.POLE_SPAN
 const PAN_SPEED = 600; // px/с
 const PAN_KEYS = {
   KeyW: [0, 1], ArrowUp: [0, 1],
@@ -88,6 +89,10 @@ const builtin = {
       return true;
     }
     if (ev.button === 2) {
+      if (ev.shiftKey && getTile(state, hit.gx, hit.gy)) {
+        copySettings(state, hit.gx, hit.gy); // Shift+ПКМ — запомнить настройки детали (как в Factorio)
+        return true;
+      }
       if (state.paste) {
         state.paste = null; // ПКМ отменяет вставку
         return true;
@@ -108,6 +113,8 @@ const builtin = {
       }
       return true;
     }
+    // Shift+ЛКМ по детали того же типа — применить запомненные настройки (TZ-A15)
+    if (ev.shiftKey && !state.tool && pasteSettings(state, hit.gx, hit.gy)) return true;
     // Shift + перетаскивание — выделение области (TZ-A8)
     if (ev.shiftKey && !state.tool) {
       state.editSel = { x0: hit.gx, y0: hit.gy, x1: hit.gx, y1: hit.gy };
@@ -168,6 +175,16 @@ const builtin = {
     }
     if (drag.kind === 'line') {
       const L = lineCells(drag.start.x, drag.start.y, hit.gx, hit.gy);
+      if (drag.type === 'pole') {
+        // опоры — через каждые C.POLE_SPAN клеток от первой, чтобы провод дотягивался
+        L.cells.forEach((c, i) => {
+          const k = `${c.x},${c.y}`;
+          if (i % C.POLE_SPAN || drag.done.has(k)) return;
+          drag.done.add(k);
+          if (canPlace(state, 'pole', c.x, c.y, 0).ok) place(state, 'pole', c.x, c.y, 0);
+        });
+        return true;
+      }
       if (L.cells.length > 1 && !drag.rotated) {
         // первая клетка линии разворачивается вдоль линии
         const st = getTile(state, drag.start.x, drag.start.y);
@@ -304,6 +321,28 @@ export function pipette(s, x, y) {
   }
   s.paste = null;
   s.tool = { type: t.type, rot: t.rot || 0, params: t.params ? { ...t.params } : undefined };
+}
+
+/** Shift+ПКМ: запомнить настройки детали (без улучшений: они стоят денег). */
+export function copySettings(s, x, y) {
+  const t = getTile(s, x, y);
+  if (!t) return false;
+  const { mods, ...params } = t.params || {};
+  s.settingsClip = { type: t.type, params };
+  s.events.push({ type: 'settings_copied', x, y }, { type: 'ui_click' });
+  return true;
+}
+
+/** Shift+ЛКМ: применить запомненные настройки к детали того же типа (одно действие отмены). */
+export function pasteSettings(s, x, y) {
+  const t = getTile(s, x, y);
+  const c = s.settingsClip;
+  if (!t || !c || t.type !== c.type || t.locked) return false;
+  touchParam(s, x, y);
+  const mods = t.params && t.params.mods;
+  t.params = { ...c.params, ...(mods ? { mods } : {}) };
+  s.events.push({ type: 'settings_pasted', x, y }, { type: 'param_changed', x, y, key: '*' }, { type: 'ui_click' });
+  return true;
 }
 
 /**

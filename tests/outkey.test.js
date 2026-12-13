@@ -30,3 +30,22 @@ test('O: у ленты выход не выбирается', () => {
   s.tool = { type: 'belt', rot: 0 };
   ok(!cycleOut(s));
 });
+
+import { copySettings, pasteSettings } from '../src/input/input.js';
+
+test('перенос настроек: только на тот же тип, улучшения не переносятся', () => {
+  const s = createState();
+  loadLevel(s, 'sandbox');
+  const cells = [];
+  for (let y = 0; y < s.grid.h && cells.length < 3; y++) for (let x = 0; x < s.grid.w && cells.length < 3; x++) {
+    const type = cells.length < 2 ? 'hoist' : 'drill';
+    if (place(s, type, x, y, 0)) cells.push({ x, y });
+  }
+  const [a, b, c] = cells;
+  getTile(s, a.x, a.y).params = { ...getTile(s, a.x, a.y).params, m: 77, mods: 'bearings' };
+  ok(copySettings(s, a.x, a.y));
+  ok(pasteSettings(s, b.x, b.y));
+  eq(getTile(s, b.x, b.y).params.m, 77);
+  eq(getTile(s, b.x, b.y).params.mods, undefined);
+  ok(!pasteSettings(s, c.x, c.y), 'на бур настройки подъёмника не ложатся');
+});
