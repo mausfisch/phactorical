@@ -721,7 +721,12 @@ export const DICT = {
  "Профиль": "Airfoil",
  "Cp 0,35 → 0,47": "Cp 0.35 → 0.47",
  "Лопасть-крыло работает подъёмной силой, а не напором: ветряк снимает больше энергии ветра. Потолок — предел Беца 0,59.": "A wing-shaped blade works by lift, not drag: the windmill takes more energy from the wind. The ceiling is the Betz limit, 0.59.",
- "Не хватает материалов на складе": "Not enough materials in storage"
+ "Не хватает материалов на складе": "Not enough materials in storage",
+ "куда выходит продукт": "where the product goes",
+ "Выход вперёд [O]": "Output forward [O]",
+ "Выход влево [O]": "Output left [O]",
+ "Выход вправо [O]": "Output right [O]",
+ "Выход назад [O]": "Output back [O]"
 };
 
 export const TEMPLATES = [

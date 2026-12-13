@@ -290,7 +290,7 @@ export function buildParams(container, tile, state, x, y) {
     row.append(head);
     const seg = el('div', 'insp-seg icons');
     const ICO = { F: 'arrow-up', L: 'corner-up-left', R: 'corner-up-right', B: 'arrow-down' };
-    const TIP = { F: 'Выход вперёд', L: 'Выход влево', R: 'Выход вправо', B: 'Выход назад' };
+    const TIP = { F: 'Выход вперёд [O]', L: 'Выход влево [O]', R: 'Выход вправо [O]', B: 'Выход назад [O]' };
     const def0 = (COMPONENTS[tile.type].items || {}).out;
     const btns = sides.map((sd) => {
       const b = el('button', 'insp-seg-btn');

@@ -9,6 +9,8 @@ import { togglePerf } from '../ui/perfOverlay.js';
 import { panBy, zoomAt, clampCamera, fitCamera, rubberClamp, stepCamera } from '../render/camera.js';
 import { place, remove, rotate, lineCells, canPlace } from './placement.js';
 import { getTile } from '../state.js';
+import { COMPONENTS, outSides } from '../components.js';
+import { touch as touchParam } from '../edit/history.js';
 import { toggleMute } from '../audio/audio.js';
 import { initPalette, updatePalette, selectTool, visibleTools, focusSearch, cycleGroup } from '../ui/palette.js';
 import { begin, commit, flush, undo, redo } from '../edit/history.js';
@@ -238,6 +240,9 @@ function onKeyDown(ev) {
     case 'KeyQ':
       if (s.hover) pipette(s, s.hover.x, s.hover.y);
       break;
+    case 'KeyO':
+      cycleOut(s); // 13.12: куда выходит продукт — по кругу, стрелка показывает сторону
+      break;
     case 'Tab':
       cycleGroup(s, ev.shiftKey ? -1 : 1);
       ev.preventDefault();
@@ -299,6 +304,38 @@ export function pipette(s, x, y) {
   }
   s.paste = null;
   s.tool = { type: t.type, rot: t.rot || 0, params: t.params ? { ...t.params } : undefined };
+}
+
+/**
+ * O — следующая сторона выхода продукта: у инструмента (ставится уже так), иначе у детали под курсором или выбранной.
+ * true — что-то поменялось.
+ */
+export function cycleOut(s) {
+  const next = (type, cur) => {
+    const sides = outSides(type);
+    if (sides.length < 2) return null;
+    const def0 = COMPONENTS[type].items.out;
+    const i = sides.indexOf(cur || def0);
+    const sd = sides[(i + 1) % sides.length];
+    return sd === def0 ? undefined : sd;
+  };
+  if (s.tool) {
+    if (outSides(s.tool.type).length < 2) return false;
+    const sd = next(s.tool.type, s.tool.params && s.tool.params.out);
+    s.tool.params = { ...(s.tool.params || {}), out: sd };
+    if (sd === undefined) delete s.tool.params.out;
+    s.events.push({ type: 'ui_click' });
+    return true;
+  }
+  const at = s.hover && getTile(s, s.hover.x, s.hover.y) ? s.hover : s.selected;
+  const tile = at && getTile(s, at.x, at.y);
+  if (!tile || tile.locked || outSides(tile.type).length < 2) return false;
+  const sd = next(tile.type, tile.params && tile.params.out);
+  touchParam(s, at.x, at.y, `param:${at.x},${at.y}:out`);
+  tile.params = { ...(tile.params || {}), out: sd };
+  if (sd === undefined) delete tile.params.out;
+  s.events.push({ type: 'param_changed', x: at.x, y: at.y, key: 'out', value: sd }, { type: 'ui_click' });
+  return true;
 }
 
 /** R — по часовой, Shift+R — против (вставка, инструмент или выбранная деталь). */
