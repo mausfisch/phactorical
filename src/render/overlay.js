@@ -14,6 +14,7 @@ import { fmt, fmtPerMin } from '../fmt.js';
 import { C } from '../physics.js';
 import { ecoOn, ecoOf, plots, tokens, PLOT_W, PLOT_H } from '../sandboxEco.js';
 import { DIRS, opposite } from '../dirs.js';
+import { mark, measure } from '../perf.js';
 
 const TAU = Math.PI * 2;
 // Шрифт подписей на холсте — тот же, что у интерфейса (docs/DESIGN.md §2.4).
@@ -457,7 +458,7 @@ function itemPortMarks(ctx, state, view) {
 //    преобразование клетки), «дышат» медленно, без случайных частиц. ──
 const DOT = 0.5; // шаг полутона, клетки
 const RINGS = 6; // рядов точек наружу
-function edgeBubbles(ctx, state, view, t) {
+function edgeDots(ctx, state, view, t) {
   const g = state.grid;
   const o = view.toScreen(0, 0, 0);
   const ax = view.toScreen(1, 0, 0);
@@ -481,6 +482,11 @@ function edgeBubbles(ctx, state, view, t) {
     ctx.fill();
     if (k < 0.5) ctx.stroke();
   };
+  forEachEdgeDot(g, dot);
+  ctx.restore();
+}
+
+function forEachEdgeDot(g, dot) {
   for (let i = 1; i <= RINGS; i++) {
     const d = i * DOT - DOT / 2;
     for (let x = DOT / 2; x < g.w; x += DOT) { dot(x, -d, d); dot(x, g.h + d, d); }
@@ -494,7 +500,69 @@ function edgeBubbles(ctx, state, view, t) {
       for (let u = DOT / 2; u < d; u += DOT) dot(cx + s0 * u, cy + s1 * Math.sqrt(Math.max(0, d * d - u * u)), d);
     }
   }
+}
+
+let edgeCache = null;
+
+/** Радиус жидкой кромки в клетках. Опорные точки между выпуклостями не разрывают контур. */
+export function liquidReach(x, y, time) {
+  const seed = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+  const phase = (seed - Math.floor(seed)) * TAU;
+  return 0.36 + 0.3 * (1 + Math.sin(phase)) + 0.07 * Math.sin(time * 0.8 + phase);
+}
+
+function liquidPaths(w, h, time) {
+  const points = [];
+  for (let x = 0; x <= w; x += DOT) points.push([x, -liquidReach(x, 0, time)]);
+  for (let y = 0; y <= h; y += DOT) points.push([w + liquidReach(w, y, time), y]);
+  for (let x = w; x >= 0; x -= DOT) points.push([x, h + liquidReach(x, h, time)]);
+  for (let y = h; y >= 0; y -= DOT) points.push([-liquidReach(0, y, time), y]);
+  const contour = new Path2D();
+  const last = points[points.length - 1];
+  contour.moveTo((last[0] + points[0][0]) / 2, (last[1] + points[0][1]) / 2);
+  for (let i = 0; i < points.length; i++) {
+    const [x, y] = points[i];
+    const [nx, ny] = points[(i + 1) % points.length];
+    contour.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2);
+  }
+  contour.closePath();
+
+  const liquid = new Path2D(contour);
+  liquid.rect(0, 0, w, h);
+  const drops = new Path2D();
+  forEachEdgeDot({ w, h }, (x, y, d) => {
+    if (d < 0.9) return;
+    const wave = liquidReach(x, y, time);
+    if (wave < 0.58 + d * 0.1) return;
+    const r = 0.14 * wave * (1 - d / (RINGS * DOT));
+    drops.moveTo(x + r, y);
+    drops.arc(x, y, r, 0, TAU);
+  });
+  return { liquid, contour, drops };
+}
+
+function edgeBubbles(ctx, state, view, t) {
+  if (typeof Path2D === 'undefined') { edgeDots(ctx, state, view, t); return; }
+  mark('render.edge');
+  const { w, h } = state.grid;
+  const tick = Math.floor(t * 10);
+  if (!edgeCache || edgeCache.w !== w || edgeCache.h !== h || edgeCache.tick !== tick) {
+    edgeCache = { w, h, tick, ...liquidPaths(w, h, tick / 10) };
+  }
+  const a = view.toScreen(0, 0, 0);
+  const u = view.toScreen(1, 0, 0);
+  const v = view.toScreen(0, 1, 0);
+  ctx.save();
+  ctx.transform(u.sx - a.sx, u.sy - a.sy, v.sx - a.sx, v.sy - a.sy, a.sx, a.sy);
+  ctx.fillStyle = 'rgba(28, 24, 50, 0.93)';
+  ctx.fill(edgeCache.liquid, 'evenodd');
+  ctx.strokeStyle = 'rgba(157, 140, 255, 0.4)';
+  ctx.lineWidth = 0.026;
+  ctx.stroke(edgeCache.contour);
+  ctx.fillStyle = 'rgba(109, 94, 164, 0.36)';
+  ctx.fill(edgeCache.drops);
   ctx.restore();
+  measure('render.edge');
 }
 
 // ── участки песочницы (13.12): чужие — затемнены, у соседних — цена; щелчок покупает ──
