@@ -60,4 +60,4 @@ BerryDeep — Radio Night; BerryDeep — Beautiful Inspiring Drum & Bass; Daljit
 5. `5-cassandra.jpg` — Кассандра объясняет водяное колесо
 6. `6-rocket.jpg` — космодром, полёт ракеты
 
-Обложка itch — 630×500: кадр из `1-menu.jpg` (шестерни + название).
+Обложка itch — `cover-630x500.png` (и `cover-1260x1000.png` для чётких экранов): шестерня на чёрном и название. Исходник — `cover.html`.
