@@ -8,7 +8,7 @@ import { panBy, zoomAt, clampCamera, fitCamera, rubberClamp, stepCamera } from '
 import { place, remove, rotate, lineCells, canPlace } from './placement.js';
 import { getTile } from '../state.js';
 import { toggleMute } from '../audio/audio.js';
-import { initPalette, updatePalette, selectTool, visibleTools, focusSearch } from '../ui/palette.js';
+import { initPalette, updatePalette, selectTool, visibleTools, focusSearch, cycleGroup } from '../ui/palette.js';
 import { begin, commit, flush, undo, redo } from '../edit/history.js';
 import { copyRegion, rotateClip, canPaste, paste, removeArea, pasteOrigin } from '../edit/selection.js';
 import { togglePanel } from '../ui/panels.js';
@@ -88,7 +88,10 @@ const builtin = {
         state.paste = null; // ПКМ отменяет вставку
         return true;
       }
+      // ПКМ с протяжкой — снести всё по пути одним действием отмены (TZ-A15)
+      begin(state, 'erase');
       remove(state, hit.gx, hit.gy);
+      drag = { kind: 'erase', done: new Set([`${hit.gx},${hit.gy}`]) };
       return true;
     }
     if (ev.button !== 0) return false;
@@ -111,6 +114,10 @@ const builtin = {
       const t = state.tool;
       if (LINE_TYPES.has(t.type)) begin(state, 'line'); // протягивание — одно действие истории
       const placed = place(state, t.type, hit.gx, hit.gy, t.rot);
+      if (placed && t.params) {
+        const nt = getTile(state, hit.gx, hit.gy);
+        if (nt) nt.params = { ...nt.params, ...t.params }; // пипетка переносит настройки
+      }
       if (LINE_TYPES.has(t.type)) {
         drag = { kind: 'line', type: t.type, start: { x: hit.gx, y: hit.gy }, startPlaced: placed, rotated: false, done: new Set([`${hit.gx},${hit.gy}`]) };
       }
@@ -141,6 +148,14 @@ const builtin = {
       while (drag.samples.length > 2 && t - drag.samples[0][0] > 100) drag.samples.shift();
       return true;
     }
+    if (drag.kind === 'erase') {
+      const k = `${hit.gx},${hit.gy}`;
+      if (!drag.done.has(k)) {
+        drag.done.add(k);
+        if (getTile(state, hit.gx, hit.gy)) remove(state, hit.gx, hit.gy);
+      }
+      return true;
+    }
     if (drag.kind === 'select') {
       state.editSel.x1 = hit.gx;
       state.editSel.y1 = hit.gy;
@@ -168,7 +183,7 @@ const builtin = {
   up(ev, state) {
     const was = !!drag;
     if (drag && drag.kind === 'pan') releasePan(state);
-    if (drag && drag.kind === 'line') commit(state);
+    if (drag && (drag.kind === 'line' || drag.kind === 'erase')) commit(state);
     drag = null;
     return was;
   },
@@ -208,9 +223,14 @@ function onKeyDown(ev) {
   }
   switch (ev.code) {
     case 'KeyR':
-      if (s.paste) s.paste.clip = rotateClip(s.paste.clip);
-      else if (s.tool) s.tool.rot = (s.tool.rot + 1) % 4;
-      else if (s.selected) rotate(s, s.selected.x, s.selected.y);
+      rotateTool(s, ev.shiftKey ? -1 : 1);
+      break;
+    case 'KeyQ':
+      if (s.hover) pipette(s, s.hover.x, s.hover.y);
+      break;
+    case 'Tab':
+      cycleGroup(s, ev.shiftKey ? -1 : 1);
+      ev.preventDefault();
       break;
     case 'Escape':
       escapeChain(s); // TZ-A14: одна цепочка на всю игру (ui.js)
@@ -248,11 +268,34 @@ function onKeyDown(ev) {
       s.settings.muted = !s.settings.muted; // как кнопка в HUD: флаг для иконки
       break;
     default:
-      if (/^Digit[1-9]$/.test(ev.code)) {
-        const type = visibleTools(s)[Number(ev.code.slice(5)) - 1];
+      if (/^Digit[0-9]$/.test(ev.code)) {
+        const n = Number(ev.code.slice(5));
+        const type = visibleTools(s)[(n === 0 ? 10 : n) - 1];
         if (type) selectTool(s, type);
       }
   }
+}
+
+/** Пипетка Q (TZ-A15): взять тип, поворот и параметры детали под курсором; над пустым — снять инструмент. */
+export function pipette(s, x, y) {
+  const t = getTile(s, x, y);
+  if (!t || t.locked) {
+    s.tool = null;
+    return;
+  }
+  s.paste = null;
+  s.tool = { type: t.type, rot: t.rot || 0, params: t.params ? { ...t.params } : undefined };
+}
+
+/** R — по часовой, Shift+R — против (вставка, инструмент или выбранная деталь). */
+export function rotateTool(s, dir = 1) {
+  const turn = (r) => (((r || 0) + dir) % 4 + 4) % 4;
+  if (s.paste) {
+    let c = s.paste.clip;
+    for (let i = 0; i < (dir > 0 ? 1 : 3); i++) c = rotateClip(c);
+    s.paste.clip = c;
+  } else if (s.tool) s.tool.rot = turn(s.tool.rot);
+  else if (s.selected) for (let i = 0; i < (dir > 0 ? 1 : 3); i++) rotate(s, s.selected.x, s.selected.y);
 }
 
 /** Ctrl/Cmd-сочетания песочницы (TZ-A8): отмена, повтор, буфер, чертёж. true — обработано. */

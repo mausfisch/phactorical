@@ -1,0 +1,40 @@
+// TZ-A15 (часть): пипетка Q, поворот в обе стороны, Tab по вкладкам.
+import { test, eq, ok } from './lib.js';
+import { createState, getTile } from '../src/state.js';
+import { loadLevel } from '../src/levels/levels.js';
+import { place } from '../src/input/placement.js';
+import { pipette, rotateTool } from '../src/input/input.js';
+import { cycleGroup, visibleTools } from '../src/ui/palette.js';
+
+test('A15: пипетка берёт тип, поворот и параметры детали; над пустым — снимает инструмент', () => {
+  const s = createState();
+  loadLevel(s, 'sandbox');
+  place(s, 'crank', 3, 3, 2);
+  getTile(s, 3, 3).params = { ...getTile(s, 3, 3).params, r: 0.4 };
+  pipette(s, 3, 3);
+  eq([s.tool.type, s.tool.rot, s.tool.params.r], ['crank', 2, 0.4]);
+  pipette(s, 10, 10);
+  eq(s.tool, null);
+});
+
+test('A15: R по часовой, Shift+R против', () => {
+  const s = createState();
+  loadLevel(s, 'sandbox');
+  s.tool = { type: 'shaft', rot: 0 };
+  rotateTool(s, 1);
+  eq(s.tool.rot, 1);
+  rotateTool(s, -1);
+  rotateTool(s, -1);
+  eq(s.tool.rot, 3);
+});
+
+test('A15: Tab переключает вкладку палитры по кругу', () => {
+  const s = createState();
+  loadLevel(s, 'sandbox');
+  const a = visibleTools(s).join();
+  cycleGroup(s, 1);
+  const b = visibleTools(s).join();
+  ok(a !== b, 'вкладка не сменилась');
+  for (let i = 0; i < 10; i++) cycleGroup(s, 1);
+  ok(visibleTools(s).length > 0);
+});

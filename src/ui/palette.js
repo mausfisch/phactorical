@@ -64,6 +64,19 @@ export function visibleTools(state) {
   return state && state.level ? groupTools(state.level.palette, group, query) : [];
 }
 
+const ORDER = ['source', 'transmission', 'consumer', 'logistics', 'storage'];
+
+/** Tab / Shift+Tab: соседняя непустая вкладка палитры (TZ-A15). */
+export function cycleGroup(state, dir = 1) {
+  const pal = (state.level && state.level.palette) || [];
+  const live = ORDER.filter((g) => pal.some((t) => COMPONENTS[t] && COMPONENTS[t].category === g));
+  if (!live.length) return;
+  const i = live.indexOf(group);
+  group = live[(((i < 0 ? 0 : i) + dir) % live.length + live.length) % live.length];
+  query = '';
+  builtFor = null; // перестроить панель
+}
+
 /** Фокус в поиск палитры (клавиша /). */
 export function focusSearch() {
   if (searchEl) searchEl.focus();
