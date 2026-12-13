@@ -32,7 +32,7 @@ export const DICT = {
  "Берёт мощность у ветра: P = Cp·½·ρ·π·R²·v³. Вдвое длиннее крылья — вчетверо больше мощности.": "Takes power from the wind: P = Cp·½·ρ·π·R²·v³. Blades twice as long give four times the power.",
  "Блоков ТЭЦ собрано из четырёх.": "Power plant blocks assembled out of four.",
  "Бокситы": "Bauxite",
- "Большая карта, все детали открыты, целей нет. Строй что хочешь. Ctrl+Z — отменить, Shift + перетаскивание — выделить, Ctrl+C / Ctrl+V — копировать, B — чертежи, T — статистика.": "Big map, every part unlocked, no goals. Build whatever you like. Ctrl+Z — undo, Shift + drag — select, Ctrl+C / Ctrl+V — copy, B — blueprints, T — statistics.",
+ "Целей нет, все детали открыты. Строятся они из того, что привезено на склад: на старте 60 кг руды и 30 деталей. Первым делом — шахта и молот. ? — все клавиши.": "No goals, every part unlocked. Parts are built from what reaches storage: you start with 60 kg of ore and 30 parts. Start with a mine and a hammer. ? — all keys.",
  "Боёк": "Hammer head",
  "Бур": "Drill",
  "Бур снимает породу за каждый оборот: быстрее крутится — больше руды. Момент ему нужен небольшой.": "The drill cuts rock every turn: the faster it spins, the more ore. It needs little torque.",

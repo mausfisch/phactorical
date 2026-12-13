@@ -3,7 +3,7 @@
 // Щелчок и перетаскивание двигают камеру, колесо — зум. Клавиша N и настройка «Миникарта» прячут.
 // Чистые функции (cellColor, project, unproject) — без DOM, тестируются в Node.
 import { COMPONENTS } from '../components.js';
-import { toWorld } from '../render/iso.js';
+import { toWorld, toScreen } from '../render/iso.js';
 import { zoomAt } from '../render/camera.js';
 
 export const MM_W = 180;
@@ -61,6 +61,7 @@ export function initMinimap(state) {
   root = document.createElement('div');
   root.id = 'minimap';
   root.className = 'mm';
+  root.style.display = 'none'; // показывает только сцена уровня
   root.dataset.tip = 'Миникарта [N]';
   cv = document.createElement('canvas');
   const dpr = window.devicePixelRatio || 1;
@@ -87,6 +88,11 @@ export function initMinimap(state) {
     e.preventDefault();
     zoomAt(state.camera, Math.exp(-e.deltaY * 0.0015), window.innerWidth / 2, window.innerHeight / 2, window.innerWidth, window.innerHeight);
   }, { passive: false });
+}
+
+/** Спрятать при выходе из уровня (меню, космодром). */
+export function hideMinimap() {
+  if (root) root.style.display = 'none';
 }
 
 /** N — спрятать/показать (это та же настройка, что в окне настроек). */
@@ -140,6 +146,9 @@ export function updateMinimap(state) {
   // рамка видимой области: четыре угла экрана на плоскости поля
   const W = window.innerWidth;
   const H = window.innerHeight;
+  // всё поле и так на экране — рамка не нужна (иначе она рисуется по краям миникарты)
+  const corners = [[0, 0], [g.w, 0], [g.w, g.h], [0, g.h]].map(([x, y]) => toScreen(x, y, 0, state.camera, W, H));
+  if (corners.every((p) => p.sx >= 0 && p.sx <= W && p.sy >= 0 && p.sy <= H)) return;
   const pts = [[0, 0], [W, 0], [W, H], [0, H]].map(([sx, sy]) => {
     const w = toWorld(sx, sy, state.camera, W, H);
     return project(g, w.wx, w.wy);

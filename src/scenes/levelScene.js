@@ -10,6 +10,7 @@ import * as audio from '../audio/audio.js';
 import * as renderer from '../render/renderer.js';
 import { showIntro, showWin } from '../ui/modals.js';
 import { syncSteps, openDialog } from '../ui/tutorial.js';
+import { hideMinimap } from '../ui/minimap.js';
 import { markCompleted } from '../save.js';
 import { setScene } from './sceneManager.js';
 
@@ -29,7 +30,9 @@ export function enter(state, levelId) {
   });
 }
 
-export function exit(state) {}
+export function exit(state) {
+  hideMinimap(); // миникарта живёт в DOM — на космодроме и в меню её быть не должно
+}
 
 export function update(state, dt) {
   input.update(state);
