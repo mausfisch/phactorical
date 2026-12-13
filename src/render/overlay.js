@@ -362,6 +362,15 @@ function itemPortMarks(ctx, state, view) {
   const sel = state.selected && getTile(state, state.selected.x, state.selected.y);
   if (sel) pts.push([sel, state.selected.x, state.selected.y]);
   if (state.tool && state.hover && COMPONENTS[state.tool.type]) pts.push([{ type: state.tool.type, rot: state.tool.rot || 0, params: state.tool.params || {} }, state.hover.x, state.hover.y]);
+  // 13.12 (отзыв: «непонятно, как ставить конвейеры»): с лентой в руке видны выходы и входы всех станков —
+  // лента начинается у мятной стрелки и кончается у лавандовой
+  if (state.tool && (state.tool.type === 'belt' || state.tool.type === 'beltdrive')) {
+    const g = state.grid;
+    for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+      const t = g.tiles[y * g.w + x];
+      if (t && t.type !== 'belt' && t.type !== 'beltdrive' && t.type !== 'bridge') pts.push([t, x, y]);
+    }
+  }
   for (const [t, x, y] of pts) {
     const p = itemPorts(t);
     if (p.out == null && !p.in.length) continue;
