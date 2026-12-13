@@ -4,7 +4,9 @@ import { COMPONENTS } from '../components.js';
 
 const CAT_FREQ = { source: 520, transmission: 440, consumer: 330, logistics: 600, storage: 260 };
 const NOTES = { 0.25: 523, 0.5: 659, 0.75: 784 }; // C5, E5, G5
-const MIN_GAP = 0.15; // с: один и тот же звук не чаще (TZ-A23: было 0,05 — дребезжало)
+const MIN_GAP = 0.15;
+/** Сдвиг высоты слога по гласной: «и» выше, «у» ниже — речь звучит живее. */
+export const VOWEL = { а: 0, a: 0, о: -0.05, o: -0.05, у: -0.08, u: -0.08, ы: -0.03, э: 0.03, е: 0.04, e: 0.04, и: 0.08, i: 0.08, я: 0.02, ё: -0.02, ю: -0.05, y: 0.05 }; // с: один и тот же звук не чаще (TZ-A23: было 0,05 — дребезжало)
 
 /** Событие → звук. Чистая функция. */
 export function soundForEvent(ev) {
@@ -34,6 +36,7 @@ export function soundForEvent(ev) {
     case 'seize': return { name: 'grind' };
     case 'overheat': return { name: 'hiss' };
     case 'repair': return { name: 'repair' };
+    case 'voice': return { name: 'voice', ch: ev.ch };
     default: return null;
   }
 }
@@ -185,6 +188,13 @@ const SYNTH = {
   boom: () => { noise(1.2, 1.0 * Q, [900, 50], 0, 0.01); tone('sine', 70, 30, 0.9, 0.9 * Q, 0.01); },
   grind: () => tone('triangle', 80, 60, 0.5, 0.3 * Q, 0.03, 0, master, 400),
   hiss: () => noise(0.7, 0.12 * Q, [3000, 1500], 0, 0.06),
+  // голос Кассандры (13.12): короткий мягкий слог; высота — от гласной и чуть случайная, чтобы не звучало пулемётом
+  voice: (o) => {
+    const f = 400 * (1 + (VOWEL[o.ch] || 0) + (Math.random() - 0.5) * 0.07);
+    const d = 0.05 + Math.random() * 0.03;
+    tone('triangle', f, f * 0.96, d, 0.22 * Q, 0.01, 0, master, 1300);
+    tone('sine', f * 2, f * 1.9, d * 0.8, 0.05 * Q, 0.01);
+  },
   repair: () => { tone('sine', 523, 523, 0.1, 0.25 * Q, 0.01); tone('sine', 784, 784, 0.16, 0.25 * Q, 0.01, 0.1); },
 };
 

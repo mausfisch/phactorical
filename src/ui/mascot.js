@@ -10,6 +10,7 @@ import { READY } from '../assets/mascot/index.js';
 import { tr, getLang } from '../i18n.js';
 
 const CPS = 45; // знаков в секунду
+const VOWELS = new Set('аоуыэеияёюaeiouy');
 
 /** Плейсхолдер: девушка-андроид в три четверти, смотрит вправо. frame: 0 — глаза открыты, 1 — моргнула, 2 — рот открыт. */
 export function placeholderSvg(frame = 0) {
@@ -120,6 +121,11 @@ export function updateMascot(state, visible) {
   d.typed = Math.min(line.say.length, d.typed + dt * CPS);
   const txt = line.shown.slice(0, Math.floor((d.typed / line.say.length) * line.shown.length));
   if (txt !== shown) {
+    // голос: слог на каждую новую гласную (частоту режет audio: не чаще 0,15 с)
+    if (txt.length > shown.length && txt.startsWith(shown)) {
+      const fresh = txt.slice(shown.length).toLowerCase();
+      for (const ch of fresh) if (VOWELS.has(ch)) { state.events.push({ type: 'voice', ch }); break; }
+    }
     shown = txt;
     els.text.textContent = txt;
   }

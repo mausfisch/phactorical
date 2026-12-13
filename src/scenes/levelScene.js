@@ -9,6 +9,7 @@ import * as effects from '../render/effects.js';
 import * as audio from '../audio/audio.js';
 import * as renderer from '../render/renderer.js';
 import { showIntro, showWin } from '../ui/modals.js';
+import { syncSteps, openDialog } from '../ui/tutorial.js';
 import { markCompleted } from '../save.js';
 import { setScene } from './sceneManager.js';
 
@@ -20,6 +21,11 @@ export function enter(state, levelId) {
   state.paused = true;
   showIntro(state.level, () => {
     state.paused = false;
+    // 13.12: в начале главы Кассандра говорит сама — вступление и первый шаг; дальше только по щелчку
+    if (!(state.settings && state.settings.hints === false)) {
+      syncSteps(state);
+      openDialog(state);
+    }
   });
 }
 

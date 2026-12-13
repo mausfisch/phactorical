@@ -1,3 +1,4 @@
+import { closeDialog } from '../src/ui/tutorial.js';
 import { test, eq, ok } from './lib.js';
 import { registerScene, setScene, currentScene } from '../src/scenes/sceneManager.js';
 import * as levelScene from '../src/scenes/levelScene.js';
@@ -36,7 +37,13 @@ test('sceneManager: переход изнутри enter не затираетс�
 test('levelScene: вход загружает уровень и снимает паузу после карточки', () => {
   const s = createState();
   levelScene.enter(s, 'ch1');
-  eq(s.level.id, 'ch1'); eq(s.grid.w, 10); eq(s.paused, false);
+  eq(s.level.id, 'ch1'); eq(s.grid.w, 10);
+  // после карточки сразу говорит Кассандра: вступление и первый шаг; игра стоит, пока диалог открыт
+  ok(s.ui.dialog && s.ui.dialog.lines.length >= 3, 'диалог открыт');
+  eq(s.ui.dialog.lines.at(-1).kind, 'step');
+  eq(s.paused, true);
+  closeDialog(s);
+  eq(s.paused, false);
 });
 
 test('levelScene: level_complete → следующая глава', () => {
