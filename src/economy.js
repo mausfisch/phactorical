@@ -56,3 +56,48 @@ export function moneyLeft(state) {
 export function canAfford(state, extra) {
   return moneyLeft(state) >= extra;
 }
+
+// ── песочница: детали крафтятся из произведённого (13.12, просьба человека) ──
+// Цена — в предметах со склада: кг, у деталей (parts) — штуки. Стартовый набор — на первую шахту и молот.
+// Доступно = набор + всё, что привезено на склады, − цена всего построенного. Снос возвращает всё.
+export const CRAFT = {
+  crank: { ore: 5 }, shaft: { parts: 1 }, bridge: { parts: 2 }, belt: { ore: 2 }, beltdrive: { parts: 3 }, storage: { ore: 10 },
+  hoist: { parts: 4 }, drill: { parts: 6 }, gearbox: { parts: 4 }, bevel: { parts: 2 }, tee: { parts: 2 }, clutch: { parts: 3 },
+  flywheel: { parts: 6, ore: 10 }, waterwheel: { ore: 20, parts: 4 }, windmill: { parts: 8 }, press: { ore: 20, parts: 4 },
+  brake: { parts: 2 }, lever2: { parts: 3 }, crankslider: { parts: 3 }, cam: { parts: 3 }, screw: { parts: 3 }, ram: { parts: 3 },
+  hammerhead: { parts: 3 }, bit: { parts: 3 },
+  smelter: { ore: 30, parts: 6 }, steam: { iron: 10, parts: 6 }, generator: { iron: 8, wire: 2 }, pole: { iron: 1, wire: 1 },
+  lamp: { iron: 0.5, wire: 0.5 }, rollmill: { iron: 15, parts: 8 }, wiredraw: { iron: 10, parts: 6 }, electrolyzer: { iron: 15, parts: 10 },
+  assembler: { sheet: 10, gear: 10 }, tpp_boiler: { iron: 30, sheet: 10 }, tpp_turbine: { sheet: 20, gear: 10 },
+  tpp_gen: { wire: 10, sheet: 10 }, tpp_tower: { iron: 40 },
+};
+export const START_KIT = { ore: 60, parts: 30 };
+
+const PART_KG = 2; // C.ORE_PER_PART: на складе детали лежат в кг
+const toKg = (item, n) => (item === 'parts' ? n * PART_KG : n);
+
+/** Крафт включён: песочница без бюджета. */
+export function craftMode(level) {
+  return !!(level && level.sandbox && !level.freeBuild);
+}
+
+/** Сколько предмета доступно для стройки (кг; детали — в кг). */
+export function stock(state) {
+  const totals = (state.sim && state.sim.storage && state.sim.storage.totals) || {};
+  const out = {};
+  for (const [k, v] of Object.entries(START_KIT)) out[k] = toKg(k, v);
+  for (const [k, v] of Object.entries(totals)) out[k] = (out[k] || 0) + v;
+  for (const t of (state.grid && state.grid.tiles) || []) {
+    if (!t || t.locked) continue;
+    for (const [k, n] of Object.entries(CRAFT[t.type] || {})) out[k] = (out[k] || 0) - toKg(k, n);
+  }
+  return out;
+}
+
+/** Чего не хватает на тип (null — хватает). */
+export function craftShort(state, type, count = 1) {
+  if (!craftMode(state.level)) return null;
+  const st = stock(state);
+  for (const [k, n] of Object.entries(CRAFT[type] || {})) if ((st[k] || 0) + 1e-9 < toKg(k, n) * count) return { item: k, need: n * count, have: k === 'parts' ? (st[k] || 0) / PART_KG : st[k] || 0 };
+  return null;
+}

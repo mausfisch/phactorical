@@ -1,7 +1,8 @@
 // Нижняя палитра компонентов (TZ-A1, задача 6). initPalette зовёт initInput,
 // updatePalette — input.update, поэтому палитра работает и без интерфейса A2.
 import { icon as uiIcon } from './icons.js';
-import { levelBudget, moneyLeft, costOf } from '../economy.js';
+import { levelBudget, moneyLeft, costOf, craftMode, craftShort, CRAFT } from '../economy.js';
+import { ITEM_NAMES } from '../recipes.js';
 import { COMPONENTS } from '../components.js';
 import { drawIcon } from '../render/drawComponents.js';
 import { themeVersion } from '../render/theme.js';
@@ -129,6 +130,8 @@ function toolButton(state, type, i) {
     c.textContent = String(costOf(type));
     btn.append(c);
     btn.dataset.tip = `${def.name}: ${costOf(type)}`;
+  } else if (craftMode(state.level) && CRAFT[type]) {
+    btn.dataset.tip = `${def.name}: ${Object.entries(CRAFT[type]).map(([k, n]) => `${ITEM_NAMES[k] || k} ${n}${k === 'parts' ? ' шт' : ' кг'}`).join(', ')}`;
   }
   btn.addEventListener('click', () => {
     selectTool(state, type);
@@ -211,9 +214,10 @@ export function updatePalette(state) {
   }
   const active = state.tool && state.tool.type;
   const left = moneyLeft(state);
+  const crafting = craftMode(state.level);
   for (const b of buttons) {
     const on = b.type === active;
     b.btn.classList.toggle('active', on);
-    b.btn.classList.toggle('poor', costOf(b.type) > left);
+    b.btn.classList.toggle('poor', costOf(b.type) > left || (crafting && !!craftShort(state, b.type)));
   }
 }

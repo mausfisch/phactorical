@@ -6,7 +6,7 @@ import { fmt } from '../fmt.js';
 import { ITEM_NAMES } from '../recipes.js';
 import { itemIcon, icon } from './icons.js';
 import { amountText, rateText } from './plate.js';
-import { levelBudget, moneyLeft } from '../economy.js';
+import { levelBudget, moneyLeft, craftMode, stock } from '../economy.js';
 
 let root = null;
 let btns = null;
@@ -67,7 +67,7 @@ export function hudModel(state) {
     power = { text: fmtPower(sup), level };
   }
   const st = (state.sim && state.sim.storage) || { totals: {}, rates: {} };
-  const totals = st.totals || {};
+  const totals = craftMode(state.level) ? stock(state) : st.totals || {}; // песочница: запас на стройку
   let item = state.level && state.level.goal && state.level.goal.item;
   if (!item) {
     let best = 0;
@@ -88,9 +88,11 @@ export function hudModel(state) {
 export function storeRows(state) {
   const st = (state.sim && state.sim.storage) || { totals: {}, rates: {} };
   const rows = [];
-  const keys = new Set([...Object.keys(st.totals || {}), ...Object.keys(st.rates || {})]);
+  // песочница: на складе — то, что можно тратить на стройку (набор + привезённое − построенное)
+  const have = craftMode(state.level) ? stock(state) : st.totals || {};
+  const keys = new Set([...Object.keys(have), ...Object.keys(st.rates || {})]);
   for (const k of keys) {
-    const v = (st.totals || {})[k] || 0;
+    const v = Math.max(0, have[k] || 0);
     const r = (st.rates || {})[k] || 0;
     if (v > 1e-9 || r > 1e-12) rows.push({ item: k, name: ITEM_NAMES[k] || k, amount: fmtAmount(k, v), rate: fmtRate(k, r) });
   }

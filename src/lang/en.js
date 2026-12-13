@@ -705,10 +705,17 @@ export const DICT = {
  "Бюджет главы": "Chapter budget",
  "Не хватает бюджета": "Not enough budget",
  "Угля мало, так что каждый джоуль на счету. Продержи цель двадцать секунд: пока котёл не выдохся, это не считается.": "Coal is scarce, so every joule counts. Hold the goal for twenty seconds: a full boiler alone doesn't count.",
- "Кассандра расскажет о детали": "Cassandra will explain this part"
+ "Кассандра расскажет о детали": "Cassandra will explain this part",
+ "Здесь открыто всё, но строишь ты из того, что произвёл сам. Для начала у тебя 60 кг руды и 30 деталей.": "Everything is unlocked here, but you build from what you produce yourself. To start you have 60 kg of ore and 30 parts.",
+ "Наведи на деталь в панели, и увидишь, из чего она собирается. Снос возвращает всё обратно.": "Hover a part in the panel to see what it's made of. Removing a part gives everything back.",
+ "Не хватает материалов": "Not enough materials"
 };
 
 export const TEMPLATES = [
+ [
+  "Не хватает: {0}",
+  "Not enough: {0}"
+ ],
  [
   "Бюджет: осталось {0} из {1}. Снос возвращает цену.",
   "Budget: {0} of {1} left. Removing a part refunds it."

@@ -36,3 +36,22 @@ test('бюджет: перерасход не ставится, снос воз�
   eq(moneyLeft(s), before + 2);
   ok(placed > 0);
 });
+
+import { craftShort, stock, START_KIT } from '../src/economy.js';
+test('песочница: стройка из произведённого — набор, расход, нехватка, возврат', () => {
+  const s = createState();
+  loadLevel(s, 'sandbox');
+  eq(stock(s).ore, START_KIT.ore);
+  eq(craftShort(s, 'crank'), null);
+  eq(craftShort(s, 'tpp_turbine').item, 'sheet');
+  const free = [...Array(s.grid.w * s.grid.h).keys()].filter((i) => !s.grid.tiles[i] && s.grid.terrain[i] === 'ground');
+  const [a] = free;
+  ok(place(s, 'crank', a % s.grid.w, Math.floor(a / s.grid.w), 0));
+  eq(stock(s).ore, START_KIT.ore - 5);
+  ok(canPlace(s, 'steam', free[5] % s.grid.w, Math.floor(free[5] / s.grid.w), 0).reason.startsWith('Не хватает'));
+  remove(s, a % s.grid.w, Math.floor(a / s.grid.w));
+  eq(stock(s).ore, START_KIT.ore);
+  s.sim.storage.totals.iron = 50;
+  s.sim.storage.totals.parts = 100;
+  ok(canPlace(s, 'steam', free[5] % s.grid.w, Math.floor(free[5] / s.grid.w), 0).ok, 'привезённое железо не засчиталось');
+});
