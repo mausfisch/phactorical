@@ -1,6 +1,13 @@
 // Английский (TZ-A24). Ключ — русская строка как в коде; templates — строки с {n} (части из ${…}).
 // Сгенерировано из исходников (/tmp/i18n_*), правится руками. Нет перевода — остаётся русский.
 export const DICT = {
+ "Закрыть.": "Close.",
+ "Найти деталь на карте": "Find a part on the map",
+ "Показать только стоящие детали.": "Show stopped parts only.",
+ "Вход и выход.": "Input and output.",
+ "Монеты": "Coins",
+ "Нет": "None",
+ "Порты в исходном повороте.": "Ports in the default orientation.",
  "3D выключено:": "3D off:",
  "F₂ = F₁·a/b, ход — наоборот: s₂ = s₁·b/a. Работа сохраняется.": "F₂ = F₁·a/b, travel is the opposite: s₂ = s₁·b/a. Work is conserved.",
  "J (инерция)": "J (inertia)",
