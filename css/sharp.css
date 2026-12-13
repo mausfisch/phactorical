@@ -1,0 +1,69 @@
+/* Острые углы (13.12, просьба Skav: «всё скруглённое выглядит иишно»).
+   Подключается последним и перекрывает скругления из ios.css / plate.css.
+   Правило: панели и карточки — прямой угол и тонкая рамка; кнопки и капсулы — 2 px; круглым остаётся только
+   то, что круглое по смыслу: значки статуса, точки, ручка-кольцо крутилки угла. Кассандра — пиксель-арт,
+   поэтому её окно — рамка с усечёнными углами, как в пиксельных новеллах. */
+
+:root {
+  --edge: rgba(190, 178, 255, 0.22); /* рамка панелей */
+  --edge-hi: rgba(190, 178, 255, 0.5); /* рамка активного */
+  --cut: 10px; /* срез угла у крупных окон */
+}
+
+/* ── крупные панели: прямой угол, рамка, срез двух углов ── */
+#hud, #goals, #goals.collapsed, #inspector, #palette, .modal-card, .menu-card, .rk-panel, .side-panel, #settings,
+#keys-help, .ws-sheet, .mm, .hud-drop, .toast, #events .ev, .tip {
+  border-radius: 0 !important;
+  outline: 1px solid var(--edge);
+  outline-offset: -1px;
+}
+#inspector, .modal-card, .menu-card, .rk-panel, .side-panel, #settings, #keys-help, .ws-sheet, #palette {
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+
+/* ── вложенное: таблички, плитки, формулы, гнёзда ── */
+.insp-icon, .insp-iconbox, .insp-iconbox::before, .insp-table, .insp-param, .formula-card, #inspector .formula-card,
+.modal-goal, .rk-stage, .rk-add, .rk-eng, .ws-stat, .ws-slot, .ws-up, .ws-up-icon, .ws-params .insp-param,
+.pl-slot, .pl-flow.big .pl-slot, .pl-inv-cell, .pl-up, .pl-slots.big .pl-up, .rq-slot, .bp-card, .bp-empty,
+.bp-input, .pv-canvas, #palette .pal-btn canvas, #palette .pal-search, .hud-menu-item, .rk-stage-name {
+  border-radius: 2px !important;
+}
+
+/* ── кнопки, капсулы, переключатели ── */
+#hud .hud-btn, #hud .hud-seg, .hud-btn, .modal-btn, .menu-btn, .rk-actions button, .rk-again, .bp-btn, .ws-back,
+.ws-status, .ws-up-btn, .insp-workshop, .insp-status, .insp-repair, #inspector .insp-repair, .insp-machine .insp-seg-btn,
+.insp-seg, .insp-seg-btn, .rk-seg, #palette .pal-seg, .settings-close, .settings-seg, .settings-seg button, .menu-lang,
+.rk-chip, .toast-deny, .insp-btn, .bp-ib, .rk-remove, .cs-ib, kbd, .goal-keys kbd, #keys-help kbd, input.switch {
+  border-radius: 2px !important;
+}
+input.switch::after { border-radius: 1px !important; }
+
+/* полосы прогресса — плоские */
+.goal-bar, .goal-fill, .rq-bar, .rq-bar i, .pl-bar, .pl-bar i, .rk-track, .rk-fill, .pv-track, .pv-fill { border-radius: 0 !important; }
+
+/* ползунки: квадратная ручка, как у пульта */
+.insp-range::-webkit-slider-thumb, .rk-range::-webkit-slider-thumb, .menu-vol input::-webkit-slider-thumb { border-radius: 1px !important; }
+.insp-range::-moz-range-thumb, .rk-range::-moz-range-thumb, .menu-vol input::-moz-range-thumb { border-radius: 1px !important; }
+
+/* ── Кассандра: окно как в пиксельной новелле ── */
+.cs-box {
+  border-radius: 0 !important;
+  background: rgba(14, 12, 24, 0.94) !important;
+  border: 2px solid #8f84d6;
+  box-shadow: 0 0 0 2px rgba(10, 8, 18, 0.9), 0 18px 40px rgba(0, 0, 0, 0.55) !important;
+  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
+  padding-top: 26px !important;
+}
+.cs-box::before { /* внутренняя тонкая рамка — вторая линия, как у пиксельных окон */
+  content: ''; position: absolute; inset: 5px; border: 1px solid rgba(143, 132, 214, 0.28); pointer-events: none;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+}
+.cs-name {
+  border-radius: 0 !important;
+  top: -2px !important; left: 28px !important; padding: 5px 18px 6px !important;
+  background: #8f84d6 !important; color: #0e0c18 !important;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 8px 100%);
+}
+.cs-text { line-height: 1.55 !important; }
+.cs-face, .cs-bang { border-radius: 2px !important; }
+#hud .cs-call .cs-face { box-shadow: inset 0 0 0 1px var(--edge-hi); }

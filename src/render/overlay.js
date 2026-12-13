@@ -87,7 +87,7 @@ function pill(ctx, x, y, text, O, img) {
   const h = 22;
   ctx.fillStyle = O.label;
   ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(x - w / 2, y - h / 2, w, h, 11);
+  if (ctx.roundRect) ctx.roundRect(x - w / 2, y - h / 2, w, h, 2);
   else ctx.rect(x - w / 2, y - h / 2, w, h);
   ctx.fill();
   if (img) ctx.drawImage(img, x - w / 2 + 7, y - 8, 16, 16);
@@ -260,7 +260,7 @@ function hoistInset(ctx, state, view, O, tile, x, y, res) {
   ctx.save();
   ctx.fillStyle = O.inset;
   ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(cx - 52, cy - 56, 104, 112, 14);
+  if (ctx.roundRect) ctx.roundRect(cx - 52, cy - 56, 104, 112, 2);
   else ctx.rect(cx - 52, cy - 56, 104, 112);
   ctx.fill();
   ctx.strokeStyle = O.line;
