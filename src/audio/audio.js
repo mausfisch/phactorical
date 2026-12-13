@@ -4,7 +4,7 @@ import { COMPONENTS } from '../components.js';
 
 const CAT_FREQ = { source: 520, transmission: 440, consumer: 330, logistics: 600, storage: 260 };
 const NOTES = { 0.25: 523, 0.5: 659, 0.75: 784 }; // C5, E5, G5
-const MIN_GAP = 0.05; // с: один и тот же звук не чаще
+const MIN_GAP = 0.15; // с: один и тот же звук не чаще (TZ-A23: было 0,05 — дребезжало)
 
 /** Событие → звук. Чистая функция. */
 export function soundForEvent(ev) {
@@ -97,9 +97,9 @@ export function initAudio() {
   g.gain.value = 0;
   const lp = ac.createBiquadFilter();
   lp.type = 'lowpass';
-  lp.frequency.value = 600;
+  lp.frequency.value = 300; // TZ-A23: гул ниже и мягче
   const o1 = ac.createOscillator();
-  o1.type = 'sawtooth';
+  o1.type = 'triangle';
   o1.frequency.value = 40;
   const o2 = ac.createOscillator();
   o2.type = 'sine';
@@ -160,29 +160,31 @@ function noise(dur, gain = 0.2, lp = null, at = 0, a = 0.003) {
   src.stop(t + dur + 0.05);
 }
 
+// Мягкие звуки (TZ-A23 T1): только синус и треугольник, атака ≥ 8 мс, шум — через ФНЧ, всё тише прежнего (−12 дБ ≈ ×0,25).
+const Q = 0.25; // общий множитель громкости эффектов
 const SYNTH = {
-  place: (o) => { tone('sine', o.freq || 440, o.freq || 440, 0.085, 0.18); noise(0.01, 0.05); },
-  rotate: () => tone('triangle', 1200, 1200, 0.03, 0.08),
-  remove: () => tone('sine', 120, 60, 0.15, 0.25),
-  deny: () => { tone('square', 180, 180, 0.06, 0.05); tone('square', 180, 180, 0.06, 0.05, 0.005, 0.09); },
-  select: () => tone('sine', 880, 880, 0.04, 0.08),
-  click: () => tone('sine', 2000, 2000, 0.015, 0.05),
-  stall: () => tone('sawtooth', 200, 70, 0.6, 0.12, 0.01, 0, master, 800),
-  start: () => tone('sine', 150, 300, 0.3, 0.15),
-  jam: () => { noise(0.08, 0.1); for (const f of [523, 740, 1170]) tone('square', f, f, 0.3, 0.04); },
-  warn: () => { tone('sine', 660, 660, 0.07, 0.12); tone('sine', 660, 660, 0.07, 0.12, 0.005, 0.1); },
-  progress: (o) => tone('sine', o.freq || 523, o.freq || 523, 0.3, 0.15),
-  win: () => [523, 659, 784, 1047].forEach((f, i) => { tone('triangle', f, f, 0.3, 0.16, 0.01, i * 0.12); tone('triangle', f, f, 0.3, 0.06, 0.01, i * 0.12, echo); }),
-  formula: () => { tone('sine', 1320, 1320, 1.2, 0.12, 0.003); tone('sine', 2640, 2640, 1.2, 0.05, 0.003); },
-  launch: () => noise(4, 0.3, [300, 2000], 0, 0.3),
-  clank: () => { noise(0.04, 0.15); tone('square', 300, 300, 0.08, 0.06); },
-  crash: () => noise(0.5, 0.35, [3000, 200]),
+  place: (o) => { const f = Math.min(260, Math.max(180, (o.freq || 440) / 2)); tone('sine', f, f * 0.9, 0.12, 0.5 * Q, 0.008); tone('triangle', f * 2, f * 1.8, 0.06, 0.12 * Q, 0.008); },
+  rotate: () => tone('sine', 700, 760, 0.05, 0.16 * Q, 0.008),
+  remove: () => { tone('sine', 160, 90, 0.18, 0.5 * Q, 0.01); noise(0.12, 0.08 * Q, [1400, 400], 0, 0.01); },
+  deny: () => { tone('sine', 196, 196, 0.09, 0.3 * Q, 0.01); tone('sine', 165, 165, 0.12, 0.3 * Q, 0.01, 0.1); },
+  select: () => tone('sine', 660, 660, 0.05, 0.14 * Q, 0.008),
+  click: () => tone('sine', 1100, 1100, 0.025, 0.1 * Q, 0.008),
+  stall: () => tone('triangle', 150, 80, 0.5, 0.3 * Q, 0.02, 0, master, 600),
+  start: () => tone('sine', 196, 294, 0.35, 0.35 * Q, 0.02),
+  jam: () => { for (const f of [294, 311]) tone('triangle', f, f * 0.94, 0.35, 0.18 * Q, 0.01, 0, master, 1500); },
+  warn: () => { tone('sine', 523, 523, 0.1, 0.25 * Q, 0.01); tone('sine', 440, 440, 0.12, 0.25 * Q, 0.01, 0.13); },
+  progress: (o) => tone('sine', o.freq || 523, o.freq || 523, 0.4, 0.3 * Q, 0.02),
+  win: () => [392, 494, 587, 784].forEach((f, i) => { tone('sine', f, f, 0.9, 0.35 * Q, 0.03, i * 0.11); tone('sine', f, f, 0.9, 0.12 * Q, 0.03, i * 0.11, echo); }),
+  formula: () => { tone('sine', 880, 880, 1.0, 0.22 * Q, 0.01); tone('sine', 1320, 1320, 1.0, 0.08 * Q, 0.01, 0.06); },
+  launch: () => noise(4, 0.6 * Q, [200, 1200], 0, 0.4),
+  clank: () => { noise(0.05, 0.25 * Q, [2000, 600], 0, 0.008); tone('triangle', 220, 200, 0.1, 0.2 * Q, 0.008); },
+  crash: () => noise(0.6, 0.8 * Q, [1800, 150], 0, 0.01),
   // поломки и нагрев (TZ-B8), взрыв котла (TZ-B4)
-  snap: () => { noise(0.05, 0.3); tone('square', 900, 120, 0.12, 0.1); },
-  boom: () => { noise(1.2, 0.5, [1200, 60], 0, 0.002); tone('sine', 70, 30, 0.9, 0.4); },
-  grind: () => tone('sawtooth', 90, 60, 0.5, 0.12, 0.02, 0, master, 500),
-  hiss: () => noise(0.7, 0.08, [6000, 3000], 0, 0.05),
-  repair: () => { tone('triangle', 660, 660, 0.08, 0.1); tone('triangle', 990, 990, 0.12, 0.1, 0.005, 0.09); },
+  snap: () => { noise(0.06, 0.5 * Q, [2500, 500], 0, 0.008); tone('triangle', 420, 140, 0.14, 0.25 * Q, 0.008); },
+  boom: () => { noise(1.2, 1.0 * Q, [900, 50], 0, 0.01); tone('sine', 70, 30, 0.9, 0.9 * Q, 0.01); },
+  grind: () => tone('triangle', 80, 60, 0.5, 0.3 * Q, 0.03, 0, master, 400),
+  hiss: () => noise(0.7, 0.12 * Q, [3000, 1500], 0, 0.06),
+  repair: () => { tone('sine', 523, 523, 0.1, 0.25 * Q, 0.01); tone('sine', 784, 784, 0.16, 0.25 * Q, 0.01, 0.1); },
 };
 
 export function play(name, opts = {}) {

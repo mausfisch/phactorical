@@ -25,12 +25,13 @@ test('звук: события B8 и B4 — поломки, нагрев, взр
   eq(soundForEvent({ type: 'slip' }).name, 'clank');
 });
 
-test('звук: один звук не чаще раза в 50 мс', () => {
+test('звук: один звук не чаще раза в 150 мс (TZ-A23)', () => {
   const last = {};
   ok(allow(last, 'place', 1.0));
   ok(!allow(last, 'place', 1.02));
   ok(allow(last, 'select', 1.02));
-  ok(allow(last, 'place', 1.051));
+  ok(!allow(last, 'place', 1.1));
+  ok(allow(last, 'place', 1.151));
 });
 
 test('звук: гул — частота от ω, громкость от мощности, пауза и меню — тишина', () => {
@@ -64,4 +65,11 @@ test('A23: музыка тише на паузе и в диалоге, молч�
   ok(musicGain(st({ ui: { dialog: {} } })) < musicGain(st({ paused: true })));
   eq(musicGain(st({ settings: { muted: true } })), 0);
   for (const t of TRACKS) ok(existsSync(new URL(`../src/assets/music/${t.file}`, import.meta.url)), t.file);
+});
+
+test('A23: в эффектах нет пилы и квадрата (мягкий звук)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/audio/audio.js', import.meta.url), 'utf8');
+  const synth = src.slice(src.indexOf('const SYNTH = {'), src.indexOf('};', src.indexOf('const SYNTH = {')));
+  ok(!/'square'|'sawtooth'/.test(synth), 'остались резкие волны');
 });
