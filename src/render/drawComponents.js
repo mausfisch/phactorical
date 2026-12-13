@@ -1,6 +1,8 @@
 // Переходник: тайл → модель (render/models) → художник (render/painter). API не меняется:
 // drawTile, getAnchors, drawIcon. Внешний вид правится в theme.js и models/<тип>.js.
 // Параметр t в drawTile/getAnchors — число (фаза, рад) или состояние из animOf(state, key).
+import { cacheable, spriteKey, drawCached, VIB_MIN, stats as spriteStats } from './spriteCache.js';
+import { toScreen as isoToScreen } from './iso.js';
 import { COMPONENTS, defaultParams, itemPorts, tileParams } from '../components.js';
 import { DIRS, opposite } from '../dirs.js';
 import { C } from '../physics.js';
@@ -106,7 +108,7 @@ export function drawTile(ctx, view, tile, x, y, res, t, state) {
   const load = res && res.load;
   let du = a.du || 0;
   let dv = a.dv || 0;
-  if (load && load.vib) {
+  if (load && load.vib > VIB_MIN) {
     du += Math.sin((a.t || 0) * 61) * load.vib;
     dv += Math.cos((a.t || 0) * 53) * load.vib;
   }
@@ -114,10 +116,47 @@ export function drawTile(ctx, view, tile, x, y, res, t, state) {
   const mctx = { res, status, items: beltItems(res, state), ...beltFeed(tile, x, y, state) };
   if ((view.pass || 'color') === 'color') statusRing(ctx, view, x, y, status, a.t || 0);
   const step = a.es != null ? a.es : targetStep(res);
-  drawPrims(ctx, view, frame, model.prims(params, a, mctx), {
+  const opts = {
     pass: view.pass || 'color', flat: !!view.flat, dim, category: def.category, status, glows: view.glows,
     step, t: a.t || 0, fade: a.fade, load, lod: view.lod || 0,
-  });
+  };
+  // кэш спрайтов (TZ-A9): одинаковые в этом кадре детали рисуются один раз
+  if (view.sprites && cacheable(tile.type, a, opts, du, dv)) {
+    try {
+      const pid = paramsId(tile);
+      const c = view.toScreen(x + 0.5, y + 0.5, 0);
+      const theme = getTheme().id;
+      const key = spriteKey(tile.type, pid, a, opts, view.scale, theme, mctx);
+      const bkey = `${tile.type}|${pid}|${Math.round((a.angle || 0) * 1000)}`;
+      const draw = (g) => drawPrims(g, view, frame, model.prims(params, a, mctx), opts);
+      const drawAtPhase = (g, ph) => {
+        const cam = { x: x + 0.5, y: y + 0.5, zoom: 1 };
+        const v1 = { ...view, scale: 1, toScreen: (wx, wy, wz) => isoToScreen(wx, wy, wz, cam, 0, 0) };
+        const a1 = { ...a, phase: ph, strike: ph / TAU };
+        drawPrims(g, v1, makeFrame(x, y, a.angle, { scale: 1, lift: 0 }), model.prims(params, a1, mctx), { ...opts, lod: 0 });
+      };
+      if (drawCached(ctx, c, key, bkey, view.scale, theme, draw, drawAtPhase)) return;
+    } catch (e) {
+      // кэш не должен ломать кадр — рисуем как обычно
+      spriteStats.errors = (spriteStats.errors || 0) + 1;
+      spriteStats.lastError = String(e);
+    }
+  }
+  drawPrims(ctx, view, frame, model.prims(params, a, mctx), opts);
+}
+
+// Подпись параметров по содержимому (а не по объекту): у каждой детали свой объект params,
+// но одинаковые валы должны делить спрайт. Считается раз на объект (параметры заменяются целиком).
+const PARAM_SIG = new WeakMap();
+function paramsId(tile) {
+  if (!tile.params) return '';
+  let sig = PARAM_SIG.get(tile.params);
+  if (sig === undefined) {
+    const p = tile.params;
+    sig = Object.keys(p).sort().map((k) => `${k}=${p[k]}`).join(',');
+    PARAM_SIG.set(tile.params, sig);
+  }
+  return sig;
 }
 
 /** Мировые опорные точки компонента: { имя: { x, y, z } }. */

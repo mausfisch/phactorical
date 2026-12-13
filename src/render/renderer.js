@@ -13,6 +13,7 @@ import { paintGrain, grainDataURL } from './grain.js';
 import { mark, measure, stats } from '../perf.js';
 import { TILE_W, TILE_H } from '../config.js';
 import { stepQuality, lodFor } from './quality.js';
+import { spriteFrame } from './spriteCache.js';
 import { drawEditOverlay } from './editOverlay.js';
 import * as overlay from './overlay.js';
 import * as effects from './effects.js';
@@ -62,6 +63,7 @@ export function syncTheme(state) {
       if (t) state.settings.theme = t;
       const q = qs && qs.get('quality'); // high | medium | low; без параметра — «Авто» (TZ-A9)
       if (q) state.settings.quality = q;
+      if (qs && qs.get('sprites') === '0') state.settings.sprites = false;
     } catch { /* не в браузере */ }
   }
   const want = state.settings.theme || 'opart';
@@ -99,7 +101,9 @@ export function draw(ctx, state) {
   if (want === 'high') q.level = 0;
   else Object.assign(q, stepQuality(q, stats('frame').p95, dt, cap));
   const lod = lodFor(q.level, state.camera.zoom);
-  const view = makeView(state, W, H, { flat: lit, glows: lit ? [] : null, lod });
+  // кэш спрайтов деталей (TZ-A9); ?sprites=0 — выключить; сам выключается, когда не окупается
+  const sprites = !lit && state.settings.sprites !== false && spriteFrame(now);
+  const view = makeView(state, W, H, { flat: lit, glows: lit ? [] : null, lod, sprites });
 
   mark('render.world');
   drawWorld(ctx, view, state, true);

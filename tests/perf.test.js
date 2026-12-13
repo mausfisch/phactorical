@@ -60,3 +60,30 @@ test('A9: адаптивное качество — вниз после 2 с т�
   eq(lodFor(0, 0.5), 1);
   eq(lodFor(2, 1.5), 2);
 });
+
+test('A9: кэш спрайтов — фаза по корзинам с периодом 10π, что нельзя кэшировать — не кэшируется', async () => {
+  const { phaseBucket, cacheable, spriteKey, _test } = await import('../src/render/spriteCache.js');
+  eq(phaseBucket(0), phaseBucket(_test.PHASE_PERIOD));
+  eq(phaseBucket(1), phaseBucket(1 + 10 * Math.PI));
+  ok(phaseBucket(0.1) !== phaseBucket(0.3));
+  const a = { phase: 1, angle: 0, scale: 1, lift: 0 };
+  const o = { pass: 'color', status: 'ok', step: 3, lod: 0 };
+  ok(cacheable('shaft', a, o, 0, 0));
+  ok(cacheable('belt', a, o, 0, 0)); // ленты кэшируются: предметы и фаза ленты — в ключе
+  ok(!cacheable('storage', a, o, 0, 0));
+  ok(!cacheable('steam', a, o, 0, 0));
+  ok(!cacheable('shaft', a, { ...o, status: 'stalled' }, 0, 0));
+  ok(!cacheable('shaft', { ...a, scale: 0.98 }, o, 0, 0));
+  ok(!cacheable('shaft', a, { ...o, fade: 0.5 }, 0, 0));
+  ok(!cacheable('shaft', a, { ...o, load: { heat: 0.3 } }, 0, 0));
+  ok(!cacheable('shaft', a, o, 0.01, 0));
+  eq(spriteKey('shaft', 1, a, o, 1, 'opart'), spriteKey('shaft', 1, { ...a, phase: 1 + 10 * Math.PI }, o, 1, 'opart'));
+  ok(spriteKey('shaft', 1, a, o, 1, 'opart') !== spriteKey('shaft', 1, a, { ...o, step: 4 }, 1, 'opart'));
+});
+
+test('A9: кэш спрайтов сам выключается при доле попаданий < 60 %', async () => {
+  const { worthIt } = await import('../src/render/spriteCache.js');
+  ok(worthIt(80, 20));
+  ok(!worthIt(40, 60));
+  ok(worthIt(5, 10)); // мало данных — не решаем
+});
