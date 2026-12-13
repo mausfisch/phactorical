@@ -133,7 +133,7 @@ function init() {
 
     // огоньки работающих деталей: 6 точечных источников цвета энергии (самые мощные детали кадра)
     const points = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       const L = new T.PointLight('#6ee7d8', 0, 3.2, 2);
       world.add(L);
       points.push(L);
@@ -341,15 +341,15 @@ export function render(state, W, H, fill, level = 0, lights = []) {
   // в пространстве three цель — (y, x, 0) из-за зеркала мира
   c.position.set(cam.y + 100, cam.x + 100, 100);
   c.lookAt(cam.y, cam.x, 0);
-  const top = lights.length > 6 ? [...lights].sort((a, b) => b.s * b.r - a.s * a.r).slice(0, 6) : lights;
+  const top = lights.length > 8 ? [...lights].sort((a, b) => b.s * b.r - a.s * a.r).slice(0, 8) : lights;
   S.points.forEach((L, i) => {
     const q = top[i];
     if (!q) {
       L.intensity = 0;
       return;
     }
-    L.position.set(q.x, q.y, 0.7);
-    L.color.set(q.pink ? '#ff5c8a' : '#7fe8dc');
+    L.position.set(q.x, q.y, q.lamp ? 0.95 : 0.7);
+    L.color.set(q.lamp ? '#efe6ff' : q.pink ? '#ff5c8a' : '#7fe8dc');
     L.intensity = 1.6 * q.s;
     L.distance = 1.2 + q.r * 1.1;
   });

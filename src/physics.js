@@ -22,6 +22,10 @@ export const C = deepFreeze({
   WW_M0: 6000,
   WW_W0: 1.2,
   M_DRILL: 120,
+  WIND_V: 7, // ветер на карте, м/с (TZ-A13)
+  RHO_AIR: 1.2, // плотность воздуха, кг/м³
+  CP_WIND: 0.35, // коэффициент мощности многолопастного ветряка (предел Беца 16/27 ≈ 0,59)
+  TSR_WIND: 2, // быстроходность λ = ω·R/v в рабочей точке
   C_DRILL: 0.04,
   MU_BELT: 0.03,
   M_LIN_BELT: 8,
@@ -298,6 +302,16 @@ export function waterWheelChar(Q, v, r, rho = 1000) {
   const M0 = rho * Q * v * r;
   const w0 = v / r;
   return { M0, w0, M: (w) => Math.max(0, rho * Q * r * (v - w * r)) };
+}
+
+/**
+ * Ветряк (TZ-A13): P_max = Cp·½·ρ·π·R²·v³ при быстроходности λ = ω·R/v. Линейная характеристика
+ * M = M₀·(1 − ω/ω₀) с максимумом мощности в λ: ω₀ = 2·λ·v/R, M₀ = 4·P_max/ω₀.
+ */
+export function windmillChar(R, v = C.WIND_V, rho = C.RHO_AIR, Cp = C.CP_WIND, lambda = C.TSR_WIND) {
+  const Pmax = Cp * 0.5 * rho * Math.PI * R * R * v ** 3;
+  const w0 = (2 * lambda * v) / R;
+  return { M0: (4 * Pmax) / w0, w0, Pmax };
 }
 
 /**

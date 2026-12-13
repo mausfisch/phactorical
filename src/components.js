@@ -22,6 +22,8 @@ const P = {
   la: { label: 'Плечо силы a', unit: 'м', kind: 'range', min: 0.1, max: 1.0, step: 0.1, default: 0.6 },
   lb: { label: 'Плечо груза b', unit: 'м', kind: 'range', min: 0.1, max: 1.0, step: 0.1, default: 0.2 },
   mb: { label: 'Масса бойка', unit: 'кг', kind: 'range', min: 10, max: 400, step: 10, default: 50 },
+  Rw: { label: 'Радиус крыльев', unit: 'м', kind: 'range', min: 2, max: 8, step: 0.5, default: 4 }, // TZ-A13
+  Mb: { label: 'Момент тормоза', unit: 'Н·м', kind: 'range', min: 50, max: 5000, step: 50, default: 500 },
   Mslip: { label: 'Момент сброса', unit: 'Н·м', kind: 'range', min: 500, max: 20000, step: 500, default: 5000 }, // TZ-B8
   op: { label: 'Операция', unit: '', kind: 'select', options: ['зубья', 'проточка'], default: 'зубья' },
 };
@@ -87,6 +89,29 @@ export const COMPONENTS = {
     mech: { ports: { B: 1 }, eta: null }, items: HEAD_ITEMS, lin: null,
     params: { op: P.op },
     desc: 'Резание: «зубья» — момент ≥ 150 Н·м при ω ≥ 3 рад/с, «проточка» — ≥ 80 Н·м при ω ≥ 8 рад/с.',
+  },
+
+  // ── TZ-A13: ветер, испытательный стенд, освещение ──
+  windmill: {
+    id: 'windmill', name: 'Ветряк', category: 'source', chapter: 'sandbox',
+    placeOn: ['ground'], height: 3.2, placeable: true,
+    mech: { ports: { F: 1 }, eta: null }, items: null,
+    params: { R: P.Rw },
+    desc: 'Берёт мощность у ветра: P = Cp·½·ρ·π·R²·v³. Вдвое длиннее крылья — вчетверо больше мощности.',
+  },
+  brake: {
+    id: 'brake', name: 'Тормоз-динамометр', category: 'consumer', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 0.9, placeable: true,
+    mech: { ports: { B: 1 }, eta: null }, items: null,
+    params: { M: P.Mb },
+    desc: 'Тормоз Прони: колодки держат заданный момент, а мощность машины видна как P = M·ω.',
+  },
+  lamp: {
+    id: 'lamp', name: 'Фонарь', category: 'logistics', chapter: 'sandbox',
+    placeOn: ['ground', 'ore', 'dock'], height: 2.2, placeable: true,
+    mech: null, items: null,
+    params: {},
+    desc: 'Освещает цех вокруг себя. Физики нет — только свет.',
   },
 
   crank: {

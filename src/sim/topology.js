@@ -4,7 +4,7 @@ import { getTile, key, parseKey } from '../state.js';
 import { neighbor, opposite } from '../dirs.js';
 
 export const BELT_TYPES = new Set(['belt', 'beltdrive', 'bridge']);
-const SOURCE_TYPES = new Set(['crank', 'waterwheel', 'steam']);
+const SOURCE_TYPES = new Set(['crank', 'waterwheel', 'steam', 'windmill']);
 
 /** Обходит все тайлы поля в порядке y, x. */
 function forEachTile(state, fn) {

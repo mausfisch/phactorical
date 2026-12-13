@@ -176,6 +176,7 @@ function drawWorld(ctx, view, state, withUi) {
       { time: realTime, res: [0.5, 0.4, 0.3][(state.ui.quality && state.ui.quality.level) || 0], camera: state.camera, sub: 2, amp: 0.3, grid: state.grid, pool: 1 });
     measure('render.field');
   }
+  if (withUi) drawLampPools(ctx, view, state);
   if (withUi) drawHighlights(ctx, view, state);
   mark('render.tiles');
   // TZ-A12: детали — 3D-сцена three.js (если загружена); до загрузки и при ?renderer=2d — 2D-художник
@@ -217,6 +218,38 @@ function drawWorld(ctx, view, state, withUi) {
   }
   if (withUi) drawToolGhost(ctx, view, state);
   if (withUi) drawEditOverlay(ctx, view, state, realTime);
+}
+
+/** Фонари (TZ-A13): источники света для 3D и пятна на полу. */
+function lampLights(state) {
+  const out = [];
+  const { w, tiles } = state.grid;
+  for (let i = 0; i < tiles.length; i++) {
+    const t = tiles[i];
+    if (t && t.type === 'lamp') out.push({ x: (i % w) + 0.5, y: ((i / w) | 0) + 0.5, s: 1.6, r: 2.6, lamp: 1, pink: 0 });
+  }
+  return out;
+}
+
+/** Пятно света фонаря на полу: три ступени яркости, как кольца постеров. */
+function drawLampPools(ctx, view, state) {
+  const lamps = lampLights(state);
+  if (!lamps.length) return;
+  const rx = 2.4 * 45.25 * view.scale; // 2,4 клетки по горизонтали изометрии
+  for (const L of lamps) {
+    const c = view.toScreen(L.x, L.y, 0);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(c.sx, c.sy);
+    ctx.scale(1, 0.5);
+    for (const k of [1, 0.66, 0.33]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, rx * k, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(226, 214, 255, 0.035)';
+      ctx.fill();
+    }
+    ctx.restore();
+  }
 }
 
 /** Детали — одной 3D-картинкой; растворяющиеся (fade) — 2D поверх. */
@@ -264,7 +297,7 @@ function draw3d(ctx, view, state, list) {
       const a = sx / (64 * view.scale);
       if (m) scene3d.primsToInstances(sx ? scene3d.offsetSink(sink, a, -a) : sink, m.frame, m.prims(), scene3d.ghostResolver(okPlace && !sx ? '#9ff2e6' : '#ff7a86'), { lod: view.lod });
     }
-  }, (state.ui.quality && state.ui.quality.level) || 0, fieldSources(state, (t) => (COMPONENTS[t] ? COMPONENTS[t].category : 'transmission')));
+  }, (state.ui.quality && state.ui.quality.level) || 0, lampLights(state).concat(fieldSources(state, (t) => (COMPONENTS[t] ? COMPONENTS[t].category : 'transmission'))));
   if (cv) ctx.drawImage(cv, 0, 0, view.W, view.H);
   for (let i = 0; i < late.length; i += 3) {
     const k = late[i + 2];

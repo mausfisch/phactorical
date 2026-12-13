@@ -43,10 +43,10 @@ test('levels: эталоны из палитры и на допустимом р
   }
 });
 
-test('formulas: 38 формул (23 учебника + 6 модулей TZ-B7 + 8 прочности TZ-B8 + котёл TZ-B4), уникальные id, у каждой есть к чему относиться', async () => {
+test('formulas: 40 формул (23 учебника + 6 модулей TZ-B7 + 8 прочности TZ-B8 + котёл TZ-B4 + ветер и тормоз TZ-A13), уникальные id, у каждой есть к чему относиться', async () => {
   const { FORMULAS } = await import('../src/formulas.js');
-  eq(FORMULAS.length, 38);
-  eq(new Set(FORMULAS.map((f) => f.id)).size, 38);
+  eq(FORMULAS.length, 40);
+  eq(new Set(FORMULAS.map((f) => f.id)).size, 40);
   for (const f of FORMULAS) {
     ok(f.appliesTo && f.appliesTo.length > 0, `${f.id}: appliesTo`);
     ok(f.html && f.title && f.explain, `${f.id}: тексты`);

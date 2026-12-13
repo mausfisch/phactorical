@@ -15,7 +15,7 @@ import { DIRS } from '../dirs.js';
 const TAU = Math.PI * 2;
 // Шрифт подписей на холсте — тот же, что у интерфейса (docs/DESIGN.md §2.4).
 const FONT = "'Plex Sans', system-ui, sans-serif";
-const SOURCES = new Set(['crank', 'waterwheel', 'steam']);
+const SOURCES = new Set(['crank', 'waterwheel', 'steam', 'windmill']);
 const BELTS = new Set(['belt', 'beltdrive', 'bridge']);
 
 /** Угол силы α (°) по положению курсора относительно конца рукояти: шаг 5°, упор 0…180. */

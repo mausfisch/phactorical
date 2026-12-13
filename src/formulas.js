@@ -60,7 +60,7 @@ export const FORMULAS = [
     id: 'source_line', chapter: 1, title: 'Характеристика источника',
     html: `${i('M')} = ${i('M')}${sub('0')}·(1 − ${i('ω')}/${i('ω')}${sub('0')})`,
     explain: 'Любой двигатель тем слабее, чем быстрее крутится. Если нагрузка больше M₀ — он даже не сдвинется.',
-    appliesTo: ['crank', 'waterwheel', 'steam'], unlock: { event: 'stalled' },
+    appliesTo: ['crank', 'waterwheel', 'steam', 'windmill'], unlock: { event: 'stalled' },
     values: (ctx) => {
       const { M0, w0 } = info(ctx);
       const w = om(ctx);
@@ -97,7 +97,7 @@ export const FORMULAS = [
     id: 'power', chapter: 1, title: 'Мощность',
     html: `${i('P')} = ${i('M')}·${i('ω')}`,
     explain: 'Момент без скорости бесполезен, скорость без момента — тоже. Работу делает их произведение.',
-    appliesTo: ['crank', 'waterwheel', 'steam', 'hoist', 'drill', 'press'], unlock: { event: 'goal_progress', ratio: 0.5 },
+    appliesTo: ['crank', 'waterwheel', 'steam', 'windmill', 'hoist', 'drill', 'press', 'brake'], unlock: { event: 'goal_progress', ratio: 0.5 },
     values: (ctx) => {
       const M = ctx.res && ctx.res.torque;
       const w = om(ctx);
@@ -109,7 +109,7 @@ export const FORMULAS = [
     id: 'max_power', chapter: 1, title: 'Максимум мощности',
     html: `${i('P')}${sub('max')} = ${i('M')}${sub('0')}·${i('ω')}${sub('0')}/4 при ${i('ω')} = ${i('ω')}${sub('0')}/2`,
     explain: 'Самая выгодная нагрузка — та, при которой источник крутится вдвое медленнее холостого хода.',
-    appliesTo: ['crank', 'waterwheel', 'steam'], unlock: { event: 'goal_progress', ratio: 0.75 },
+    appliesTo: ['crank', 'waterwheel', 'steam', 'windmill'], unlock: { event: 'goal_progress', ratio: 0.75 },
     values: (ctx) => {
       const { M0, w0 } = info(ctx);
       need(M0, w0);
@@ -366,6 +366,30 @@ export const FORMULAS = [
     html: `${i('W')} = (${i('M')}${sub('0')} − ${i('M̄')})·${i('φ')} + ¾·½·${i('J')}·${i('ω')}²`,
     explain: 'За рабочий угол источник даёт не больше момента трогания сверх средней нагрузки, а маховик добавляет свою энергию. Головке хватает — операция идёт.',
     appliesTo: ['ram', 'hammerhead'], unlock: { event: 'placed', tileType: 'ram' },
+  }),
+  // ── TZ-A13: ветер и испытательный стенд ──
+  def({
+    id: 'wind_power', chapter: 4, title: 'Мощность ветра',
+    html: `${i('P')} = ${i('C')}${sub('p')}·½·${i('ρ')}·π${i('R')}²·${i('v')}³`,
+    explain: 'Ветер несёт энергию ½·ρ·v² в каждом кубометре, а через круг крыльев за секунду проходит π·R²·v кубометров. Забрать можно не больше 16/27 (предел Беца): воздух должен улететь дальше.',
+    appliesTo: ['windmill'], unlock: { event: 'placed', tileType: 'windmill' },
+    values: (ctx) => {
+      const { Pmax, R, v } = info(ctx);
+      need(Pmax, R);
+      return `0,35 · ½ · 1,2 · π·(${fmt(R, 'м')})² · (${fmt(v, 'м/с')})³ = ${fmt(Pmax, 'Вт')}`;
+    },
+  }),
+  def({
+    id: 'prony', chapter: 4, title: 'Тормоз Прони',
+    html: `${i('P')} = ${i('M')}${sub('т')}·${i('ω')}`,
+    explain: 'Колодки держат известный момент; если вал всё равно крутится со скоростью ω, машина отдаёт ровно M·ω — всё уходит в тепло колодок. Так в XIX веке мерили мощность паровых машин.',
+    appliesTo: ['brake'], unlock: { event: 'placed', tileType: 'brake' },
+    values: (ctx) => {
+      const { M } = p(ctx);
+      const w = om(ctx);
+      need(M, w);
+      return `${fmt(M, 'Н·м')} · ${fmt(w, 'рад/с')} = ${fmt(M * w, 'Вт')}`;
+    },
   }),
   // ── прочность и нагрев (TZ-B8): открываются, когда деталь впервые нагружена (overload) ──
   def({

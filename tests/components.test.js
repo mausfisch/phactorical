@@ -21,5 +21,5 @@ test('components: параметры и каталог', () => {
   eq(defaultParams('crank'), { R: 0.25, alphaDeg: 45 });
   eq(defaultParams('steam'), { pBar: 4, cutoff: 1 });
   eq(COMPONENTS.storage.placeable, false); eq(COMPONENTS.coaldock.placeable, false);
-  eq(Object.keys(COMPONENTS).length, 24); // 15 + 8 модулей TZ-B7 + муфта TZ-B8
+  eq(Object.keys(COMPONENTS).length, 27); // 15 + 8 модулей TZ-B7 + муфта TZ-B8 + ветряк, тормоз, фонарь TZ-A13
 });

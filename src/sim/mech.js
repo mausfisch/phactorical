@@ -1,6 +1,6 @@
 // Рабочие точки сетей валов (docs/PHYSICS.md §3–4, TZ-B2 задача 2). Владелец — TZ-B2.
 import {
-  C, crankSource, operatingPoint, reflectedTorque, hoistTorque, beltTorque, waterWheelChar,
+  C, crankSource, operatingPoint, reflectedTorque, hoistTorque, beltTorque, waterWheelChar, windmillChar,
 } from '../physics.js';
 import { WATER_WHEEL } from '../materials.js';
 import { COMPONENTS, mechPorts, defaultParams, tileParams } from '../components.js';
@@ -42,6 +42,10 @@ export function sourceChar(tile, ctx, k) {
     const { M0, w0 } = waterWheelChar(WATER_WHEEL.Q, WATER_WHEEL.v, WATER_WHEEL.r);
     return { M0, w0, wCap: Infinity, info: { M0, w0, Q: WATER_WHEEL.Q, v: WATER_WHEEL.v, r: WATER_WHEEL.r } };
   }
+  if (tile.type === 'windmill') {
+    const { M0, w0, Pmax } = windmillChar(p.R);
+    return { M0, w0, wCap: Infinity, info: { M0, w0, Pmax, R: p.R, v: C.WIND_V } };
+  }
   if (tile.type === 'steam') {
     const coal = ctx && ctx.coalIn && k in ctx.coalIn ? ctx.coalIn[k] : Infinity;
     const s = steamSource(tile, coal, ctx && ctx.steamP ? ctx.steamP[k] : undefined);
@@ -62,6 +66,7 @@ export function loadTorque(tile, ctx, k) {
     case 'hoist': return hoistTorque(p.m, p.r);
     case 'drill': return C.M_DRILL;
     case 'press': return C.M_PRESS;
+    case 'brake': return p.M; // тормоз Прони: момент колодок задан
     case 'beltdrive': {
       const g = ctx && ctx.beltOf ? ctx.beltOf[k] : null;
       const n = typeof g === 'number' ? g : g && g.tiles ? g.tiles.length : 1;
