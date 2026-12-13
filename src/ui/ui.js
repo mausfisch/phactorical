@@ -1,23 +1,80 @@
-// Интерфейс уровня: панель, цель, инспектор, уведомления, векторы (TZ-A2). Владелец — TZ-A2.
-import { initHud, updateHud } from './hud.js';
+// Интерфейс уровня: остров, цель, инспектор, лента событий, векторы (TZ-A2 → TZ-A14).
+// Раскладка экрана — docs/UI.md §2. Esc — одна цепочка escapeChain (docs/UI.md §4).
+import { initHud, updateHud, setMenuOpen } from './hud.js';
 import { initGoals, updateGoals } from './goals.js';
 import { initInspector, updateInspector } from './inspector.js';
 import { initToasts, updateToasts } from './toasts.js';
+import { initEvents, updateEvents } from './events.js';
+import { initSettings, updateSettings, openSettings } from './settings.js';
 import { initOverlay } from '../render/overlay.js';
 import { initPvDiagram } from './pvDiagram.js';
 import { initTooltips } from './tooltip.js';
 import { initBlueprints, updateBlueprints } from './blueprintsPanel.js';
 import { initStats, updateStats } from './statsPanel.js';
 import { updateWorkshop, isOpen as workshopOpen, closeWorkshop } from './workshop.js';
+import { isPanelOpen, togglePanel } from './panels.js';
+import { focusCell } from '../render/camera.js';
 
-const IDS = ['hud', 'goals', 'inspector', 'toasts'];
+const IDS = ['hud', 'goals', 'inspector'];
+const SIDE = ['blueprints', 'stats'];
+
+/**
+ * Esc: каждое нажатие делает ровно один шаг (docs/UI.md §4).
+ * настройки → меню ☰ → вставка/рамка/инструмент → мастерская → боковая панель → выделение → открыть меню.
+ * @returns {string} что сделано (для тестов)
+ */
+export function escapeChain(state) {
+  const ui = state.ui || (state.ui = {});
+  if (ui.settingsOpen) {
+    ui.settingsOpen = false;
+    return 'close_settings';
+  }
+  if (ui.menuOpen) {
+    setMenuOpen(state, false);
+    return 'close_menu';
+  }
+  if (ui.storeOpen) {
+    ui.storeOpen = false;
+    return 'close_store';
+  }
+  if (state.paste) {
+    state.paste = null;
+    return 'paste';
+  }
+  if (state.editSel) {
+    state.editSel = null;
+    return 'selection';
+  }
+  if (state.tool) {
+    state.tool = null;
+    return 'tool';
+  }
+  if (ui.workshop) {
+    closeWorkshop(state);
+    return 'workshop';
+  }
+  for (const id of SIDE) {
+    if (isPanelOpen(id)) {
+      togglePanel(id, false);
+      return 'panel';
+    }
+  }
+  if (state.selected) {
+    state.selected = null;
+    return 'deselect';
+  }
+  setMenuOpen(state, true);
+  return 'menu';
+}
 
 export function initUI(state) {
   if (typeof document === 'undefined') return;
-  initHud(state);
+  initSettings(state);
+  initHud(state, { openSettings: () => openSettings(state) });
   initGoals(state);
   initInspector(state);
   initToasts(state);
+  initEvents(state, (x, y) => focusCell(state.camera, x, y));
   initOverlay(state);
   initPvDiagram();
   initTooltips();
@@ -38,16 +95,20 @@ export function update(state) {
     const e = document.getElementById(id);
     if (e && id !== 'inspector') e.style.display = show ? '' : 'none';
   }
+  updateSettings(state);
   if (!show) {
     if (workshopOpen(state)) closeWorkshop(state);
+    state.ui.menuOpen = false;
+    updateEvents(state, false);
     updateBlueprints(state);
     updateStats(state, 0);
     return;
   }
+  updateToasts(state); // переводит события кадра в ленту
   updateHud(state);
   updateGoals(state);
   updateInspector(state);
-  updateToasts(state);
+  updateEvents(state, !state.ui.workshop);
   updateBlueprints(state);
   updateStats(state, state.paused ? 0 : dt);
   updateWorkshop(state);

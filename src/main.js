@@ -1,4 +1,5 @@
 // Точка входа: канвас, состояние, сцены, цикл кадра (docs/ARCHITECTURE.md §9). Владелец — TZ-00.
+import { applySettings } from './ui/settings.js';
 import { mark, measure, record } from './perf.js';
 import { updatePerfOverlay } from './ui/perfOverlay.js';
 import { createState } from './state.js';
@@ -32,6 +33,7 @@ function boot() {
   const state = createState();
   state.progress = loadProgress();
   if (typeof state.progress.volume === 'number') state.settings.volume = state.progress.volume;
+  applySettings(state, state.progress.settings); // TZ-A14: настройки игрока
   window.__state = state;
 
   registerScene('menu', menuScene);

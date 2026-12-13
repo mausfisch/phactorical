@@ -12,10 +12,29 @@ let els = null;
 let builtFor = null;
 let last = 0;
 let lastBottom = -1;
+let lineEls = null;
 
-export function initGoals() {
+export function initGoals(state) {
   if (typeof document === 'undefined') return;
   root = document.getElementById('goals');
+  // TZ-A14: в покое — одна строка; щелчок раскрывает подробности (docs/UI.md §2)
+  root.addEventListener('click', () => {
+    if (!state) return;
+    state.ui.goalsOpen = !state.ui.goalsOpen;
+    state.events.push({ type: 'ui_click' });
+  });
+}
+
+/** Свёрнутая строка: маленькое кольцо, имя главы, число. */
+function buildLine(state, mk) {
+  const lv = state.level;
+  const line = mk('div', 'goal-line');
+  const ring = mk('div', 'goal-line-ring');
+  const name = mk('div', 'goal-line-name', lv.sandbox ? 'Песочница' : lv.title);
+  const val = mk('div', 'goal-line-value', '');
+  const chev = mk('i', 'goal-line-chev');
+  line.append(ring, name, val, chev);
+  return { line, ring, val };
 }
 
 // Виджет цели (TZ-A11): как виджет «Активность» iOS — кольцо прогресса слева, крупное число справа,
@@ -32,13 +51,18 @@ function build(state) {
   };
   const t = mk('div', 'goal-chapter', lv.sandbox ? 'Свободный режим' : `Глава ${lv.index}. ${lv.title}`);
   const text = mk('div', 'goal-text', lv.sandbox ? 'Песочница' : (lv.goal && lv.goal.text) || '');
+  const ln = buildLine(state, mk);
+  lineEls = ln;
   if (lv.sandbox) {
     // целей нет — вместо прогресса подсказка по инструментам
     const keys = mk('div', 'goal-keys');
     for (const [k, what] of [['Ctrl Z', 'отменить'], ['Shift + мышь', 'выделить'], ['Ctrl C, Ctrl V', 'копировать'], ['B', 'чертежи'], ['T', 'статистика']]) {
       keys.append(mk('kbd', null, k), mk('span', null, what));
     }
-    root.append(t, text, keys);
+    const more = mk('div', 'goal-more');
+    more.append(t, text, keys);
+    root.append(ln.line, more);
+    ln.val.textContent = '';
     els = null;
     builtFor = lv;
     return;
@@ -72,7 +96,9 @@ function build(state) {
   const held = mk('div', 'goal-held');
   // совместимость: старая полоса остаётся невидимой (тесты и другие модули её не трогают)
   const fill = mk('div', 'goal-fill');
-  root.append(body, ruler, held);
+  const more = mk('div', 'goal-more');
+  more.append(body, ruler, held);
+  root.append(ln.line, more);
   els = { fill, ring, pct, runner, nums, value, unit, target, held, prev: {} };
   builtFor = lv;
 }
@@ -80,6 +106,7 @@ function build(state) {
 export function updateGoals(state) {
   if (!root || !state.level) return;
   if (builtFor !== state.level) build(state);
+  root.classList.toggle('collapsed', !state.ui.goalsOpen);
   const now = performance.now();
   if (now - last < 100) return;
   last = now;
@@ -125,5 +152,10 @@ export function updateGoals(state) {
   set(els.value, 'v', cut > 0 ? f.current.slice(0, cut) : f.current);
   set(els.unit, 'u', cut > 0 ? f.current.slice(cut + 1) : '');
   set(els.target, 't', `цель ${f.target}`);
+  if (lineEls) {
+    lineEls.ring.style.setProperty('--deg', deg);
+    lineEls.ring.classList.toggle('done', !!g.done);
+    set(lineEls.val, 'lv', g.done ? 'выполнено' : f.current);
+  }
   set(els.held, 'h', g.done ? 'Цель выполнена' : (g.ratio || 0) >= 1 ? `Держится ${f.held}` : `Нужно продержать ${g.hold} с`);
 }

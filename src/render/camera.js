@@ -10,6 +10,7 @@ export const ZOOM_MAX = 2.0;
  * @param {{x:number,y:number,zoom:number}} camera
  */
 export function panBy(camera, dsx, dsy) {
+  camera.fly = null; // ввод перебивает перелёт
   const a = dsx / ((TILE_W / 2) * camera.zoom);
   const b = dsy / ((TILE_H / 2) * camera.zoom);
   camera.x -= (a + b) / 2;
@@ -18,6 +19,7 @@ export function panBy(camera, dsx, dsy) {
 
 /** Умножает зум на factor (с зажимом), сохраняя мировую точку под курсором (sx, sy). */
 export function zoomAt(camera, factor, sx, sy, W, H) {
+  camera.fly = null;
   const before = toWorld(sx, sy, camera, W, H);
   camera.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, camera.zoom * factor));
   const after = toWorld(sx, sy, camera, W, H);
@@ -85,8 +87,32 @@ function axisStep(x, v, lo, hi, dt) {
   return [b + d, v];
 }
 
-/** Шаг камеры без перетаскивания: инерция и возврат за край. camera.vx, vy — клеток/с. */
+/**
+ * Плавный перелёт к центру клетки (TZ-A14: щелчок по событию; A18 расширит до flyTo с зумом).
+ * Доигрывает stepCamera: 450 мс, замедление к концу. Любой ввод камеры его отменяет.
+ */
+export function focusCell(camera, x, y, ms = 450) {
+  camera.fly = { x0: camera.x, y0: camera.y, x1: x + 0.5, y1: y + 0.5, t: 0, ms };
+  camera.vx = 0;
+  camera.vy = 0;
+}
+
+function stepFly(camera, dt) {
+  const f = camera.fly;
+  f.t += dt * 1000;
+  const u = Math.min(1, f.t / f.ms);
+  const e = 1 - (1 - u) ** 3; // ease-out
+  camera.x = f.x0 + (f.x1 - f.x0) * e;
+  camera.y = f.y0 + (f.y1 - f.y0) * e;
+  if (u >= 1) camera.fly = null;
+}
+
+/** Шаг камеры без перетаскивания: перелёт, инерция и возврат за край. camera.vx, vy — клеток/с. */
 export function stepCamera(camera, grid, dt) {
+  if (camera.fly) {
+    stepFly(camera, dt);
+    return;
+  }
   const vx = camera.vx || 0;
   const vy = camera.vy || 0;
   const out = camera.x < 0 || camera.x > grid.w || camera.y < 0 || camera.y > grid.h;

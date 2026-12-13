@@ -1,4 +1,5 @@
 // Сцена уровня: конвейер кадра (docs/ARCHITECTURE.md §9). Владелец — TZ-00.
+import { formatGoal } from '../ui/goals.js';
 import { loadLevel, getLevel } from '../levels/levels.js';
 import * as progression from '../levels/progression.js';
 import * as sim from '../sim/sim.js';
@@ -10,7 +11,6 @@ import * as renderer from '../render/renderer.js';
 import { showIntro, showWin } from '../ui/modals.js';
 import { markCompleted } from '../save.js';
 import { setScene } from './sceneManager.js';
-import { fmt, fmtPerMin } from '../fmt.js';
 
 let winShown = false;
 
@@ -47,11 +47,11 @@ export function draw(ctx, state) {
   renderer.draw(ctx, state);
 }
 
-/** Статистика для окна победы. */
-function winStats(state) {
+/** Статистика для окна победы (единицы — как в цели главы: formatGoal; TZ-A14, аудит). */
+export function winStats(state) {
   const g = state.goals[0];
   let achieved = '';
-  if (g) achieved = g.item === 'parts' ? fmtPerMin(g.current, 'дет/мин') : fmt(g.current, 'кг/с');
+  if (g) achieved = formatGoal(g).current;
   return { achieved, time: state.time, formulas: state.unlockedFormulas.size };
 }
 

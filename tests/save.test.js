@@ -5,7 +5,7 @@ import { loadProgress, saveProgress, markCompleted, isUnlocked, levelOrder } fro
 const fake = () => ({ data: {}, getItem(k) { return k in this.data ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); } });
 
 test('save: пустое хранилище — чистый прогресс', () => {
-  eq(loadProgress(fake()), { completed: [], volume: 0.8 });
+  eq(loadProgress(fake()), { completed: [], volume: 0.8, settings: {} }); // settings — TZ-A14 [contract]
 });
 
 test('save: битый JSON и бросающее хранилище не ломают игру', () => {

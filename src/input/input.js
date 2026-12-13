@@ -1,6 +1,7 @@
 // Мышь и клавиатура (docs/GDD.md §6, TZ-A1 задача 5). Владелец — TZ-A1.
 // Обработчики указателя вызываются по убыванию priority до первого true;
 // встроенный обработчик установки — priority 0 (A2 ставит свои выше).
+import { escapeChain } from '../ui/ui.js';
 import { toGrid } from '../render/iso.js';
 import { togglePerf } from '../ui/perfOverlay.js';
 import { panBy, zoomAt, clampCamera, fitCamera, rubberClamp, stepCamera } from '../render/camera.js';
@@ -212,10 +213,7 @@ function onKeyDown(ev) {
       else if (s.selected) rotate(s, s.selected.x, s.selected.y);
       break;
     case 'Escape':
-      if (s.paste) s.paste = null;
-      else if (s.editSel) s.editSel = null;
-      else if (s.tool) s.tool = null;
-      else s.selected = null;
+      escapeChain(s); // TZ-A14: одна цепочка на всю игру (ui.js)
       break;
     case 'Delete':
     case 'Backspace':

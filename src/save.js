@@ -2,7 +2,23 @@
 // Любой доступ к хранилищу — в try/catch: itch.io в iframe и приватный режим могут его запрещать.
 
 const KEY = 'phactorical.progress';
-const DEFAULT = () => ({ completed: [], volume: 0.8 });
+const DEFAULT = () => ({ completed: [], volume: 0.8, settings: {} });
+
+// Настройки игрока (TZ-A14, [contract]): только известные ключи и допустимые значения.
+const SETTINGS = {
+  hints: (v) => typeof v === 'boolean',
+  minimap: (v) => typeof v === 'boolean',
+  uiScale: (v) => [0.9, 1, 1.15].includes(v),
+  quality: (v) => ['auto', 'high', 'medium', 'low'].includes(v),
+};
+
+/** Чистит объект настроек: лишние ключи и плохие значения отбрасываются. */
+export function cleanSettings(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, ok] of Object.entries(SETTINGS)) if (ok(raw[k])) out[k] = raw[k];
+  return out;
+}
 
 function store(storage) {
   if (storage !== undefined) return storage;
@@ -23,6 +39,7 @@ export function loadProgress(storage) {
     return {
       completed: Array.isArray(p.completed) ? p.completed.filter((x) => typeof x === 'string') : [],
       volume: typeof p.volume === 'number' ? Math.max(0, Math.min(1, p.volume)) : 0.8,
+      settings: cleanSettings(p.settings),
     };
   } catch {
     return DEFAULT();
@@ -33,7 +50,7 @@ export function loadProgress(storage) {
 export function saveProgress(progress, storage) {
   const s = store(storage);
   try {
-    if (s) s.setItem(KEY, JSON.stringify({ completed: progress.completed || [], volume: progress.volume ?? 0.8 }));
+    if (s) s.setItem(KEY, JSON.stringify({ completed: progress.completed || [], volume: progress.volume ?? 0.8, settings: cleanSettings(progress.settings) }));
   } catch {
     /* без сохранения — игра всё равно работает */
   }
