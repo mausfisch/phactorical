@@ -23,6 +23,21 @@ export const C = deepFreeze({
   WW_W0: 1.2,
   M_DRILL: 120,
   WIND_V: 7, // ветер на карте, м/с (TZ-A13)
+  // завод (TZ-B9)
+  Q_COAL: 29e6, // теплота сгорания угля, Дж/кг
+  ETA_GEN: 0.92, // КПД генератора на валу
+  ETA_BOILER: 0.88, // КПД котла ТЭЦ
+  ETA_TGEN: 0.97, // КПД турбогенератора
+  T_HOT_TPP: 813, // пар ТЭЦ после пароперегревателя, К (540 °C)
+  T_COLD_TPP: 313, // конденсат в градирне, К (40 °C)
+  RANKINE_SHARE: 0.6, // доля Карно, которую реально берёт цикл Ренкина
+  M_SMELTER: 80, // момент воздуходувки печи, Н·м
+  M_ROLLMILL: 300, // момент прокатного стана, Н·м
+  M_WIREDRAW: 150, // момент волочильного стана, Н·м
+  P_ELECTROLYZER: 50e3, // номинал электролизёра, Вт
+  P_ASSEMBLER: 5e3, // номинал сборщика, Вт
+  P_LAMP: 100, // фонарь, Вт
+  POLE_SPAN: 5, // пролёт ЛЭП, клеток
   RHO_AIR: 1.2, // плотность воздуха, кг/м³
   CP_WIND: 0.35, // коэффициент мощности многолопастного ветряка (предел Беца 16/27 ≈ 0,59)
   TSR_WIND: 2, // быстроходность λ = ω·R/v в рабочей точке
@@ -302,6 +317,16 @@ export function waterWheelChar(Q, v, r, rho = 1000) {
   const M0 = rho * Q * v * r;
   const w0 = v / r;
   return { M0, w0, M: (w) => Math.max(0, rho * Q * r * (v - w * r)) };
+}
+
+/** КПД цикла ТЭЦ: доля Карно, η = k·(1 − T_х/T_г) (TZ-B9). */
+export function rankineEta(Th = C.T_HOT_TPP, Tc = C.T_COLD_TPP, share = C.RANKINE_SHARE) {
+  return share * (1 - Tc / Th);
+}
+
+/** Электрическая мощность ТЭЦ от подачи угля, Вт. */
+export function tppPower(coal) {
+  return coal * C.Q_COAL * C.ETA_BOILER * rankineEta() * C.ETA_TGEN;
 }
 
 /**

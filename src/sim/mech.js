@@ -67,6 +67,10 @@ export function loadTorque(tile, ctx, k) {
     case 'drill': return C.M_DRILL;
     case 'press': return C.M_PRESS;
     case 'brake': return p.M; // тормоз Прони: момент колодок задан
+    case 'generator': return p.M; // генератор (TZ-B9): момент нагрузки задан, лишнее — в реостат
+    case 'smelter': return C.M_SMELTER;
+    case 'rollmill': return C.M_ROLLMILL;
+    case 'wiredraw': return C.M_WIREDRAW;
     case 'beltdrive': {
       const g = ctx && ctx.beltOf ? ctx.beltOf[k] : null;
       const n = typeof g === 'number' ? g : g && g.tiles ? g.tiles.length : 1;

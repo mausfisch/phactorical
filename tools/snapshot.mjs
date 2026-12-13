@@ -5,6 +5,10 @@ import { createState } from '../src/state.js';
 import { loadLevel, applyTiles, getLevel } from '../src/levels/levels.js';
 import { step } from '../src/sim/sim.js';
 import { stressTiles } from './stress-map.mjs';
+import { ITEMS_FACTORY } from '../src/recipes.js';
+
+// Заводские предметы TZ-B9 с нулём в снимок не входят: старые главы должны давать те же числа, что до них.
+const NEW_ZERO = new Set(ITEMS_FACTORY);
 
 export function simHash(levelId, tiles, steps, dt = 1 / 60) {
   const s = createState();
@@ -16,7 +20,7 @@ export function simHash(levelId, tiles, steps, dt = 1 / 60) {
     s.events.length = 0;
   }
   // iterations — служебный счётчик итераций решателя, не результат: в снимок не входит
-  const json = JSON.stringify(s.sim, (k, v) => (k === 'iterations' ? undefined : typeof v === 'number' ? Number(v.toPrecision(12)) : v));
+  const json = JSON.stringify(s.sim, (k, v) => (k === 'iterations' || (NEW_ZERO.has(k) && v === 0) ? undefined : typeof v === 'number' ? Number(v.toPrecision(12)) : v));
   return createHash('sha1').update(json).digest('hex').slice(0, 16);
 }
 

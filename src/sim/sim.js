@@ -11,6 +11,7 @@ import { findMachines, machineLoads, evaluateMachines } from './machines.js';
 import { ITEMS_ALL } from '../recipes.js';
 import { updateLoads } from './stress.js';
 import { steamPressures, updateBoilers } from './boiler.js';
+import { FACTORY_TYPES, TPP_TYPES, isElec, recipeOf, ratedOps, solveTpp, solvePower } from './factory.js';
 
 const MAX_ITER = 12;
 const ITEMS = ITEMS_ALL;
@@ -60,10 +61,12 @@ export function topology(state) {
   const beltOf = {};
   for (const g of belts) for (const d of g.drives) beltOf[d] = g.tiles.length;
   const steams = [];
+  let factory = false; // заводской слой (TZ-B9): без него старые главы считаются как раньше
   const { w, h, tiles: grid } = state.grid;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const t = grid[y * w + x];
     if (t && t.type === 'steam') steams.push([`${x},${y}`, t]);
+    if (t && (FACTORY_TYPES.has(t.type) || TPP_TYPES.has(t.type) || isElec(t))) factory = true;
   }
   // модульные станки (TZ-B7): машины статичны по сетке, их средние нагрузки — в решатель валов
   const linGraph = buildLinGraph(state);
@@ -73,7 +76,7 @@ export function topology(state) {
   for (const m of machinesStatic) if (m.kind === 'lin') for (const k of m.tiles) if (!linHead.has(k)) linHead.set(k, m.head);
   const keys = new Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) keys[y * w + x] = `${x},${y}`;
-  topoCache = { sig, grid: state.grid, graph, comps, belts, beltOf, steams, linGraph, machinesStatic, linHead, keys };
+  topoCache = { sig, grid: state.grid, graph, comps, belts, beltOf, steams, linGraph, machinesStatic, linHead, keys, factory };
   return topoCache;
 }
 
@@ -84,7 +87,7 @@ export function topology(state) {
  * @returns {object} SimResult (ARCHITECTURE §7)
  */
 export function solve(state, dyn = null) {
-  const { graph, comps, belts, beltOf, steams, linGraph, machinesStatic, linHead, keys } = topology(state);
+  const { graph, comps, belts, beltOf, steams, linGraph, machinesStatic, linHead, keys, factory } = topology(state);
   const oreDepth = (state.level && state.level.oreDepth) || C.ORE_DEPTH_DEFAULT;
   const { w, h, tiles: grid } = state.grid;
 
@@ -129,6 +132,39 @@ export function solve(state, dyn = null) {
     coalIn = next;
   }
 
+  // заводской слой (TZ-B9): ТЭЦ по углю → сеть → электрические станки работают долей k
+  let power = null;
+  let tpps = [];
+  if (factory) {
+    const omegaOf = (k) => (mech.tiles[k] ? mech.tiles[k].omega : 0);
+    tpps = solveTpp(state, flow.coalIn);
+    const gens = {};
+    const needs = {};
+    for (let i = 0; i < grid.length; i++) {
+      const t = grid[i];
+      if (!t) continue;
+      const k = keys[i];
+      if (t.type === 'generator') gens[k] = C.ETA_GEN * tileParams(t).M * Math.abs(omegaOf(k));
+      else if (t.type === 'lamp') needs[k] = C.P_LAMP;
+      else if (FACTORY_TYPES.has(t.type)) {
+        const rec = recipeOf(t);
+        const f = flow.tiles[k];
+        if (rec && rec.energy.kind === 'elec' && f && f.info) needs[k] = (f.info.wantOps || 0) * rec.energy.E;
+      }
+    }
+    for (const p of tpps) if (p.ok) gens[p.gen] = (gens[p.gen] || 0) + p.Pe;
+    power = solvePower(state, gens, needs);
+    power.gens = gens;
+    power.needs = needs;
+    const kOf = (k) => {
+      const g = power.gridOf.get(k);
+      return g ? g.k : 0;
+    };
+    flow = solveFlow(state, belts, omegaOf, machines, {
+      factoryCap: (k, t, rec) => (rec.energy.kind === 'elec' ? ratedOps(t, rec, 0) * kOf(k) : ratedOps(t, rec, omegaOf(k))),
+    });
+  }
+
   // сборка полного TileResult для каждого тайла
   const out = emptySim();
   out.iterations = iterations;
@@ -170,9 +206,46 @@ export function solve(state, dyn = null) {
       if (r.info.pBoiler < 0.95 * p.pBar && (r.status === 'ok' || r.status === 'stalled' || r.status === 'idle')) r.status = 'coal_limited';
       if (!(r.info.coalIn >= 0) || r.info.coalIn === Infinity) r.info.coalIn = flow.coalIn[k] || 0;
     }
+    if (power) electricInfo(r, t, k, power, tpps);
     out.tiles[k] = r;
   }
+  if (power) out.power = power.grids.map((g) => ({ id: g.id, supply: g.supply, demand: g.demand, k: g.k, tiles: g.tiles }));
+  if (tpps.length) out.tpp = tpps;
   return out;
+}
+
+/** Электричество и ТЭЦ в TileResult (TZ-B9). */
+function electricInfo(r, t, k, power, tpps) {
+  const g = power.gridOf.get(k);
+  if (g) {
+    r.info.grid = { supply: g.supply, demand: g.demand, k: g.k };
+    if (power.gens[k]) r.info.Pe = power.gens[k];
+    if (power.needs[k]) r.info.Pneed = power.needs[k];
+    const def = t.type;
+    if (def === 'lamp' || def === 'electrolyzer' || def === 'assembler') {
+      if (g.supply <= 0 && power.needs[k] > 0) r.status = 'no_power';
+      else if (g.supply <= 0 && def === 'lamp') r.status = 'no_power';
+      else if (g.k < 0.999 && (r.status === 'ok' || r.status === 'starved' || r.status === 'idle')) r.status = 'low_power';
+      if (def === 'lamp') r.info.lit = g.supply > 0 ? Math.min(1, g.k) : 0;
+    }
+  } else if (t.type === 'lamp' || t.type === 'electrolyzer' || t.type === 'assembler') {
+    r.status = 'no_power';
+    if (t.type === 'lamp') r.info.lit = 0;
+  }
+  if (TPP_TYPES.has(t.type)) {
+    const p = tpps.find((q) => q.turbine === k || q.boiler === k || q.gen === k || q.tower === k);
+    if (!p) {
+      r.status = 'tpp_incomplete';
+      r.info.tppMissing = ['турбина рядом'];
+      return;
+    }
+    r.info.tpp = { Pth: p.Pth, eta: p.eta, Pe: p.Pe, coal: p.coal, missing: p.missing };
+    if (!p.ok) r.status = 'tpp_incomplete';
+    else if (p.coal <= 0) r.status = 'starved';
+    else r.status = 'ok';
+    // турбина и ротор крутятся для глаза (3000 об/мин не нарисовать — берём «видимые» 8 рад/с)
+    if ((t.type === 'tpp_turbine' || t.type === 'tpp_gen') && p.ok && p.coal > 0) r.omega = 8;
+  }
 }
 
 

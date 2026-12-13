@@ -36,6 +36,10 @@ export const R_JOURNAL = 0.025;
  * Обоснования — docs/PHYSICS.md §«Динамика».
  */
 export const GEOM = Object.freeze({
+  smelter: { parts: [{ kind: 'disc', r: 0.3, t: 0.05, mat: 'steel' }] }, // крыльчатка воздуходувки (TZ-B9)
+  rollmill: { parts: [{ kind: 'disc', r: 0.15, t: 0.8, mat: 'steel' }, { kind: 'disc', r: 0.15, t: 0.8, mat: 'steel', out: true }] }, // два валка
+  wiredraw: { parts: [{ kind: 'disc', r: 0.25, t: 0.2, mat: 'cast_iron' }] }, // тяговый барабан
+  generator: { parts: [{ kind: 'disc', r: 0.3, t: 0.4, mat: 'steel' }] }, // ротор
   windmill: { parts: [{ kind: 'ring', m: 160, r: 1.6 }, { kind: 'rod', d: 0.12, L: 3, mat: 'steel' }] }, // 4 деревянных крыла ≈ 40 кг, центр масс на ~1,6 м (TZ-A13)
   brake: { parts: [{ kind: 'disc', r: 0.25, t: 0.12, mat: 'cast_iron' }] }, // тормозной барабан
   crank: { parts: [{ kind: 'ring', m: 14, r: 0.36 }, { kind: 'rod', d: 0.05, L: 0.6, mat: 'steel' }] }, // чугунный штурвал + ось

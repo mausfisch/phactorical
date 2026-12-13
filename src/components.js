@@ -24,6 +24,10 @@ const P = {
   mb: { label: 'Масса бойка', unit: 'кг', kind: 'range', min: 10, max: 400, step: 10, default: 50 },
   Rw: { label: 'Радиус крыльев', unit: 'м', kind: 'range', min: 2, max: 8, step: 0.5, default: 4 }, // TZ-A13
   Mb: { label: 'Момент тормоза', unit: 'Н·м', kind: 'range', min: 50, max: 5000, step: 50, default: 500 },
+  rSmelt: { label: 'Рецепт', unit: '', kind: 'select', options: ['железо', 'медь'], default: 'железо' }, // TZ-B9
+  rElec: { label: 'Рецепт', unit: '', kind: 'select', options: ['медь', 'алюминий'], default: 'медь' },
+  rAsm: { label: 'Рецепт', unit: '', kind: 'select', options: ['мотор', 'рама', 'насос'], default: 'мотор' },
+  Mg: { label: 'Нагрузка генератора', unit: 'Н·м', kind: 'range', min: 100, max: 20000, step: 100, default: 1000 },
   Mslip: { label: 'Момент сброса', unit: 'Н·м', kind: 'range', min: 500, max: 20000, step: 500, default: 5000 }, // TZ-B8
   op: { label: 'Операция', unit: '', kind: 'select', options: ['зубья', 'проточка'], default: 'зубья' },
 };
@@ -91,6 +95,85 @@ export const COMPONENTS = {
     desc: 'Резание: «зубья» — момент ≥ 150 Н·м при ω ≥ 3 рад/с, «проточка» — ≥ 80 Н·м при ω ≥ 8 рад/с.',
   },
 
+  // ── TZ-B9: металлургия, электричество, сборка, ТЭЦ из блоков ──
+  smelter: {
+    id: 'smelter', name: 'Плавильная печь', category: 'consumer', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 2.2, placeable: true,
+    mech: { ports: { B: 1 }, eta: null }, items: { in: ['L', 'R'], out: 'F' },
+    params: { recipe: P.rSmelt },
+    desc: 'Руда и уголь в тигель, воздух — от воздуходувки на валу. Чем быстрее вал, тем больше дутья и плавок.',
+  },
+  electrolyzer: {
+    id: 'electrolyzer', name: 'Электролизёр', category: 'consumer', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 1.3, placeable: true,
+    mech: null, items: { in: ['L', 'R', 'B'], out: 'F' }, elec: { kind: 'use' },
+    params: { recipe: P.rElec },
+    desc: 'Ток выделяет металл на катоде: m = M·I·t/(z·F). Алюминий требует 48 МДж на килограмм — нужна сильная сеть.',
+  },
+  rollmill: {
+    id: 'rollmill', name: 'Прокатный стан', category: 'consumer', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 1.2, placeable: true,
+    mech: { ports: { B: 1 }, eta: null }, items: { in: ['L', 'R'], out: 'F' },
+    params: {},
+    desc: 'Валки обжимают горячее железо в лист. Работа деформации W = σ·V·ln(h₀/h₁).',
+  },
+  wiredraw: {
+    id: 'wiredraw', name: 'Волочильный стан', category: 'consumer', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 1.0, placeable: true,
+    mech: { ports: { B: 1 }, eta: null }, items: { in: ['L', 'R'], out: 'F' },
+    params: {},
+    desc: 'Тянет катодную медь через фильеры: сечение в 4 раза меньше — получается провод.',
+  },
+  assembler: {
+    id: 'assembler', name: 'Сборщик', category: 'consumer', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 1.6, placeable: true,
+    mech: null, items: { in: ['L', 'R', 'B'], out: 'F' }, elec: { kind: 'use' },
+    params: { recipe: P.rAsm },
+    desc: 'Собирает изделия из нескольких деталей: мотор из провода, листа и шестерни; раму; насосный агрегат.',
+  },
+  generator: {
+    id: 'generator', name: 'Генератор', category: 'source', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 1.1, placeable: true,
+    mech: { ports: { B: 1 }, eta: null }, items: null, elec: { kind: 'gen' },
+    params: { M: P.Mg },
+    desc: 'Вал вращает ротор в магнитном поле: P = η·M·ω уходит в сеть. Лишнее гасит балластный реостат.',
+  },
+  pole: {
+    id: 'pole', name: 'Опора ЛЭП', category: 'logistics', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 2.6, placeable: true,
+    mech: null, items: null, elec: { kind: 'wire' },
+    params: {},
+    desc: 'Проводит ток к соседям и к другим опорам в пределах 5 клеток.',
+  },
+  tpp_boiler: {
+    id: 'tpp_boiler', name: 'Котёл ТЭЦ', category: 'source', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 2.6, placeable: true,
+    mech: null, items: { in: ['L', 'R', 'B'], out: null },
+    params: {},
+    desc: 'Часть ТЭЦ: сжигает уголь и даёт пар 540 °C. Ставится позади турбины, уголь — лентой.',
+  },
+  tpp_turbine: {
+    id: 'tpp_turbine', name: 'Паровая турбина', category: 'source', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 1.4, placeable: true,
+    mech: null, items: null,
+    params: {},
+    desc: 'Сердце ТЭЦ. Сзади — котёл, спереди — турбогенератор, сбоку — градирня. Без любого из них стоит.',
+  },
+  tpp_gen: {
+    id: 'tpp_gen', name: 'Турбогенератор', category: 'source', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 1.3, placeable: true,
+    mech: null, items: null, elec: { kind: 'gen' },
+    params: {},
+    desc: 'Часть ТЭЦ: ставится перед турбиной и отдаёт ток в сеть.',
+  },
+  tpp_tower: {
+    id: 'tpp_tower', name: 'Градирня', category: 'source', chapter: 'sandbox',
+    placeOn: ['ground', 'ore'], height: 3.4, placeable: true,
+    mech: null, items: null,
+    params: {},
+    desc: 'Часть ТЭЦ: охлаждает пар до 40 °C. Чем холоднее «холодильник», тем выше КПД: η = 1 − T_х/T_г.',
+  },
+
   // ── TZ-A13: ветер, испытательный стенд, освещение ──
   windmill: {
     id: 'windmill', name: 'Ветряк', category: 'source', chapter: 'sandbox',
@@ -109,9 +192,9 @@ export const COMPONENTS = {
   lamp: {
     id: 'lamp', name: 'Фонарь', category: 'logistics', chapter: 'sandbox',
     placeOn: ['ground', 'ore', 'dock'], height: 2.2, placeable: true,
-    mech: null, items: null,
+    mech: null, items: null, elec: { kind: 'use' },
     params: {},
-    desc: 'Освещает цех вокруг себя. Физики нет — только свет.',
+    desc: 'Освещает цех вокруг себя. Берёт 100 Вт из сети: без тока не горит.',
   },
 
   crank: {

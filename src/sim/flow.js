@@ -4,7 +4,8 @@ import { C, hoistRate, drillRate, pressRate, beltSpeed, beltCapacity } from '../
 import { defaultParams, tileParams } from '../components.js';
 import { getTile, parseKey } from '../state.js';
 import { itemTarget, BELT_TYPES } from './topology.js';
-import { ITEMS_ALL, recipeFor } from '../recipes.js';
+import { ITEMS_ALL, recipeFor, DEPOSITS } from '../recipes.js';
+import { FACTORY_TYPES, recipeOf, ratedOps } from './factory.js';
 
 const EPS = 1e-12;
 // виды предметов — из recipes.js (TZ-B7 добавил пластины, шестерни, прутки)
@@ -28,7 +29,11 @@ function accepts(tile, item) {
     const rec = recipeFor(tile.type, { ...defaultParams(tile.type), ...(tile.params || {}) });
     return !!rec && rec.input.item === item;
   }
-  if (tile.type === 'steam') return item === 'coal';
+  if (tile.type === 'steam' || tile.type === 'tpp_boiler') return item === 'coal';
+  if (FACTORY_TYPES.has(tile.type)) {
+    const rec = recipeOf(tile);
+    return !!rec && rec.inputs.some((i) => i.item === item);
+  }
   return false;
 }
 
@@ -38,7 +43,9 @@ function accepts(tile, item) {
  * @param {(key:string) => number} omegaOf — ω тайла из механики
  * @returns {{tiles:Object<string,object>, belts:object[], storage:{rates:object, totals:object}, coalIn:Object<string,number>}}
  */
-export function solveFlow(state, belts, omegaOf, machines = []) {
+export function solveFlow(state, belts, omegaOf, machines = [], opts = {}) {
+  // темп станков-переработчиков (TZ-B9): по умолчанию — номинал (электрические — при полной сети)
+  const factoryCap = opts.factoryCap || ((k, t, rec) => ratedOps(t, rec, omegaOf(k)));
   const machineOf = new Map(machines.map((m) => [m.head, m]));
   const tiles = {};
   const storageRates = zero();
@@ -53,7 +60,7 @@ export function solveFlow(state, belts, omegaOf, machines = []) {
     if (!k) return null;
     if (groupOf.has(k)) return `b:${groupOf.get(k).id}`;
     const t = tileAt(state, k);
-    return t && (t.type === 'press' || HEADS.has(t.type)) ? `p:${k}` : null;
+    return t && (t.type === 'press' || HEADS.has(t.type) || FACTORY_TYPES.has(t.type)) ? `p:${k}` : null;
   };
   for (const g of belts) {
     inflow.set(`b:${g.id}`, zero());
@@ -67,7 +74,7 @@ export function solveFlow(state, belts, omegaOf, machines = []) {
       if (!t) continue;
       const k = `${x},${y}`;
       all.push([k, t, x, y]);
-      if (t.type === 'press' || HEADS.has(t.type)) {
+      if (t.type === 'press' || HEADS.has(t.type) || FACTORY_TYPES.has(t.type)) {
         inflow.set(`p:${k}`, zero());
         nodeTarget.set(`p:${k}`, itemTarget(state, x, y));
       }
@@ -90,7 +97,7 @@ export function solveFlow(state, belts, omegaOf, machines = []) {
       const st = tiles[targetKey];
       for (const it of ITEMS) { st.info.rates[it] += got[it]; storageRates[it] += got[it]; }
       st.status = 'ok';
-    } else if (t.type === 'steam') {
+    } else if (t.type === 'steam' || t.type === 'tpp_boiler') {
       coalIn[targetKey] = (coalIn[targetKey] || 0) + got.coal;
     }
     return got;
@@ -102,8 +109,10 @@ export function solveFlow(state, belts, omegaOf, machines = []) {
     let item = null;
     let potential = 0;
     const p = tileParams(t);
-    if (t.type === 'hoist') { item = 'ore'; potential = hoistRate(p.m, p.r, omegaOf(k), depth); }
-    else if (t.type === 'drill') { item = 'ore'; potential = drillRate(omegaOf(k)); }
+    // что добывать — по клетке: железная руда, медь, бокситы, угольный пласт (TZ-B9)
+    const dep = t.type === 'hoist' || t.type === 'drill' ? DEPOSITS[state.grid.terrain[y * w + x]] || 'ore' : null;
+    if (t.type === 'hoist') { item = dep; potential = hoistRate(p.m, p.r, omegaOf(k), depth); }
+    else if (t.type === 'drill') { item = dep; potential = drillRate(omegaOf(k)); }
     else if (t.type === 'coaldock') { item = 'coal'; potential = C.COALDOCK_RATE; }
     if (!item) continue;
     const vec = zero();
@@ -177,7 +186,41 @@ export function solveFlow(state, belts, omegaOf, machines = []) {
     tiles[k] = r;
   };
 
+  /** Станок-переработчик (TZ-B9): несколько входов, один выход; темп — вал или сеть. */
+  const processFactory = (k) => {
+    const inV = inflow.get(`p:${k}`);
+    const t = tileAt(state, k);
+    const rec = recipeOf(t);
+    if (!rec) { tiles[k] = { rate: 0, status: 'idle', info: { capacity: 0 } }; return; }
+    const capacity = factoryCap(k, t, rec);
+    let byInput = Infinity;
+    let short = null;
+    for (const i of rec.inputs) {
+      const n = inV[i.item] / i.kg;
+      if (n < byInput) { byInput = n; short = i.item; }
+    }
+    const ops = Math.min(byInput, capacity);
+    const outV = zero();
+    outV[rec.output.item] = ops * rec.output.kg;
+    const target = nodeTarget.get(`p:${k}`);
+    const got = deliver(target, outV);
+    const done = got[rec.output.item] / rec.output.kg;
+    const r = {
+      rate: got[rec.output.item],
+      info: { recipe: rec.id, capacity, ops: done, wantOps: Math.min(byInput, ratedOps(t, rec, omegaOf(k))), short: byInput < capacity ? short : null,
+        inRates: Object.fromEntries(rec.inputs.map((i) => [i.item, inV[i.item]])) },
+    };
+    if (capacity > EPS || byInput > EPS) {
+      if (ops > EPS && done < ops - EPS) r.status = 'blocked';
+      else if (!target) r.status = 'blocked';
+      else if (byInput < capacity - EPS) r.status = 'starved';
+      else r.status = 'ok';
+    }
+    tiles[k] = r;
+  };
+
   const processPress = (k) => {
+    if (FACTORY_TYPES.has(tileAt(state, k).type)) { processFactory(k); return; }
     if (HEADS.has(tileAt(state, k).type)) { processHead(k); return; }
     const inV = inflow.get(`p:${k}`);
     const w = omegaOf(k);

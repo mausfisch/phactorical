@@ -10,7 +10,7 @@ import { onLevelLoaded } from './progression.js';
 /** Уровни по порядку; null — глава ещё не готова (её заполнит своё ТЗ). */
 export const LEVELS = [ch1, ch2, ch3];
 
-const TERRAIN = { '.': 'ground', '~': 'river', o: 'ore', '#': 'rock', D: 'dock', S: 'ground', C: 'dock' };
+const TERRAIN = { '.': 'ground', '~': 'river', o: 'ore', '#': 'rock', D: 'dock', S: 'ground', C: 'dock', c: 'cu', b: 'al', k: 'coalbed' }; // c, b, k — TZ-B9
 const PREPLACED = { S: 'storage', C: 'coaldock' };
 
 /** Уровни вне цепочки глав (TZ-A8): песочница. */
