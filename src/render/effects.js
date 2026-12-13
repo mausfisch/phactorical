@@ -13,6 +13,8 @@ const GRAVITY = 4; // ед/с² вниз по z — для пыли, искр, �
 const FALLING = new Set(['dust', 'spark', 'confetti', 'shard', 'splash']);
 const FALLBACK = ['#3b2862', '#613690', '#4955a0', '#2a76b5', '#229aac', '#70c4be', '#b3dcd8'];
 const PINK = '#f30655';
+const START_MINT = '#6ee7d8';
+const BREAK_CORAL = '#ff687d';
 
 function ramp() {
   const th = getTheme();
@@ -73,7 +75,8 @@ function burst(state, kind, wx, wy, n, o) {
 }
 
 function ring(state, wx, wy, o) {
-  spawn('ring', wx, wy, { state, wz: o.wz ?? 0.05, life: o.life, size: 0.02, grow: o.to / o.life, color: o.color });
+  const from = o.from ?? 0.02;
+  spawn('ring', wx, wy, { state, wz: o.wz ?? 0.05, life: o.life, size: from, grow: (o.to - from) / o.life, color: o.color });
 }
 
 /** Темп частиц работающего компонента, шт/с. */
@@ -93,7 +96,7 @@ function onEvent(state, ev, E, accent) {
   const cy = (ev.y ?? 0) + 0.5;
   switch (ev.type) {
     case 'placed':
-      ring(state, cx, cy, { life: 0.25, to: 0.6, color: E[6] });
+      ring(state, cx, cy, { wz: 0.02, life: 0.15, from: 0.3, to: 0.66, color: E[6] });
       burst(state, 'dust', cx, cy, 10, { speed: 0.8, up: 1.2, life: 0.6, size: 0.035, color: E[2] });
       break;
     case 'removed':
@@ -109,11 +112,13 @@ function onEvent(state, ev, E, accent) {
     }
     // TZ-B8 / TZ-B4: поломки, нагрев, ремонт
     case 'break': case 'seize':
+      breakFlash(state, cx, cy);
       ring(state, cx, cy, { life: 0.4, to: 0.7, color: accent });
       burst(state, 'spark', cx, cy, 14, { wz: 0.4, speed: 2, up: 2.5, life: 0.5, size: 0.03, color: [accent, E[6]] });
       burst(state, 'shard', cx, cy, 6, { wz: 0.4, speed: 1.2, up: 1.5, life: 1, size: 0.05, color: E[1] });
       break;
     case 'burst': case 'explode':
+      breakFlash(state, cx, cy);
       ring(state, cx, cy, { life: 0.7, to: ev.type === 'explode' ? 2.4 : 1.4, color: accent });
       ring(state, cx, cy, { life: 1.0, to: ev.type === 'explode' ? 3.2 : 1.9, color: E[5] });
       burst(state, 'spark', cx, cy, 30, { wz: 0.8, speed: 3, up: 3.5, life: 0.8, size: 0.035, color: [accent, E[6], E[5]] });
@@ -134,22 +139,32 @@ function onEvent(state, ev, E, accent) {
   for (const p of fxOf(state)) if (p.kind === 'smoke' && p.grow === 0) p.grow = (p.size * 2) / p.maxLife;
 }
 
+function breakFlash(state, wx, wy) {
+  spawn('breakFlash', wx, wy, { state, wz: 0.22, size: 0.56, life: 0.16, color: BREAK_CORAL });
+}
+
 function storageAt(state) {
   const { w, h, tiles } = state.grid;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (tiles[y * w + x] && tiles[y * w + x].type === 'storage') return { x, y };
   return null;
 }
 
-/** Работа машин: дым из трубы, пыль у бура, брызги у колеса, искры у молота. */
-function emitWork(state, dt, E, accent) {
+/** Первая раскрутка и частицы работающих машин. */
+function emitWork(state, dt, E, accent, workParticles) {
   const acc = (state.ui.fxAcc = state.ui.fxAcc || {});
+  const spun = (state.ui.fxSpun = state.ui.fxSpun || new WeakSet());
   const { w, h, tiles } = state.grid;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const t = tiles[y * w + x];
-    if (!t || (t.type !== 'steam' && t.type !== 'drill' && t.type !== 'waterwheel' && t.type !== 'press')) continue;
+    if (!t || t.broken || t.seized) continue;
     const k = `${x},${y}`;
     const res = state.sim.tiles[k];
-    if (!res || !(res.omega > 0) || t.broken) continue;
+    if (!res || !(res.omega > 0) || !Number.isFinite(res.omega)) continue;
+    if (!spun.has(t)) {
+      spun.add(t);
+      ring(state, x + 0.5, y + 0.5, { wz: 0.02, life: 0.24, from: 0.13, to: 0.78, color: START_MINT });
+    }
+    if (!workParticles) continue;
     const r = emitRate(t.type, res);
     if (!(r > 0)) continue;
     acc[k] = (acc[k] || 0) + r * dt;
@@ -184,7 +199,7 @@ export function update(state, dt) {
   const { E, accent } = ramp();
   for (const ev of state.events || []) onEvent(state, ev, E, accent);
   const low = state.ui.quality && state.ui.quality.level >= 2; // «Низкое»: без частиц работы машин
-  if (!state.paused && !low && state.sim && state.sim.tiles && state.grid) emitWork(state, d, E, accent);
+  if (!state.paused && state.sim?.tiles && state.grid) emitWork(state, d, E, accent, !low);
   state.ui.fx = stepParticles(fxOf(state), d);
 }
 
@@ -205,6 +220,12 @@ export function draw(ctx, state, view) {
       ctx.strokeStyle = p.color;
       ctx.lineWidth = 1.5;
       ctx.stroke();
+    } else if (p.kind === 'breakFlash') {
+      ctx.globalAlpha = k * 0.7;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.ellipse(s.sx, s.sy, r, r * 0.6, 0, 0, Math.PI * 2);
+      ctx.fill();
     } else if (p.kind === 'shard' || p.kind === 'confetti') {
       ctx.fillStyle = p.color;
       ctx.fillRect(s.sx - r, s.sy - r * 0.5, r * 2, r);
