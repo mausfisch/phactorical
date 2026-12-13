@@ -50,3 +50,10 @@ test('A19 T3: камера видит шесть клеток снаружи, з
   stepCamera(camera, grid, 0.1);
   eq(camera.x, -6);
 });
+
+test('A19 T1: река вдоль берега выходит за поле только концами русла', () => {
+  const river = { w: 4, h: 5, terrain: Array.from({ length: 20 }, (_, i) => i % 4 < 2 ? 'river' : 'ground') };
+  eq(outerTerrain(river, -1, 2, 8), 'ground');
+  eq(outerTerrain(river, 0, -3), 'river');
+  eq(outerTerrain(river, 1, river.h + 2), 'river');
+});

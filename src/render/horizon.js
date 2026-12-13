@@ -21,18 +21,34 @@ function noise(x, y, seed = 0) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+function riverReachesEdge(grid, x, y, alongX) {
+  const { w, h, terrain } = grid;
+  const isRiver = (x, y) => x >= 0 && x < w && y >= 0 && y < h && terrain[y * w + x] === 'river';
+  if (!isRiver(x, y)) return false;
+  let across = 1;
+  let along = 1;
+  for (const sign of [-1, 1]) {
+    const dx = alongX ? sign : 0;
+    const dy = alongX ? 0 : sign;
+    for (let i = 1; isRiver(x + i * dx, y + i * dy); i++) along++;
+    for (let i = 1; isRiver(x + i * dy, y + i * dx); i++) across++;
+  }
+  // Протяжённая вдоль границы река не разливается за всю её длину.
+  return along >= across;
+}
+
 /**
  * Декоративный рельеф за полем. Координаты (x, y) целые, в клетках.
  * @returns {'river'|'ore'|'ground'|null} null внутри поля и дальше 12 клеток от него.
  */
 export function outerTerrain(grid, x, y, seed = 0) {
-  const { w, h, terrain } = grid;
+  const { w, h } = grid;
   const dx = edgeDistance(x, w);
   const dy = edgeDistance(y, h);
   const distance = Math.max(dx, dy);
   if (distance === 0 || distance > RING) return null;
-  if (!dy && terrain[y * w + (x < 0 ? 0 : w - 1)] === 'river') return 'river';
-  if (!dx && terrain[(y < 0 ? 0 : h - 1) * w + x] === 'river') return 'river';
+  if (!dy && riverReachesEdge(grid, x < 0 ? 0 : w - 1, y, true)) return 'river';
+  if (!dx && riverReachesEdge(grid, x, y < 0 ? 0 : h - 1, false)) return 'river';
   return noise(x, y, seed) < 0.018 ? 'ore' : 'ground';
 }
 
