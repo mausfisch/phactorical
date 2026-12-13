@@ -254,26 +254,6 @@
 .hud-store-row i { font-style: normal; color: var(--t3); font-size: 12px; }
 .hud-store-empty { padding: 10px; color: var(--t3); font: 500 13px var(--font-ui); }
 
-/* цель: в покое — одна строка */
-#goals { cursor: pointer; transition: padding 0.2s var(--ease-out); }
-#goals .goal-line { display: none; }
-#goals.collapsed { width: 300px !important; padding: 10px 14px !important; border-radius: 999px !important; }
-#goals.collapsed .goal-more { display: none; }
-#goals.collapsed .goal-line {
-  display: grid; grid-template-columns: 24px 1fr auto 10px; gap: 10px; align-items: center; height: 26px;
-}
-.goal-line-ring { position: relative; width: 24px; height: 24px; --deg: 0deg; }
-.goal-line-ring::before, .goal-line-ring::after {
-  content: ''; position: absolute; inset: 0; border-radius: 50%;
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
-}
-.goal-line-ring::after { background: rgba(255, 255, 255, 0.1); }
-.goal-line-ring::before { z-index: 1; background: conic-gradient(#ff7a90 0deg, #b28bff calc(var(--deg) * 0.5), var(--mint) var(--deg), transparent var(--deg)); }
-.goal-line-name { font: 600 13px var(--font-ui); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.goal-line-value { font: 600 13px var(--font-ui); color: var(--t2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.goal-line-chev { width: 7px; height: 7px; border-right: 1.5px solid var(--t3); border-bottom: 1.5px solid var(--t3); rotate: 45deg; translate: 0 -2px; }
-
 /* лента событий: справа снизу, тихо */
 #events {
   position: fixed; right: 14px; bottom: 14px; width: 330px; display: flex; flex-direction: column; gap: 6px;

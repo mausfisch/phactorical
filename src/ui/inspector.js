@@ -8,10 +8,12 @@ import { getTile, key } from '../state.js';
 import { formulasFor } from '../formulas.js';
 import { drawIcon } from '../render/drawComponents.js';
 import { getPanel, togglePanel } from './panels.js';
-import { RECIPES, ITEM_NAMES, ITEMS_FACTORY, factoryRecipe } from '../recipes.js';
+import { ITEM_NAMES, ITEMS_FACTORY, factoryRecipe } from '../recipes.js';
 import { copyRegion } from '../edit/selection.js';
 import { repairTile } from '../sim/stress.js';
 import { openWorkshop } from './workshop.js';
+import { icon as uiIcon, statusInfo, itemIcon } from './icons.js';
+import { flowFor, statTiles, renderFlow, renderStats, renderBadge, renderInventory, renderSlots } from './plate.js';
 
 const STATUS = {
   ok: 'Работает',
@@ -29,11 +31,6 @@ const STATUS = {
   no_power: 'Нет электричества',
   low_power: 'Мало электричества: работает долей мощности',
   tpp_incomplete: 'ТЭЦ не собрана',
-};
-const STATUS_COLOR = {
-  ok: 'var(--ok)', idle: 'var(--muted)', no_source: 'var(--muted)', no_drive: 'var(--muted)',
-  stalled: 'var(--stalled)', jammed: 'var(--stalled)', conflict: 'var(--stalled)', loop: 'var(--stalled)', no_power: 'var(--stalled)',
-  low_power: 'var(--warn)', tpp_incomplete: 'var(--warn)',
 };
 
 /** Подпись статуса решателя. */
@@ -183,15 +180,6 @@ export function splitRows(base, dyn, load, loadObj) {
   return { main, more };
 }
 
-/** Перезаписать таблицу, только если строки изменились (DOM — по изменению, TZ-A10). */
-function fillTable(node, rows) {
-  const sig = rows.map((r) => r.join('\u0001')).join('\u0002');
-  if (node.dataset.sig === sig) return;
-  node.dataset.sig = sig;
-  node.innerHTML = '';
-  for (const [label, value] of rows) node.append(el('div', 'insp-k', label), el('div', 'insp-v', value));
-}
-
 /** Машина, в которую входит клетка (головка, шток, рычаг или преобразователь). */
 export function machineOf(state, k) {
   const list = (state.sim && state.sim.machines) || [];
@@ -253,8 +241,16 @@ export function buildParams(container, tile, state, x, y) {
     };
     if (pd.kind === 'select') {
       const seg = el('div', 'insp-seg');
+      // рецепт станка — значками выходного предмета, как выбор рецепта в Factorio
+      const recOut = k === 'recipe' ? (o) => { const r = factoryRecipe(tile.type, { recipe: o }); return r && r.output.item; } : null;
+      if (recOut) seg.classList.add('icons');
       const btns = pd.options.map((o) => {
         const b = el('button', 'insp-seg-btn', String(o));
+        const it = recOut && recOut(o);
+        if (it) {
+          b.innerHTML = itemIcon(it, 22);
+          b.dataset.tip = ITEM_NAMES[it] || String(o);
+        }
         b.addEventListener('click', () => { set(o); state.events.push({ type: 'ui_click' }); });
         seg.append(b);
         return b;
@@ -275,7 +271,6 @@ export function buildParams(container, tile, state, x, y) {
       input.addEventListener('pointerup', () => { dragging = false; });
       input.addEventListener('input', () => set(Number(input.value)));
       row.append(input);
-      if (pd.kind === 'angle') row.append(el('div', 'insp-hint', 'или тяни стрелку силы над воротом'));
       controls.push(() => {
         const cur = (tile.params || {})[k] ?? pd.default;
         if (!dragging && Number(input.value) !== cur) input.value = cur;
@@ -291,27 +286,35 @@ function build(state, x, y, tile) {
   teardown();
   const def = COMPONENTS[tile.type];
   const els = {};
+  // шапка: значок с состоянием, имя, мастерская, закрыть. Без описаний — состояние видно по значку.
   const head = el('div', 'insp-head');
-  const strip = el('div', 'insp-strip');
-  strip.style.background = `var(--${def.category})`;
+  const holder = el('div', 'insp-iconbox');
   const icon = el('canvas', 'insp-icon');
   const dpr = window.devicePixelRatio || 1;
-  icon.width = 48 * dpr; icon.height = 48 * dpr;
+  icon.width = 52 * dpr; icon.height = 52 * dpr;
   const ic = icon.getContext('2d');
   ic.scale(dpr, dpr);
-  drawIcon(ic, tile.type, 48);
-  const title = el('div', 'insp-title');
-  title.append(el('div', 'insp-name', def.name), el('div', 'insp-desc', def.desc || ''));
-  head.append(strip, icon, title);
-  root.append(head);
-  // мастерская (TZ-A13): деталь крупно, улучшения, живая анимация
-  const ws = el('button', 'insp-workshop', 'Открыть в мастерской');
-  ws.title = 'Клавиша E или двойной щелчок по детали';
+  drawIcon(ic, tile.type, 52);
+  holder.append(icon);
+  els.badge = holder;
+  const name = el('div', 'insp-name', def.name);
+  const ws = el('button', 'insp-btn');
+  ws.innerHTML = uiIcon('maximize-2', 16);
+  ws.dataset.tip = 'Мастерская [E]';
   ws.addEventListener('click', () => openWorkshop(state, x, y));
-  root.append(ws);
+  const close = el('button', 'insp-btn');
+  close.innerHTML = uiIcon('x', 16);
+  close.dataset.tip = 'Закрыть [Esc]';
+  close.addEventListener('click', () => { state.selected = null; });
+  head.append(holder, name, ws, close);
+  root.append(head);
 
-  els.status = el('div', 'insp-status');
-  root.append(els.status);
+  els.flow = el('div', 'pl-flow');
+  root.append(els.flow);
+  els.inv = el('div', 'pl-inv');
+  root.append(els.inv);
+  els.stats = el('div', 'pl-stats');
+  root.append(els.stats);
 
   els.controls = [];
   if (!tile.locked && Object.keys(def.params || {}).length) {
@@ -319,18 +322,11 @@ function build(state, x, y, tile) {
     els.controls = buildParams(box, tile, state, x, y);
     root.append(box);
   }
-  els.table = el('div', 'insp-table');
-  root.append(els.table);
-  // Миллер (TZ-A10): на виду до 7 строк, остальное — в «Подробнее» (раскрытие держится между обновлениями)
-  els.more = el('details', 'insp-more');
-  els.more.append(el('summary', null, 'Подробнее'));
-  els.moreTable = el('div', 'insp-table');
-  els.more.append(els.moreTable);
-  root.append(els.more);
+  const foot = el('div', 'insp-foot');
+  els.slots = el('div', 'pl-slots');
   els.actions = el('div', 'insp-actions');
-  root.append(els.actions);
-  els.machine = el('div', 'insp-machine');
-  root.append(els.machine);
+  foot.append(els.slots, els.actions);
+  root.append(foot);
   els.custom = el('div', 'insp-custom');
   root.append(els.custom);
   els.formulas = el('div', 'insp-formulas');
@@ -356,21 +352,24 @@ function renderFormulas(state, x, y) {
   els.formulas.innerHTML = '';
   els.formulaVals = [];
   if (!unlocked.length && !locked.length) return;
-  els.formulas.append(el('div', 'insp-sub', 'Формулы'));
   for (const f of unlocked) {
     const card = el('div', 'formula-card');
-    card.append(el('div', 'formula-title', f.title));
+    const t = el('div', 'formula-title', f.title);
+    t.dataset.tip = f.explain; // «почему» — в подсказке, целыми предложениями
     const html = el('div', 'formula-html');
     html.innerHTML = f.html;
     const vals = el('div', 'formula-values');
-    const why = el('details', 'formula-why');
-    why.append(el('summary', null, 'Почему?'), el('div', null, f.explain));
-    card.append(html, vals, why);
+    card.append(t, html, vals);
     els.formulas.append(card);
     els.formulaVals.push([f, vals]);
   }
-  // закрытые формулы — одной строкой, а не стопкой пустых карточек
-  if (locked.length) els.formulas.append(el('div', 'insp-locked', lockedLine(locked.length)));
+  // закрытые — бледные замки, число и «когда» — в подсказке
+  if (locked.length) {
+    const row = el('div', 'insp-locked');
+    row.dataset.tip = `${lockedLine(locked.length)}.`;
+    for (let i = 0; i < Math.min(5, locked.length); i++) row.insertAdjacentHTML('beforeend', uiIcon('lock', 13));
+    els.formulas.append(row);
+  }
   built.unlockedSize = state.unlockedFormulas.size;
 }
 
@@ -378,53 +377,51 @@ function refreshNumbers(state, x, y) {
   const { tile, els } = built;
   const res = state.sim.tiles[key(x, y)];
   const st = res ? res.status : null;
-  els.status.innerHTML = '';
-  const dot = el('span', 'insp-dot');
-  dot.style.background = STATUS_COLOR[st] || (st ? 'var(--warn)' : 'var(--muted)');
-  els.status.append(dot, el('span', null, statusText(st)));
-  const { main, more } = splitRows(rowsFor(tile, res, state), dynamicRows(res), loadRows(res && res.load), res && res.load);
-  fillTable(els.table, main);
-  fillTable(els.moreTable, more);
-  els.more.style.display = more.length ? '' : 'none';
+  const info = statusInfo(st, tile);
+  renderBadge(els.badge, st, tile);
+  root.dataset.tone = info.tone;
+  const flow = flowFor(tile, res, state, x, y);
+  renderFlow(els.flow, flow, info.tone);
+  if (tile.type === 'storage') renderInventory(els.inv, res && res.info);
+  else els.inv.style.display = 'none';
+  const rows = tile.type === 'storage' ? [] : rowsFor(tile, res, state);
+  const load = loadRows(res && res.load);
+  const urgent = res && res.load && res.load.u >= 0.7 ? load : [];
+  const m = machineOf(state, key(x, y));
+  const mrows = m ? machineRows(m).filter(([k]) => k !== 'Операций') : [];
+  renderStats(els.stats, statTiles([...urgent, ...rows, ...mrows, ...(urgent.length ? [] : load), ...dynamicRows(res)], { skipPower: flow.ins.length + flow.outs.length > 0 }));
+  renderSlots(els.slots, tile, () => openWorkshop(state, x, y));
   const need = (tile.broken || tile.seized || tile.cracked) && !(tile.repairT > 0);
-  const label = !need ? '' : tile.broken ? 'Починить (3 с)' : tile.seized ? 'Расклинить (3 с)' : 'Заменить деталь с трещиной (3 с)';
+  const label = !need ? '' : tile.broken ? 'Починить' : tile.seized ? 'Расклинить' : 'Заменить';
   if (els.actions.dataset.label !== label) {
     els.actions.dataset.label = label;
     els.actions.innerHTML = '';
     if (label) {
-      const b = el('button', 'insp-repair', label);
+      const b = el('button', 'insp-repair');
+      b.innerHTML = `${uiIcon('wrench', 15)}<span>${label}</span>`;
+      b.dataset.tip = 'Ремонт занимает 3 секунды.';
       b.addEventListener('click', () => repairTile(state, key(x, y)));
       els.actions.append(b);
     }
+    if (m) {
+      const save = el('button', 'insp-btn');
+      save.innerHTML = uiIcon('layers', 16);
+      save.dataset.tip = 'Сохранить машину как чертёж';
+      save.addEventListener('click', () => saveMachine(state, m));
+      els.actions.append(save);
+    }
   }
-  renderMachine(state, els.machine, key(x, y));
   const ctx = { tile, res, C, state };
   for (const [f, node] of els.formulaVals || []) node.textContent = f.values(ctx);
 }
 
-/** Карточка машины: рецепт, что выдаёт, узкое место словами и числом, сохранить чертёж. */
-function renderMachine(state, box, k) {
-  box.innerHTML = '';
-  const m = machineOf(state, k);
-  if (!m) return;
-  const r = (m.recipes || [])[0];
-  const rec = r && RECIPES[r.id];
-  box.append(el('div', 'insp-sub', rec ? `Машина: ${rec.name.toLowerCase()}` : 'Машина'));
-  const line = el('div', `insp-machine-state ${r && r.ok ? 'ok' : 'bad'}`);
-  line.textContent = !r ? 'Головке нужен рецепт' : r.ok ? `Работает: ${ITEM_NAMES[rec.input.item].toLowerCase()} → ${ITEM_NAMES[rec.output.item].toLowerCase()}` : r.limit;
-  box.append(line);
-  const t = el('div', 'insp-table');
-  for (const [a, b] of machineRows(m)) t.append(el('div', 'insp-k', a), el('div', 'insp-v', b));
-  box.append(t);
-  const save = el('button', 'insp-seg-btn', 'Сохранить машину как чертёж');
-  save.addEventListener('click', () => {
-    const keys = [...new Set([...(m.tiles || []), m.conv].filter(Boolean))].map((q) => q.split(',').map(Number));
-    const xs = keys.map((q) => q[0]);
-    const ys = keys.map((q) => q[1]);
-    state.blueprintDraft = copyRegion(state, { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) });
-    togglePanel('blueprints', true);
-  });
-  box.append(save);
+/** Машина из модулей → черновик чертежа. */
+function saveMachine(state, m) {
+  const keys = [...new Set([...(m.tiles || []), m.conv].filter(Boolean))].map((q) => q.split(',').map(Number));
+  const xs = keys.map((q) => q[0]);
+  const ys = keys.map((q) => q[1]);
+  state.blueprintDraft = copyRegion(state, { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) });
+  togglePanel('blueprints', true);
 }
 
 /** Каждый кадр: следит за выбором, перестраивает при смене, числа — до 10 раз в секунду. */

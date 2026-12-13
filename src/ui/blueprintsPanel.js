@@ -4,16 +4,25 @@ import { makeSide, showSide, el } from './sidePanel.js';
 import { toBlueprint, clipOf, encodeBlueprint, decodeBlueprint, loadBlueprints, saveBlueprints, PRESET_BLUEPRINTS } from '../edit/blueprints.js';
 import { drawTile } from '../render/drawComponents.js';
 import { themeVersion } from '../render/theme.js';
+import { icon as uiIcon } from './icons.js';
+import { logEvent } from './events.js';
 
 let root = null;
 let body = null;
 let builtKey = '';
-let message = '';
 
 export function initBlueprints() {
   if (typeof document === 'undefined') return;
   root = makeSide('blueprints', 'Чертежи');
   body = root.querySelector('.side-body');
+  const h = root.querySelector('.side-title');
+  h.dataset.tip = 'Shift и мышь выделяют область, Ctrl+S сохраняет её чертежом.';
+  const close = document.createElement('button');
+  close.className = 'bp-ib side-close';
+  close.innerHTML = uiIcon('x', 15);
+  close.dataset.tip = 'Закрыть [B]';
+  close.addEventListener('click', () => togglePanel('blueprints', false));
+  h.append(close);
 }
 
 /** Миниатюра чертежа тем же художником, что и сцена. */
@@ -41,126 +50,113 @@ function thumb(bp, W = 72, H = 52) {
   return cv;
 }
 
+const iconBtn = (name, tip, fn) => {
+  const b = el('button', 'bp-ib');
+  b.innerHTML = uiIcon(name, 15);
+  b.dataset.tip = tip;
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    fn();
+  });
+  return b;
+};
+
+/** Карточка чертежа: миниатюра и имя; щелчок — взять в руку. Подробности — в подсказке. */
+function card(state, bp, tip, extra) {
+  const c = el('button', 'bp-card');
+  c.dataset.tip = tip;
+  c.append(thumb(bp, 120, 76), el('span', 'bp-name', bp.name));
+  c.addEventListener('click', () => {
+    state.tool = null;
+    state.paste = { clip: clipOf(bp) };
+  });
+  if (extra) {
+    const acts = el('span', 'bp-acts');
+    for (const b of extra) acts.append(b);
+    c.append(acts);
+  }
+  return c;
+}
+
 function build(state) {
   body.innerHTML = '';
   const list = loadBlueprints();
-  body.append(el('div', 'side-hint', 'Shift + перетаскивание выделяет область, Ctrl+S сохраняет её чертежом.'));
   if (state.blueprintDraft && state.blueprintDraft.tiles.length) {
     const form = el('div', 'bp-form');
     const name = el('input', 'bp-input');
-    name.placeholder = 'Название чертежа';
+    name.placeholder = 'Название';
     name.value = `Машина ${list.length + 1}`;
-    const save = el('button', 'bp-btn on', 'Сохранить');
-    const cancel = el('button', 'bp-btn', 'Отмена');
-    save.addEventListener('click', () => {
+    const save = iconBtn('check', 'Сохранить [Enter]', () => {
       list.unshift(toBlueprint(state.blueprintDraft, name.value.trim() || `Машина ${list.length + 1}`));
       saveBlueprints(list);
       state.blueprintDraft = null;
       state.editSel = null;
-      message = 'Чертёж сохранён';
+      logEvent(state, { kind: 'bp_saved', text: 'Чертёж сохранён.', label: name.value.trim() || 'Чертёж', icon: 'layers' });
       builtKey = '';
     });
-    cancel.addEventListener('click', () => {
+    save.classList.add('on');
+    const cancel = iconBtn('x', 'Отмена [Esc]', () => {
       state.blueprintDraft = null;
       builtKey = '';
     });
     name.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.key === 'Enter') save.click();
+      if (e.key === 'Escape') cancel.click();
     });
     form.append(name, save, cancel);
     body.append(form);
     setTimeout(() => name.select(), 0);
   }
+  // образцы узлов завода (TZ-B9): ставить можно, удалять — нет
+  const grid = el('div', 'bp-grid');
+  for (const bp of PRESET_BLUEPRINTS) grid.append(card(state, bp, bp.note));
+  list.forEach((bp, i) => {
+    const copy = iconBtn('copy', 'Скопировать строку чертежа', () => {
+      const str = encodeBlueprint(bp);
+      try {
+        navigator.clipboard.writeText(str);
+        logEvent(state, { kind: 'bp_copy', text: 'Строка чертежа скопирована.', label: bp.name, icon: 'copy' });
+      } catch {
+        prompt('Строка чертежа', str);
+      }
+    });
+    const ren = iconBtn('pencil', 'Переименовать', () => {
+      const n = prompt('Название', bp.name);
+      if (n && n.trim()) {
+        list[i] = { ...bp, name: n.trim() };
+        saveBlueprints(list);
+        builtKey = '';
+      }
+    });
+    const del = iconBtn('trash-2', 'Удалить', () => {
+      list.splice(i, 1);
+      saveBlueprints(list);
+      logEvent(state, { kind: 'bp_del', text: `Чертёж «${bp.name}» удалён.`, label: bp.name, icon: 'trash-2' });
+      builtKey = '';
+    });
+    grid.append(card(state, bp, `${bp.w}×${bp.h}, ${bp.tiles.length} дет.`, [copy, ren, del]));
+  });
+  body.append(grid);
+  // вставка строки чертежа — поле с кнопкой-значком
   const imp = el('div', 'bp-form');
   const field = el('input', 'bp-input');
-  field.placeholder = 'Вставьте строку PHX1:…';
-  field.addEventListener('keydown', (e) => e.stopPropagation());
-  const add = el('button', 'bp-btn', 'Добавить');
-  add.addEventListener('click', () => {
+  field.placeholder = 'PHX1:…';
+  field.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') add.click();
+  });
+  const add = iconBtn('clipboard-paste', 'Добавить чертёж из строки', () => {
     const r = decodeBlueprint(field.value);
-    message = r.ok ? `Добавлен «${r.bp.name}»` : r.error;
     if (r.ok) {
       list.unshift(r.bp);
       saveBlueprints(list);
-    }
+      logEvent(state, { kind: 'bp_add', text: `Чертёж «${r.bp.name}» добавлен.`, label: r.bp.name, icon: 'layers' });
+    } else logEvent(state, { kind: 'bp_bad', text: r.error, label: r.error, icon: 'ban', level: 'warn' });
     builtKey = '';
   });
   imp.append(field, add);
   body.append(imp);
-  if (message) body.append(el('div', 'side-msg', message));
-  // образцы узлов завода (TZ-B9): ставить можно, удалять — нет
-  body.append(el('div', 'bp-section', 'Образцы'));
-  for (const bp of PRESET_BLUEPRINTS) {
-    const row = el('div', 'bp-row');
-    row.append(thumb(bp));
-    const info = el('div', 'bp-info');
-    info.append(el('div', 'bp-name', bp.name), el('div', 'side-hint', bp.note));
-    const acts = el('div', 'bp-acts');
-    const put = el('button', 'bp-btn on', 'Поставить');
-    put.addEventListener('click', () => {
-      state.tool = null;
-      state.paste = { clip: clipOf(bp) };
-    });
-    acts.append(put);
-    info.append(acts);
-    row.append(info);
-    body.append(row);
-  }
-  body.append(el('div', 'bp-section', 'Мои чертежи'));
-  if (!list.length) body.append(el('div', 'side-hint', 'Пока пусто. Соберите машину, выделите её и нажмите Ctrl+S.'));
-  list.forEach((bp, i) => {
-    const row = el('div', 'bp-row');
-    row.append(thumb(bp));
-    const info = el('div', 'bp-info');
-    info.append(el('div', 'bp-name', bp.name), el('div', 'side-hint', `${bp.w}×${bp.h}, деталей: ${bp.tiles.length}`));
-    const acts = el('div', 'bp-acts');
-    const mk = (label, fn) => {
-      const b = el('button', 'bp-btn', label);
-      b.addEventListener('click', fn);
-      acts.append(b);
-    };
-    mk('Поставить', () => {
-      state.tool = null;
-      state.paste = { clip: clipOf(bp) };
-    });
-    mk('Строка', () => {
-      const str = encodeBlueprint(bp);
-      try {
-        navigator.clipboard.writeText(str);
-        message = 'Строка скопирована';
-      } catch {
-        message = str;
-      }
-      builtKey = '';
-    });
-    mk('Имя', () => {
-      const n = el('input', 'bp-input');
-      n.value = bp.name;
-      n.addEventListener('keydown', (e) => {
-        e.stopPropagation();
-        if (e.key === 'Enter') {
-          list[i] = { ...bp, name: n.value.trim() || bp.name };
-          saveBlueprints(list);
-          builtKey = '';
-        }
-      });
-      info.querySelector('.bp-name').replaceWith(n);
-      n.focus();
-    });
-    mk('Удалить', () => {
-      list.splice(i, 1);
-      saveBlueprints(list);
-      message = `Удалён «${bp.name}»`;
-      builtKey = '';
-    });
-    info.append(acts);
-    row.append(info);
-    body.append(row);
-  });
-  const close = el('button', 'bp-btn', 'Закрыть  B');
-  close.addEventListener('click', () => togglePanel('blueprints', false));
-  body.append(close);
 }
 
 export function updateBlueprints(state) {
@@ -168,7 +164,7 @@ export function updateBlueprints(state) {
   const open = isPanelOpen('blueprints') && state.scene === 'level';
   showSide(root, open);
   if (!open) return;
-  const key = `${themeVersion()}|${state.blueprintDraft ? 'd' : ''}|${loadBlueprints().length}|${message}`;
+  const key = `${themeVersion()}|${state.blueprintDraft ? 'd' : ''}|${JSON.stringify(loadBlueprints().map((b) => b.name))}`;
   if (key !== builtKey) {
     builtKey = key;
     build(state);

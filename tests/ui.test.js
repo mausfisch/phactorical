@@ -33,8 +33,8 @@ test('ui: строки чисел инспектора', () => {
 });
 
 test('ui: формат цели', () => {
-  eq(formatGoal({ item: 'ore', current: 0.29, target: 0.3, held: 3.2, hold: 10 }), { current: '0,290 кг/с', target: '0,300 кг/с', held: '3 / 10 с' });
-  eq(formatGoal({ item: 'parts', current: 4.1 / 60, target: 4 / 60, held: 0, hold: 10 }).current, '4,10 дет/мин');
+  eq(formatGoal({ item: 'ore', current: 0.29, target: 0.3, held: 3.2, hold: 10 }), { current: '17,4 кг/мин', target: '18,0 кг/мин', held: '3 / 10 с' }); // в минуту — переделка 13.12
+  eq(formatGoal({ item: 'parts', current: 4.1 / 60, target: 4 / 60, held: 0, hold: 10 }).current, '4,10 шт/мин');
 });
 
 test('ui: угол силы по положению курсора', () => {

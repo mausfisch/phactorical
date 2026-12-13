@@ -4,6 +4,8 @@ import { setScene } from '../scenes/sceneManager.js';
 import { toggleMute } from '../audio/audio.js';
 import { fmt } from '../fmt.js';
 import { ITEM_NAMES } from '../recipes.js';
+import { itemIcon, icon } from './icons.js';
+import { amountText, rateText } from './plate.js';
 
 let root = null;
 let btns = null;
@@ -37,18 +39,12 @@ export function fmtPower(W) {
 
 /** Количество предмета на складе: детали — штуки, остальное — г / кг / т. */
 export function fmtAmount(item, v) {
-  if (item === 'parts') return `${Math.floor(v)} шт`;
-  if (v < 1) return fmt(v * 1000, 'г');
-  if (v >= 1000) return fmt(v / 1000, 'т');
-  return fmt(v, 'кг');
+  return amountText(item, v);
 }
 
 /** То же в минуту. */
 export function fmtRate(item, perSec) {
-  const m = perSec * 60;
-  if (item === 'parts') return fmt(m, 'шт/мин');
-  if (m < 1) return fmt(m * 1000, 'г/мин');
-  return fmt(m, 'кг/мин');
+  return rateText(item, perSec);
 }
 
 /**
@@ -205,7 +201,10 @@ export function updateHud(state) {
       btns.power.dataset.level = m.power.level;
     }
     btns.store.style.display = m.store ? '' : 'none';
-    if (m.store) btns.store.innerHTML = `${ICON.box}<span class="hud-cap-name">${m.store.name}</span><span>${m.store.text}</span>`;
+    if (m.store) {
+      btns.store.innerHTML = `${itemIcon(m.store.item, 18)}<span>${m.store.text}</span>`;
+      btns.store.dataset.tip = `${m.store.name} на складе. Щелчок — все предметы`;
+    }
     // группа целиком прячется, если в ней ничего нет
     btns.power.parentElement.style.display = m.power || m.store ? '' : 'none';
   }
@@ -217,8 +216,8 @@ export function updateHud(state) {
     if (rk !== lastRows) {
       lastRows = rk;
       storeEl.innerHTML = rows.length
-        ? rows.map((r) => `<div class="hud-store-row"><span>${r.name}</span><b>${r.amount}</b><i>${r.rate}</i></div>`).join('')
-        : '<div class="hud-store-empty">На складе пусто</div>';
+        ? rows.map((r) => `<div class="hud-store-row" data-tip="${r.name}">${itemIcon(r.item, 20)}<b>${r.amount}</b><i>${r.rate}</i></div>`).join('')
+        : `<div class="hud-store-empty">${icon('package', 18)}</div>`;
     }
   }
 }

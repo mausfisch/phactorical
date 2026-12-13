@@ -1,5 +1,8 @@
 // Панель «Статистика завода» (клавиша T, TZ-A8 T5): выпуск и мощность.
-import { isPanelOpen } from './panels.js';
+import { renderStats, rateText, powerText } from './plate.js';
+import { ITEM_NAMES } from '../recipes.js';
+import { isPanelOpen, togglePanel } from './panels.js';
+import { icon as uiIcon } from './icons.js';
 import { makeSide, showSide, el } from './sidePanel.js';
 import { COMPONENTS } from '../components.js';
 import { fmt, fmtPerMin, fmtPct } from '../fmt.js';
@@ -11,18 +14,25 @@ let rows = null;
 let spark = null;
 const hist = [];
 let acc = 0;
-let lastTxt = '';
 
 const ITEMS = [['ore', 'Руда'], ['coal', 'Уголь'], ['parts', 'Детали']];
 
 export function initStats() {
   if (typeof document === 'undefined') return;
-  root = makeSide('stats', 'Статистика завода');
+  root = makeSide('stats', 'Статистика');
   const body = root.querySelector('.side-body');
-  rows = el('div', 'insp-table');
+  const h = root.querySelector('.side-title');
+  const close = document.createElement('button');
+  close.className = 'bp-ib side-close';
+  close.innerHTML = uiIcon('x', 15);
+  close.dataset.tip = 'Закрыть [T]';
+  close.addEventListener('click', () => togglePanel('stats', false));
+  h.append(close);
+  rows = el('div', 'pl-stats');
   spark = document.createElement('canvas');
   spark.className = 'stats-spark';
-  body.append(rows, el('div', 'side-hint', 'Выпуск деталей за последнюю минуту'), spark);
+  spark.dataset.tip = 'Выпуск деталей за последнюю минуту.';
+  body.append(rows, spark);
 }
 
 /** Мощность источников и потребителей по результату решателя. */
@@ -80,18 +90,15 @@ export function updateStats(state, dt = 0) {
   showSide(root, open);
   if (!open) return;
   const p = powerSummary(state);
-  const lines = [
-    ...ITEMS.map(([k, name]) => [name, k === 'parts' ? fmtPerMin((rates.parts || 0) / (C.ORE_PER_PART || 1), 'дет/мин') : fmt(rates[k] || 0, 'кг/с')]),
-    ['Мощность источников', fmt(p.src, 'Вт')],
-    ['Полезная мощность', fmt(p.useful, 'Вт')],
-    ['Потери', fmt(p.loss, 'Вт')],
-    ['КПД завода', p.src > 0 ? fmtPct(p.useful / p.src) : '—'],
+  // значок + число; что это — в подсказке (переделка 13.12)
+  const items = Object.keys(ITEM_NAMES).filter((k) => (rates[k] || 0) > 0 || ITEMS.some(([i]) => i === k));
+  const tiles = [
+    ...items.map((k) => ({ q: { item: k, name: ITEM_NAMES[k] }, value: rateText(k, rates[k] || 0), label: k })),
+    { q: { icon: 'zap', sub: 'ист', name: 'Мощность источников' }, value: powerText(p.src), label: 'src' },
+    { q: { icon: 'zap', sub: 'пол', name: 'Полезная мощность' }, value: powerText(p.useful), label: 'use' },
+    { q: { icon: 'heater', name: 'Потери' }, value: powerText(p.loss), label: 'loss' },
+    { q: { sym: 'η', name: 'КПД завода' }, value: p.src > 0 ? fmtPct(p.useful / p.src) : '—', label: 'eta' },
   ];
-  const txt = JSON.stringify(lines);
-  if (txt !== lastTxt) {
-    lastTxt = txt;
-    rows.innerHTML = '';
-    for (const [k, v] of lines) rows.append(el('div', 'insp-k', k), el('div', 'insp-v', v));
-  }
+  renderStats(rows, tiles);
   drawSpark();
 }

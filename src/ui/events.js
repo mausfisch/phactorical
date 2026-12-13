@@ -3,6 +3,7 @@
 // Отрисовка — стопка справа снизу, не больше 4 строк; щелчок по строке с клеткой — камера туда.
 import { formulaById } from '../formulas.js';
 import { COMPONENTS } from '../components.js';
+import { icon } from './icons.js';
 
 const MERGE_S = 10; // повтор того же вида на той же клетке за 10 с — «×N» вместо новой строки
 const KEEP = 20; // сколько строк хранится
@@ -22,19 +23,20 @@ function nowSec() {
 export function logEvent(state, ev, t = nowSec()) {
   const ui = state.ui || (state.ui = {});
   const feed = ui.feed || (ui.feed = []);
-  const same = (e) => e.kind === ev.kind && e.x === ev.x && e.y === ev.y && t - e.t < MERGE_S;
+  const same = (e) => e.kind === ev.kind && e.x === ev.x && e.y === ev.y && (ev.replace || t - e.t < MERGE_S);
   const i = feed.findIndex(same);
   if (i >= 0) {
     const e = feed[i];
-    e.count++;
+    if (!ev.replace) e.count++; // replace — то же сообщение с новым числом (прогресс), без «×N»
     e.t = t;
     e.text = ev.text;
+    e.label = ev.label || ev.text;
     feed.splice(i, 1);
     feed.push(e);
     return e;
   }
   ui.feedSeq = (ui.feedSeq || 0) + 1;
-  const e = { id: ui.feedSeq, kind: ev.kind, text: ev.text, x: ev.x, y: ev.y, level: ev.level || 'info', t, count: 1 };
+  const e = { id: ui.feedSeq, kind: ev.kind, text: ev.text, label: ev.label || ev.text, icon: ev.icon || '', x: ev.x, y: ev.y, level: ev.level || 'info', t, count: 1 };
   feed.push(e);
   if (feed.length > KEEP) feed.splice(0, feed.length - KEEP);
   return e;
@@ -54,41 +56,50 @@ const nameAt = (state, x, y) => {
   return d ? d.name : '';
 };
 
-/** Тексты событий симуляции. Без восклицаний: что случилось и что с этим делать. */
+/** События симуляции: значок и имя детали на виду, целое предложение — в подсказке. */
 const TEXT = {
-  stalled: (s, ev) => `${nameAt(s, ev.x, ev.y) || 'Источник'} встал: нагрузка больше, чем он тянет`,
-  jammed: () => 'Ленту заклинило: выход забит',
-  overloaded: () => 'Лента не успевает: раскрути привод быстрее',
-  coal_limited: () => 'Котлу не хватает угля: отсекай пар раньше',
-  started: (s, ev) => `${nameAt(s, ev.x, ev.y) || 'Машина'} снова работает`,
+  stalled: (s, ev) => `${nameAt(s, ev.x, ev.y) || 'Источник'} встал: нагрузка больше, чем он может дать.`,
+  jammed: () => 'Ленту заклинило: выход забит.',
+  overloaded: () => 'Лента не успевает увозить груз.',
+  coal_limited: () => 'Котлу не хватает угля.',
+  started: (s, ev) => `${nameAt(s, ev.x, ev.y) || 'Машина'} снова работает.`,
   // нагрузки и поломки (TZ-B8)
-  overload: (s, ev) => `${nameAt(s, ev.x, ev.y) || 'Деталь'} перегружена`,
-  critical: (s, ev) => `${nameAt(s, ev.x, ev.y) || 'Деталь'} на пределе прочности`,
-  overheat: (s, ev) => `${nameAt(s, ev.x, ev.y) || 'Деталь'} перегревается`,
-  slip: () => 'Муфта проскальзывает',
-  seize: (s, ev) => `${nameAt(s, ev.x, ev.y) || 'Подшипник'} заклинило от перегрева`,
-  break: (s, ev) => `${nameAt(s, ev.x, ev.y) || 'Деталь'} сломалась`,
-  burst: (s, ev) => `${nameAt(s, ev.x, ev.y) || 'Котёл'} разорвало давлением`,
-  explode: (s, ev) => `${nameAt(s, ev.x, ev.y) || 'Котёл'} взорвался`,
+  overload: (s, ev) => `${nameAt(s, ev.x, ev.y) || 'Деталь'} перегружена.`,
+  critical: (s, ev) => `${nameAt(s, ev.x, ev.y) || 'Деталь'} на пределе прочности.`,
+  overheat: (s, ev) => `${nameAt(s, ev.x, ev.y) || 'Деталь'} перегревается.`,
+  slip: () => 'Муфта проскальзывает.',
+  seize: (s, ev) => `${nameAt(s, ev.x, ev.y) || 'Подшипник'} заклинило от перегрева.`,
+  break: (s, ev) => `${nameAt(s, ev.x, ev.y) || 'Деталь'} сломалась.`,
+  burst: (s, ev) => `${nameAt(s, ev.x, ev.y) || 'Котёл'} разорвало давлением.`,
+  explode: (s, ev) => `${nameAt(s, ev.x, ev.y) || 'Котёл'} взорвался.`,
 };
 const LEVEL = {
-  stalled: 'bad', jammed: 'bad', overloaded: 'warn', coal_limited: 'warn', started: 'info',
+  stalled: 'bad', jammed: 'bad', overloaded: 'warn', coal_limited: 'warn', started: 'ok',
   overload: 'warn', critical: 'warn', overheat: 'warn', slip: 'warn', seize: 'bad', break: 'bad', burst: 'bad', explode: 'bad',
 };
+const ICON = {
+  stalled: 'x', jammed: 'x', overloaded: 'triangle-alert', coal_limited: 'flame', started: 'play',
+  overload: 'triangle-alert', critical: 'triangle-alert', overheat: 'thermometer', slip: 'rotate-ccw', seize: 'wrench',
+  break: 'wrench', burst: 'x', explode: 'x',
+};
+const LABEL_FIXED = { jammed: 'Лента', overloaded: 'Лента', coal_limited: 'Котёл', slip: 'Муфта' };
 
 /** Перевести события текущего кадра (state.events) в строки ленты. */
 export function eventsFromSim(state, t = nowSec()) {
   for (const ev of state.events || []) {
     const mk = TEXT[ev.type];
     if (mk) {
-      logEvent(state, { kind: ev.type, text: mk(state, ev), x: ev.x, y: ev.y, level: LEVEL[ev.type] }, t);
+      const label = LABEL_FIXED[ev.type] || nameAt(state, ev.x, ev.y) || mk(state, ev);
+      logEvent(state, { kind: ev.type, text: mk(state, ev), label, icon: ICON[ev.type], x: ev.x, y: ev.y, level: LEVEL[ev.type] }, t);
     } else if (ev.type === 'formula_unlocked') {
       const f = formulaById(ev.id);
-      if (f) logEvent(state, { kind: `formula:${f.id}`, text: `Новая формула: ${f.title}`, level: 'info' }, t);
+      if (f) logEvent(state, { kind: `formula:${f.id}`, text: `Открыта формула «${f.title}».`, label: f.title, icon: 'sigma', level: 'info' }, t);
     } else if (ev.type === 'place_denied') {
-      logEvent(state, { kind: 'place_denied', text: ev.reason || 'Сюда нельзя', x: ev.x, y: ev.y, level: 'warn' }, t);
+      const r = ev.reason || 'Сюда нельзя';
+      logEvent(state, { kind: 'place_denied', text: /[.!?]$/.test(r) ? r : `${r}.`, label: r, icon: 'ban', x: ev.x, y: ev.y, level: 'warn' }, t);
     } else if (ev.type === 'goal_progress') {
-      logEvent(state, { kind: `goal_progress:${ev.ratio}`, text: `Цель выполнена на ${Math.round(ev.ratio * 100)} %`, level: 'info' }, t);
+      const p = Math.round(ev.ratio * 100);
+      logEvent(state, { kind: 'goal_progress', replace: true, text: `Требование выполнено на ${p} %.`, label: `${p} %`, icon: 'flag', level: 'info' }, t);
     }
   }
 }
@@ -125,7 +136,7 @@ function fitAbovePalette() {
   const pal = document.getElementById('palette');
   const r0 = pal ? pal.getBoundingClientRect() : null; // fixed-элемент: offsetParent всегда null
   const r = r0 && r0.width > 0 ? r0 : null;
-  const right = window.innerWidth - 14 - (root.offsetWidth || 330);
+  const right = window.innerWidth - 14 - (root.offsetWidth || 260);
   const bottom = r && r.right > right - 8 ? Math.round(window.innerHeight - r.top + 10) : 14;
   document.documentElement.style.setProperty('--events-bottom', `${bottom}px`);
 }
@@ -148,10 +159,12 @@ export function updateEvents(state, visible) {
     const row = document.createElement('div');
     row.className = `ev ev-${e.level}${e.x != null ? ' ev-go' : ''}`;
     row.dataset.id = e.id;
+    row.dataset.tip = e.text;
     const dot = document.createElement('i');
+    dot.innerHTML = icon(e.icon || 'dot', 12);
     const txt = document.createElement('span');
     txt.className = 'ev-text';
-    txt.textContent = e.text;
+    txt.textContent = e.label || e.text;
     row.append(dot, txt);
     if (e.count > 1) {
       const n = document.createElement('b');

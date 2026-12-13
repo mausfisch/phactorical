@@ -1,4 +1,7 @@
 // Окна: карточка главы, победа, титры (TZ-A4 T3). Владелец — TZ-A4.
+import { goalNumbers } from './goals.js';
+import { itemIcon, itemName, icon as uiIcon } from './icons.js';
+import { fmt } from '../fmt.js';
 import { COMPONENTS } from '../components.js';
 import { drawIcon } from '../render/drawComponents.js';
 import { formulaById, FORMULAS } from '../formulas.js';
@@ -82,8 +85,16 @@ export function showIntro(level, onStart) {
   card.append(txt('h2', 'modal-title', level.title), txt('div', 'modal-sub', level.subtitle || ''));
   card.append(txt('p', 'modal-text', level.intro || ''));
   if (level.goal) {
-    const g = el('div', 'modal-goal');
-    g.append(txt('div', 'modal-label', 'Цель'), txt('div', 'modal-goal-text', `${level.goal.text}, удержать ${level.goal.hold} с`));
+    // требования — значком предмета и числом в минуту, как вехи Satisfactory
+    const n = goalNumbers({ ...level.goal, target: level.goal.rate, current: 0 });
+    const g = el('div', 'modal-req');
+    const slot = el('span', 'rq-slot');
+    slot.innerHTML = itemIcon(level.goal.item, 30);
+    slot.dataset.tip = itemName(level.goal.item);
+    const v = el('div', 'modal-req-v');
+    v.innerHTML = `<b>${fmt(n.target, '')}</b> ${n.unit}<span>${uiIcon('timer', 14)} ${level.goal.hold} с</span>`;
+    g.append(txt('div', 'modal-label', 'Требования'), slot, v);
+    g.dataset.tip = `${level.goal.text}, держать ${level.goal.hold} секунд подряд.`;
     card.append(g);
   }
   if (!level.sandbox && level.palette && level.palette.length) {
@@ -93,7 +104,8 @@ export function showIntro(level, onStart) {
       const def = COMPONENTS[type];
       if (!def) continue;
       const it = el('div', 'modal-icon');
-      it.append(icon(type), txt('div', 'modal-icon-name', def.name));
+      it.append(icon(type));
+      it.dataset.tip = def.name;
       row.append(it);
     }
     card.append(row);

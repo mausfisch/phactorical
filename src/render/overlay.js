@@ -7,7 +7,9 @@ import { getAnchors } from './drawComponents.js';
 import { animOf } from './anim.js';
 import { addPointerHandler } from '../input/input.js';
 import { getTile, key } from '../state.js';
-import { defaultParams } from '../components.js';
+import { defaultParams, COMPONENTS } from '../components.js';
+import { statusInfo, glyphImage, itemIcon, icon as uiIcon } from '../ui/icons.js';
+import { rateText } from '../ui/plate.js';
 import { fmt, fmtPerMin } from '../fmt.js';
 import { C } from '../physics.js';
 import { DIRS } from '../dirs.js';
@@ -78,19 +80,69 @@ function arrow(ctx, x0, y0, x1, y1, color, width, head = 7) {
   ctx.fill();
 }
 
-function pill(ctx, x, y, text, O) {
+function pill(ctx, x, y, text, O, img) {
   ctx.font = `600 12px ${FONT}`;
-  const w = ctx.measureText(text).width + 16;
+  const pad = img ? 20 : 0;
+  const w = ctx.measureText(text).width + 16 + pad;
   const h = 22;
   ctx.fillStyle = O.label;
   ctx.beginPath();
   if (ctx.roundRect) ctx.roundRect(x - w / 2, y - h / 2, w, h, 11);
   else ctx.rect(x - w / 2, y - h / 2, w, h);
   ctx.fill();
+  if (img) ctx.drawImage(img, x - w / 2 + 7, y - 8, 16, 16);
   ctx.fillStyle = O.text;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, x, y + 0.5);
+  ctx.fillText(text, x + pad / 2, y + 0.5);
+}
+
+// ── значки состояния над машинами (переделка 13.12): как сигналы Factorio. Работает — ничего (видно по
+//    анимации); стоит — мигающий красный круг с крестом; не хватает — жёлтый круг со значком причины. ──
+const MARKED = new Set(['source', 'consumer', 'logistics', 'storage']);
+const WARN_COLOR = '#f1d27a';
+const STOP_COLOR = '#ff5c6e';
+
+function statusMarks(ctx, state, view, t) {
+  const r = 9 * Math.max(0.8, Math.min(1.3, view.scale || 1));
+  forEachTile(state, (tile, x, y, res) => {
+    const def = COMPONENTS[tile.type];
+    if (!def) return;
+    const broken = tile.broken || tile.seized;
+    if (!broken && !MARKED.has(def.category) && !tile.type.startsWith('tpp_')) return;
+    if (!broken && BELTS.has(tile.type) && !(res && res.status === 'overloaded')) return;
+    const info = statusInfo(res && res.status, tile);
+    if (info.tone !== 'stop' && info.tone !== 'warn') return;
+    const top = scr(view, getAnchors(tile, x, y, res, animOf(state, key(x, y))).top);
+    const cx = top.sx;
+    const cy = top.sy - 22;
+    const stop = info.tone === 'stop';
+    ctx.save();
+    ctx.globalAlpha = stop ? 0.65 + 0.35 * Math.sin(TAU * 1.2 * t) : 1;
+    ctx.fillStyle = stop ? STOP_COLOR : WARN_COLOR;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, TAU);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(10, 8, 16, 0.85)';
+    ctx.stroke();
+    if (info.icon === 'x') {
+      const k = r * 0.42;
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - k, cy - k); ctx.lineTo(cx + k, cy + k);
+      ctx.moveTo(cx + k, cy - k); ctx.lineTo(cx - k, cy + k);
+      ctx.stroke();
+    } else {
+      const col = stop ? '#ffffff' : '#1a1406';
+      const img = glyphImage(uiIcon(info.icon, 24).replace('<svg ', `<svg style="color:${col}" `), `${info.icon}:${col}`);
+      const s = r * 1.25;
+      if (img) ctx.drawImage(img, cx - s / 2, cy - s / 2, s, s);
+    }
+    ctx.restore();
+  });
 }
 
 function scr(view, p) {
@@ -100,8 +152,6 @@ function scr(view, p) {
 // ───────────────────────── слои ─────────────────────────
 
 function storageCounters(ctx, state, view, O) {
-  const parts = state.level && state.level.goal && state.level.goal.item === 'parts';
-  const k = C.ORE_PER_PART || 2;
   forEachTile(state, (tile, x, y, res) => {
     if (tile.type !== 'storage') return;
     const I = (res && res.info) || {};
@@ -111,13 +161,12 @@ function storageCounters(ctx, state, view, O) {
     // в песочнице и заводских главах (TZ-B9) — главный предмет склада: цель главы или то, чего везут больше
     let item = goal ? goal.item : 'ore';
     if (!goal) for (const it of Object.keys(r)) if ((r[it] || 0) > (r[item] || 0)) item = it;
-    const text = parts
-      ? `${fmtPerMin((r.parts || 0) / k, 'дет/мин')}, всего ${fmt((t.parts || 0) / k, 'шт', 3)}`
-      : goal && goal.unit === 'г/мин'
-        ? `${fmt((r[item] || 0) * 60000, 'г/мин')}, всего ${fmt((t[item] || 0) * 1000, 'г')}`
-        : `${fmt(r[item] || 0, 'кг/с')}, всего ${fmt(t[item] || 0, 'кг')}`; // без эмодзи-значков (TZ-A10)
+    // значок предмета и поток в минуту; запас — в инспекторе склада
+    if (!((r[item] || 0) > 0)) return; // пустой склад молчит
+    const text = rateText(item, r[item] || 0);
+    const img = glyphImage(itemIcon(item, 32), `item:${item}`);
     const top = scr(view, getAnchors(tile, x, y, res, animOf(state, key(x, y))).top);
-    pill(ctx, top.sx, top.sy - 18, text, O);
+    pill(ctx, top.sx, top.sy - 18, text, O, img);
   });
 }
 
@@ -314,6 +363,7 @@ export function draw(ctx, state, view) {
   const O = getTheme().overlay;
   if (state.physicsView) physicsLayer(ctx, state, view, O);
   storageCounters(ctx, state, view, O);
+  statusMarks(ctx, state, view, (typeof performance !== 'undefined' ? performance.now() : 0) / 1000);
   if (state.physicsView) hoverLabel(ctx, state, view, O);
   const sel = state.selected;
   const tile = sel && getTile(state, sel.x, sel.y);

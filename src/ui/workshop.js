@@ -6,11 +6,13 @@
 import { COMPONENTS } from '../components.js';
 import { key, parseKey } from '../state.js';
 import { fmt } from '../fmt.js';
-import { UPGRADES, SLOTS, upgradesFor, modsOf, toggleMod } from '../upgrades.js';
+import { upgradesFor, modsOf, toggleMod } from '../upgrades.js';
 import { tileModel } from '../render/drawComponents.js';
 import { animOf } from '../render/anim.js';
 import * as scene3d from '../render3d/scene3d.js';
-import { buildParams, machineOf, machineRows, statusText } from './inspector.js';
+import { buildParams, machineOf, machineRows } from './inspector.js';
+import { statusInfo } from './icons.js';
+import { flowFor, statTiles, renderFlow, renderStats, renderBadge, renderSlots, upgradeIcon } from './plate.js';
 import { touch } from '../edit/history.js';
 
 let root = null;
@@ -94,63 +96,66 @@ function build(state) {
   const m = machineOf(state, key(ws.x, ws.y));
   const n = m && m.tiles ? new Set([...m.tiles, m.conv].filter(Boolean)).size : 1;
   const tppN = workshopTiles(state, ws.x, ws.y).length;
-  const title = def.id && def.id.startsWith('tpp_') && tppN > 1 ? `ТЭЦ: ${tppN} блока из 4` : n > 1 ? `${def.name}: станок из ${n} модулей` : def.name;
-  head.append(back, el('h1', 'ws-title', title), el('p', 'ws-desc', def.desc || ''));
+  const title = def.id && def.id.startsWith('tpp_') && tppN > 1 ? 'ТЭЦ' : def.name;
+  const h1 = el('h1', 'ws-title', title);
+  // сколько блоков в сборке — маленьким числом, без фраз
+  if ((def.id && def.id.startsWith('tpp_') && tppN > 1) || n > 1) {
+    const cnt = el('span', 'ws-count', def.id && def.id.startsWith('tpp_') ? `${tppN}/4` : `×${n}`);
+    cnt.dataset.tip = def.id && def.id.startsWith('tpp_') ? 'Блоков ТЭЦ собрано из четырёх.' : 'Сколько модулей в этом станке.';
+    h1.append(cnt);
+  }
+  head.append(back, h1);
   root.append(head);
-  root.append(el('div', 'ws-hint', 'Тяни, чтобы повернуть. Колесо — ближе или дальше.'));
   const dial = el('div', 'ws-dial');
   const dialVal = el('span', 'ws-dial-val');
   dial.append(dialVal);
   root.append(dial);
 
   const sheet = el('aside', 'ws-sheet');
-  // живые числа
-  sheet.append(el('h2', 'ws-h', 'Сейчас'));
-  const status = el('div', 'ws-status');
-  const stats = el('div', 'ws-stats');
-  const mach = el('div', 'ws-stats');
-  const machLimit = el('p', 'ws-msg');
-  sheet.append(status, stats);
-  if (m) sheet.append(el('h2', 'ws-h', 'Станок'), mach, machLimit);
-  // улучшения
+  // живые числа: вход → работа → выход, плитки величин
+  const badge = el('div', 'ws-state');
+  const flow = el('div', 'pl-flow');
+  const stats = el('div', 'pl-stats');
+  h1.append(badge);
+  sheet.append(flow, stats);
+  // улучшения: гнёзда сверху, ниже — что можно поставить (значок, имя, формула; «зачем» — в подсказке)
   const ups = upgradesFor(tile.type);
-  const slots = el('div', 'ws-slots');
+  const slots = el('div', 'pl-slots big');
+  sheet.append(el('div', 'ws-rule'), slots);
   const list = el('div', 'ws-ups');
-  sheet.append(el('h2', 'ws-h', 'Улучшения'));
-  if (ups.length) {
-    sheet.append(el('p', 'ws-note', `Гнёзд ${SLOTS}. Каждое улучшение меняет одну величину в расчёте.`), slots, list);
-  } else {
-    sheet.append(el('p', 'ws-note', 'Этой детали улучшения не нужны: в ней нечему тереться и ломаться.'));
-  }
+  if (ups.length) sheet.append(list);
   const cards = ups.map((u) => {
-    const card = el('div', 'ws-up');
-    const top = el('div', 'ws-up-top');
-    const name = el('div', 'ws-up-name', u.name);
-    const btn = el('button', 'ws-up-btn');
-    top.append(name, btn);
-    card.append(top, el('div', 'ws-up-what', u.what), el('div', 'ws-up-formula', u.formula), el('div', 'ws-up-why', u.why));
-    btn.addEventListener('click', () => {
-      touch(state, ws.x, ws.y, `mods:${ws.x},${ws.y}`);
-      const r = toggleMod(tile, u.id);
-      if (r.ok) state.events.push({ type: 'param_changed', x: ws.x, y: ws.y, key: 'mods', value: tile.params.mods || '' });
-      else {
-        card.classList.remove('deny');
-        void card.offsetWidth;
-        card.classList.add('deny');
-        msg.textContent = r.reason;
-      }
-      state.events.push({ type: 'ui_click' });
-      refreshSlots();
-    });
+    const card = el('button', 'ws-up');
+    card.dataset.tip = u.why;
+    const ic = el('span', 'ws-up-icon');
+    ic.innerHTML = upgradeIcon(u.id);
+    const body = el('span', 'ws-up-body');
+    body.append(el('span', 'ws-up-name', u.short || u.name), el('span', 'ws-up-formula', u.formula));
+    card.append(ic, body);
+    card.addEventListener('click', () => toggle(u.id, card));
     list.append(card);
-    return { u, card, btn };
+    return { u, card };
   });
-  const msg = el('p', 'ws-msg');
-  sheet.append(msg);
+  function toggle(id, card) {
+    touch(state, ws.x, ws.y, `mods:${ws.x},${ws.y}`);
+    const r = toggleMod(tile, id);
+    if (r.ok) state.events.push({ type: 'param_changed', x: ws.x, y: ws.y, key: 'mods', value: tile.params.mods || '' });
+    else {
+      // гнёзд нет — трясём гнёзда, слов не нужно
+      for (const t of [slots, card]) {
+        t.classList.remove('deny');
+        void t.offsetWidth;
+        t.classList.add('deny');
+      }
+      state.events.push({ type: 'place_denied', reason: r.reason });
+    }
+    state.events.push({ type: 'ui_click' });
+    refreshSlots();
+  }
   // параметры
   let controls = [];
   if (!tile.locked && Object.keys(def.params || {}).length) {
-    sheet.append(el('h2', 'ws-h', 'Параметры'));
+    sheet.append(el('div', 'ws-rule'));
     const box = el('div', 'ws-params');
     controls = buildParams(box, tile, state, ws.x, ws.y);
     sheet.append(box);
@@ -158,21 +163,10 @@ function build(state) {
   root.append(sheet);
 
   function refreshSlots() {
+    delete slots.dataset.sig;
+    renderSlots(slots, tile, (i, id) => { if (id) toggle(id, slots); });
     const mods = modsOf(tile);
-    slots.innerHTML = '';
-    for (let i = 0; i < SLOTS; i++) {
-      const id = mods[i];
-      const s = el('div', `ws-slot${id ? ' on' : ''}`);
-      s.append(el('div', 'ws-slot-n', `Гнездо ${i + 1}`), el('div', 'ws-slot-name', id ? UPGRADES[id].short : 'Свободно'));
-      slots.append(s);
-    }
-    for (const c of cards) {
-      const on = mods.includes(c.u.id);
-      c.card.classList.toggle('on', on);
-      c.btn.textContent = on ? 'Снять' : 'Поставить';
-      c.btn.classList.toggle('primary', !on);
-    }
-    if (mods.length < SLOTS) msg.textContent = '';
+    for (const c of cards) c.card.classList.toggle('on', mods.includes(c.u.id));
   }
   refreshSlots();
 
@@ -196,7 +190,7 @@ function build(state) {
     ws.zoom = Math.max(0.55, Math.min(1.8, ws.zoom * Math.exp(e.deltaY * 0.0012)));
   }, { passive: false });
 
-  els = { canvas, status, stats, mach, machLimit, dialVal, controls, tile, refreshSlots, lastNum: 0 };
+  els = { canvas, badge, flow, stats, dialVal, controls, tile, refreshSlots, lastNum: 0 };
 }
 
 function statRows(state, cells) {
@@ -245,26 +239,14 @@ export function updateWorkshop(state) {
   if (now - els.lastNum < 150) return;
   els.lastNum = now;
   const r = state.sim && state.sim.tiles ? state.sim.tiles[key(ws.x, ws.y)] : null;
-  els.status.textContent = statusText((r && r.status) || 'idle');
-  els.status.dataset.s = (r && r.status) || 'idle';
-  const rows = statRows(state, [[ws.x, ws.y]]);
-  els.stats.innerHTML = '';
-  for (const [a, b] of rows) {
-    const cell = el('div', 'ws-stat');
-    cell.append(el('div', 'ws-stat-v', b), el('div', 'ws-stat-k', a));
-    els.stats.append(cell);
-  }
+  const st = (r && r.status) || 'idle';
+  const info = statusInfo(st, tile);
+  renderBadge(els.badge, st, tile);
+  const flow = flowFor(tile, r, state, ws.x, ws.y);
+  renderFlow(els.flow, flow, info.tone, true);
   const m = machineOf(state, key(ws.x, ws.y));
-  if (m) {
-    els.mach.innerHTML = '';
-    for (const [a, b] of machineRows(m)) {
-      const cell = el('div', 'ws-stat');
-      cell.append(el('div', 'ws-stat-v', b), el('div', 'ws-stat-k', a));
-      els.mach.append(cell);
-    }
-    const rec = m.recipes && m.recipes[0];
-    els.machLimit.textContent = rec && !rec.ok ? rec.limit : '';
-  }
+  const rows = [...statRows(state, [[ws.x, ws.y]]), ...(m ? machineRows(m).filter(([k]) => k !== 'Операций') : [])];
+  renderStats(els.stats, statTiles(rows, { skipPower: flow.ins.length + flow.outs.length > 0 }), true);
   const deg = Math.round(((((-ws.yaw * 180) / Math.PI) % 360) + 360) % 360);
   els.dialVal.textContent = `${deg}°`;
 }

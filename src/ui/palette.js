@@ -1,5 +1,6 @@
 // Нижняя палитра компонентов (TZ-A1, задача 6). initPalette зовёт initInput,
 // updatePalette — input.update, поэтому палитра работает и без интерфейса A2.
+import { icon as uiIcon } from './icons.js';
 import { COMPONENTS } from '../components.js';
 import { drawIcon } from '../render/drawComponents.js';
 import { themeVersion } from '../render/theme.js';
@@ -38,11 +39,11 @@ const STYLE = `
 
 // ── Большая палитра (песочница, TZ-A8): группы по категориям и поиск ──
 export const GROUPS = [
-  { id: 'source', name: 'Источники' },
-  { id: 'transmission', name: 'Передачи' },
-  { id: 'consumer', name: 'Станки' },
-  { id: 'logistics', name: 'Логистика' },
-  { id: 'storage', name: 'Склады' },
+  { id: 'source', name: 'Источники', icon: 'zap' },
+  { id: 'transmission', name: 'Передачи', icon: 'cog' },
+  { id: 'consumer', name: 'Станки', icon: 'factory' },
+  { id: 'logistics', name: 'Логистика', icon: 'truck' },
+  { id: 'storage', name: 'Склады', icon: 'package' },
 ];
 const BIG = 9; // больше 9 деталей — палитра делится на группы
 
@@ -93,7 +94,7 @@ function toolButton(state, type, i) {
   const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
   const btn = document.createElement('button');
   btn.className = 'pal-btn';
-  btn.dataset.tip = def.desc || def.name;
+  btn.dataset.tip = def.name; // имя — в подсказке; на панели только значки, как в Factorio
   if (i < 9) btn.dataset.key = String(i + 1);
   btn.style.setProperty('--cat', `var(--${def.category})`);
   const cv = document.createElement('canvas');
@@ -105,10 +106,8 @@ function toolButton(state, type, i) {
   const keyEl = document.createElement('span');
   keyEl.className = 'pal-key';
   keyEl.textContent = i < 9 ? String(i + 1) : '';
-  const name = document.createElement('span');
-  name.className = 'pal-name';
-  name.textContent = def.name;
-  btn.append(keyEl, cv, name);
+  btn.setAttribute('aria-label', def.name);
+  btn.append(keyEl, cv);
   btn.addEventListener('click', () => {
     selectTool(state, type);
     state.events.push({ type: 'ui_click' });
@@ -132,7 +131,8 @@ function build(state) {
       if (!n) continue;
       const b = document.createElement('button');
       b.className = `pal-group${g.id === group && !query ? ' on' : ''}`;
-      b.textContent = g.name;
+      b.innerHTML = uiIcon(g.icon, 17);
+      b.dataset.tip = g.name;
       b.style.setProperty('--cat', `var(--${g.id})`);
       b.addEventListener('click', () => {
         group = g.id;
