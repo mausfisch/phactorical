@@ -46,7 +46,7 @@ PixiJS добавил бы только фильтры поверх тех же 
 - [x] T1. Бэкап (ветка `backup/canvas-2d`), Three.js r187 одним файлом в `src/vendor/`.
 - [x] T2. `tileModel()` в drawComponents: кадр, примитивы и опции одной детали — общие для 2D и 3D.
 - [x] T3. `render3d/prims.js`: примитивы → экземпляры (форма, класс материала, матрица 4×4, цвет). Тесты.
-- [ ] T4. `render3d/scene3d.js`:
+- [x] T4. `render3d/scene3d.js`:
   - инициализация;
   - камера по `state.camera`;
   - InstancedMesh, материалы, окружение, свет, тени.

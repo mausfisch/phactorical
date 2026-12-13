@@ -2,7 +2,8 @@
 // цвет мира → [буфер нормалей → карта света (шейдер) × multiply → свечения] → overlay (A2) → effects (A3).
 import { toScreen } from './iso.js';
 import { drawTerrain, drawRock, cellPath } from './terrain.js';
-import { drawTile } from './drawComponents.js';
+import { drawTile, tileModel } from './drawComponents.js';
+import * as scene3d from '../render3d/scene3d.js';
 import { advanceAnim, animOf, ghosts } from './anim.js';
 import { getTheme, setTheme, themeVersion, applyCssVars, setGrainSource } from './theme.js';
 
@@ -66,6 +67,8 @@ export function syncTheme(state) {
       const q = qs && qs.get('quality'); // high | medium | low; без параметра — «Авто» (TZ-A9)
       if (q) state.settings.quality = q;
       if (qs && qs.get('sprites') === '0') state.settings.sprites = false;
+      const r = qs && qs.get('renderer'); // 3d | 2d (TZ-A12)
+      if (r) state.settings.renderer = r;
     } catch { /* не в браузере */ }
   }
   const want = state.settings.theme || 'opart';
@@ -170,6 +173,10 @@ function drawWorld(ctx, view, state, withUi) {
   }
   if (withUi) drawHighlights(ctx, view, state);
   mark('render.tiles');
+  // TZ-A12: детали — 3D-сцена three.js (если загружена); до загрузки и при ?renderer=2d — 2D-художник
+  const want3d = withUi && th.modelSet === 'opart' && state.settings.renderer === '3d';
+  if (want3d) scene3d.ensure();
+  const list3d = want3d && scene3d.ready() ? [] : null;
   const padX = 3 * TILE_W * view.scale;
   const padY = 3 * TILE_H * view.scale;
   for (let s = 0; s <= w + h - 2; s++) {
@@ -183,10 +190,12 @@ function drawWorld(ctx, view, state, withUi) {
         const c = view.toScreen(x + 0.5, y + 0.5, 0);
         if (c.sx < -padX || c.sx > view.W + padX || c.sy < -padY || c.sy > view.H + padY * 2) continue;
         const k = key(x, y);
-        drawTile(ctx, view, tile, x, y, state.sim.tiles[k], animOf(state, k), state);
+        if (list3d) list3d.push(x, y, k);
+        else drawTile(ctx, view, tile, x, y, state.sim.tiles[k], animOf(state, k), state);
       }
     }
   }
+  if (list3d) draw3d(ctx, view, state, list3d);
   measure('render.tiles');
   // «Оп-арт» растворяет призраки дизерингом (TZ-A7 §2.8), остальные темы — прозрачностью
   const dither = !!getTheme().modelSet;
@@ -199,6 +208,41 @@ function drawWorld(ctx, view, state, withUi) {
   }
   if (withUi) drawToolGhost(ctx, view, state);
   if (withUi) drawEditOverlay(ctx, view, state, realTime);
+}
+
+/** Детали — одной 3D-картинкой; растворяющиеся (fade) — 2D поверх. */
+function draw3d(ctx, view, state, list) {
+  const theme = getTheme();
+  const late = [];
+  const resolvers = new Map();
+  const cv = scene3d.render(state, view.W, view.H, (sink) => {
+    const { w } = state.grid;
+    for (let i = 0; i < list.length; i += 3) {
+      const x = list[i];
+      const y = list[i + 1];
+      const k = list[i + 2];
+      const tile = state.grid.tiles[y * w + x];
+      const m = tileModel(view, tile, x, y, state.sim.tiles[k], animOf(state, k), state);
+      if (!m) continue;
+      if (m.opts.fade != null && m.opts.fade < 0.97) {
+        late.push(x, y, k);
+        continue;
+      }
+      const o = m.opts;
+      const rk = `${o.step}|${o.dim}|${o.status}|${o.category}`;
+      let res = resolvers.get(rk);
+      if (!res) {
+        res = scene3d.materialResolver(o, theme);
+        resolvers.set(rk, res);
+      }
+      scene3d.primsToInstances(sink, m.frame, m.prims(), res, { lod: view.lod });
+    }
+  });
+  if (cv) ctx.drawImage(cv, 0, 0, view.W, view.H);
+  for (let i = 0; i < late.length; i += 3) {
+    const k = late[i + 2];
+    drawTile(ctx, view, state.grid.tiles[late[i + 1] * state.grid.w + late[i]], late[i], late[i + 1], state.sim.tiles[k], animOf(state, k), state);
+  }
 }
 
 /** Кольцо вокруг клетки — подсветка «Оп-арта» вместо ромба-блока (TZ-A7 §2.3). */
