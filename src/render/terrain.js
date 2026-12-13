@@ -2,6 +2,7 @@
 // В проходе 'normal' рисует нормали поверхностей для шейдера освещения.
 import { getTheme, shade } from './theme.js';
 import { normalColor } from './painter.js';
+import { drawHorizon } from './horizon.js';
 
 const UP = normalColor(0, 0, 1);
 const N_Y = normalColor(0, 1, 0);
@@ -65,7 +66,7 @@ function drawOre(ctx, view, x, y, th) {
   }
 }
 
-function drawRiver(ctx, view, x, y, time, th) {
+function drawRiver(ctx, view, x, y, time, th, across = false) {
   ctx.strokeStyle = th.terrain.river.streak;
   ctx.lineWidth = Math.max(1, 1.4 * view.scale);
   ctx.lineCap = 'round';
@@ -75,8 +76,9 @@ function drawRiver(ctx, view, x, y, time, th) {
     const v0 = off - 0.15;
     const v1 = Math.min(1, v0 + 0.3);
     if (v1 <= 0) continue;
-    const a = view.toScreen(x + u, y + Math.max(0, v0), 0.01);
-    const b = view.toScreen(x + u, y + v1, 0.01);
+    const at = (v) => view.toScreen(x + (across ? v : u), y + (across ? u : v), 0.01);
+    const a = at(Math.max(0, v0));
+    const b = at(v1);
     ctx.beginPath();
     ctx.moveTo(a.sx, a.sy);
     ctx.lineTo(b.sx, b.sy);
@@ -293,9 +295,22 @@ function drawOreOpart(ctx, view, x, y, th, time, dot = th.terrain.ore.dot, kind 
   }
 }
 
+/** Декоративная клетка использует ту же геометрию и палитру, что игровая. */
+function drawOuterCell(ctx, view, x, y, terrain, th, across) {
+  cellPath(ctx, view, x, y);
+  ctx.fillStyle = topColor(terrain, th);
+  ctx.fill();
+  if (terrain === 'ore') drawOre(ctx, view, x, y, th);
+  if (terrain === 'river') {
+    ctx.globalAlpha *= 0.5;
+    drawRiver(ctx, view, x, y, 0, th, across);
+  }
+}
+
 /** Плоский слой земли (скалы-блоки рисуются в проходе объектов — drawRock). */
 export function drawTerrain(ctx, view, state) {
   const th = getTheme();
+  if (view.pass !== 'normal') drawHorizon(ctx, view, state.grid, th, drawOuterCell);
   if (th.modelSet === 'opart') {
     if (view.pass !== 'normal') drawOpartTerrain(ctx, view, state, th);
     return;
