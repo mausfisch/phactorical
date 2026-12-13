@@ -7,6 +7,9 @@
 
 - Чистый JS (ES2020, ES-модули), Canvas 2D для мира, HTML/CSS-оверлей
   для интерфейса. Без зависимостей и сборки.
+- Детали мира (TZ-A12) — 3D на three.js (`src/vendor/three.min.js`, локальный файл, динамический
+  импорт в `src/render3d/scene3d.js`). Картинка 3D-сцены кладётся в 2D-кадр между землёй и
+  оверлеем; проекция совпадает с `iso.toScreen`. Нет WebGL или `?renderer=2d` — прежний 2D-художник.
 - Игра: `python -m http.server 8000` → http://localhost:8000
 - Тесты: `node tests/run.js` (Node ≥ 18). Раннер сам находит
   `tests/*.test.js`; дымовой тест импортирует каждый файл из `src/`.
