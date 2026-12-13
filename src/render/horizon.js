@@ -7,6 +7,9 @@ const FADE = [0.6, 0.3, 0.1];
 const HALF_W = TILE_W / 2;
 const HALF_H = TILE_H / 2;
 const MAX_RASTER_WIDTH = 2048;
+const PARALLAX = 0.3;
+const LAVENDER = '#9d8cff';
+const LIGHTS = ['#ff687d', '#6ee7d8'];
 
 function edgeDistance(v, size) {
   return Math.max(0, -v, v - size + 1);
@@ -62,6 +65,50 @@ function makeRaster(grid, theme, zoom, paintCell) {
   return { grid, theme, zoom, left, top, scale, canvas };
 }
 
+function drawSkyline(ctx, view, origin, theme) {
+  const { W, H } = view;
+  const side = Math.min(W, H);
+  const base = Math.min(origin.sy, H * 0.24 + (origin.sy - H * 0.3) * PARALLAX);
+  if (!(side > 0) || base < 2) return;
+  const drift = (origin.sx - W / 2) * PARALLAX;
+  const step = side / 8;
+  const first = Math.floor(-drift / step) - 1;
+  const last = Math.ceil((W - drift) / step) + 1;
+  const time = view.realTime || 0;
+  const start = Math.max(0, base - side * 0.2);
+  const fog = ctx.createLinearGradient(0, start, 0, base + side * 0.1);
+  fog.addColorStop(0, 'transparent');
+  fog.addColorStop(0.6, theme.bg);
+  fog.addColorStop(1, 'transparent');
+
+  ctx.save();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = LAVENDER;
+  for (let layer = 0; layer < 3; layer++) {
+    ctx.globalAlpha = 0.13 + layer * 0.045;
+    ctx.beginPath();
+    for (let i = first; i <= last; i++) {
+      const x = i * step + drift;
+      const y = base + layer * side * 0.036 - noise(i, layer, 4) * side * (0.14 - layer * 0.022);
+      if (i === first) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 0.4;
+  ctx.fillStyle = fog;
+  ctx.fillRect(0, start, W, base + side * 0.1 - start);
+  for (let i = first; i <= last; i++) {
+    const phase = noise(i, 5);
+    if (phase < 0.3) continue;
+    const period = 4 + 3 * phase;
+    ctx.globalAlpha = 0.1 + 0.32 * (0.5 + 0.5 * Math.sin(time * 2 * Math.PI / period + i));
+    ctx.fillStyle = LIGHTS[i & 1];
+    ctx.fillRect((i + phase) * step + drift, base + side * (phase - 0.65) * 0.09, 1.5, 1.5);
+  }
+  ctx.restore();
+}
+
 /** Рисует кэш кольца рельефа под полем; view.scale — зум в CSS-пикселях. */
 export function drawHorizon(ctx, view, grid, theme, paintCell) {
   mark('render.horizon');
@@ -70,6 +117,7 @@ export function drawHorizon(ctx, view, grid, theme, paintCell) {
     cache = makeRaster(grid, theme, zoom, paintCell);
   }
   const origin = view.toScreen(0, 0, 0);
+  drawSkyline(ctx, view, origin, theme);
   const factor = view.scale / cache.scale;
   ctx.drawImage(cache.canvas, origin.sx + cache.left * view.scale, origin.sy + cache.top * view.scale,
     cache.canvas.width * factor, cache.canvas.height * factor);
