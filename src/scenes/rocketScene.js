@@ -115,11 +115,11 @@ function unlock(state, id) {
   state.events.push({ type: 'formula_unlocked', id });
 }
 
-export function enter(state, { demo = false } = {}) {
+export function enter(state, options) {
   S.stages = DEFAULT_STAGES();
   S.flight = null;
   S.time = 0;
-  S.demo = demo;
+  S.demo = options?.demo === true;
   unlock(state, 'tsiolkovsky');
   if (typeof document === 'undefined') return;
   hideAll();
@@ -151,6 +151,12 @@ function build(state) {
   const head = el('div', 'rk-head');
   head.append(el('h1', 'rk-title', 'Космодром'));
   head.append(el('p', 'rk-sub', `Нагрузка 1 т. Цель Δv ${int(C.ROCKET.DV_TARGET)} м/с = ${int(V_ORBIT)} орбита + ${int(LOSSES)} потери. Стартовый стол держит до ${C.ROCKET.LAUNCH_LIMIT_T} т.`));
+  const model = el('details', 'jam-model');
+  model.append(
+    el('summary', null, 'Что считает модель'),
+    el('p', null, 'Уравнение Циолковского даёт идеальный запас Δv. Игра отдельно вычитает условные 1 500 м/с на гравитационные и аэродинамические потери, а затем показывает схему полёта. В реальности потери зависят от траектории, тяги и атмосферы.'),
+  );
+  head.append(model);
   const stages = el('div', 'rk-stages');
   const add = el('button', 'rk-add', '+ ступень');
   add.addEventListener('click', click(state, () => {
@@ -321,7 +327,7 @@ function finishFlight(state) {
     state.events.push({ type: 'crash' });
     const msg = [`Не хватило Δv: ${int(plan.dv)} м/с из ${int(C.ROCKET.DV_TARGET)}.`];
     if (F.stages.length === 1) {
-      msg.push('Одна ступень не выйдет на орбиту при любом топливе: пустые баки слишком тяжёлые. Раздели топливо на ступени.');
+      msg.push('С доступными двигателями и баками одной ступени не хватает Δv. Сбрось отработавшие баки по пути: добавь верхнюю ступень.');
       unlock(state, 'staging');
     }
     if (S.els) {
@@ -370,7 +376,7 @@ export function update(state, dt) {
       F.endT += dt;
       if (F.endT >= 3) {
         F.ended = true;
-        showEnding(() => setScene(state, 'menu'));
+        showEnding(() => setScene(state, 'menu'), { demo: S.demo });
       }
     }
   }

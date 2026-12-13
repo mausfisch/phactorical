@@ -95,7 +95,7 @@ function icon(type) {
 }
 
 /** Карточка перед главой. */
-export function showIntro(level, onStart) {
+export function showIntro(level, onStart, onStarter) {
   if (typeof document === 'undefined' || !level) {
     if (onStart) onStart();
     return;
@@ -135,6 +135,7 @@ export function showIntro(level, onStart) {
   const start = button('Начать', 'primary', onStart);
   const acts = el('div', 'modal-actions');
   acts.append(start);
+  if (onStarter) acts.append(button('Настроить готовую схему', '', onStarter));
   card.append(acts);
   open(card, start);
 }
@@ -170,18 +171,23 @@ export function showWin(level, stats, onNext, onStay) {
 }
 
 /** Финальные титры. */
-export function showEnding(onMenu) {
+export function showEnding(onMenu, { demo = false } = {}) {
   if (typeof document === 'undefined') return;
   const card = el('div', 'modal-card ending');
-  card.append(txt('div', 'modal-kicker', 'Финал'), txt('h2', 'modal-title', 'Ты прошёл путь от рычага до орбиты'));
-  card.append(txt('p', 'modal-text', 'Каждая из этих формул работала у тебя на заводе:'));
+  const title = demo ? 'Лаборатория завершена' : 'Ты прошёл путь от рычага до орбиты';
+  card.append(txt('div', 'modal-kicker', 'Финал'), txt('h2', 'modal-title', title));
+  const summary = demo
+    ? 'Подъёмник заработал, передачу настроили, ракета набрала нужный запас скорости. В кампании тебя ждут паровая машина и собственный завод.'
+    : 'Каждая из этих формул работала у тебя на заводе:';
+  card.append(txt('p', 'modal-text', summary));
   const list = el('div', 'modal-formulas');
-  for (const f of FORMULAS) {
+  const formulas = demo ? ['lever', 'gear_ratio', 'tsiolkovsky'].map(formulaById) : FORMULAS;
+  for (const f of formulas) {
     const r = el('div', 'modal-formula');
     r.append(txt('span', 'modal-formula-title', f.title), el('span', 'modal-formula-html math', f.html));
     list.append(r);
   }
-  card.append(list, txt('p', 'modal-authors', 'Команда: ____'));
+  card.append(list);
   const menu = button('В меню', 'primary', onMenu);
   const acts = el('div', 'modal-actions');
   acts.append(menu);

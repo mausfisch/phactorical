@@ -343,6 +343,7 @@ export function initInput(canvas, state) {
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', (ev) => held.delete(ev.code));
   window.addEventListener('blur', () => held.clear());
+  window.addEventListener('resize', () => { fittedGrid = null; });
 }
 
 /** Каждый кадр: панорама с клавиш, вписывание нового уровня, палитра. */

@@ -108,7 +108,7 @@ function build(state) {
     ];
     const table = el('div', 'menu-keys');
     for (const [a, b] of keys) table.append(el('div', 'menu-key-a', a), el('div', 'menu-key-b', b));
-    about.append(table, el('p', 'menu-authors', 'Команда: ____'));
+    about.append(table);
     wrap.append(about);
   }
 
@@ -126,7 +126,17 @@ function build(state) {
     saveProgress(state.progress);
   });
   vol.append(r);
-  wrap.append(vol);
+  const settings = el('div', 'menu-settings');
+  const renderer = el('button', 'lab-btn', 'Режим 2D');
+  renderer.type = 'button';
+  const syncRenderer = () => renderer.setAttribute('aria-pressed', String(state.settings.renderer === '2d'));
+  syncRenderer();
+  renderer.addEventListener('click', () => {
+    state.settings.renderer = state.settings.renderer === '2d' ? '3d' : '2d';
+    syncRenderer();
+  });
+  settings.append(vol, renderer);
+  wrap.append(settings);
   root.append(wrap);
 }
 
@@ -140,6 +150,7 @@ export function enter(state) {
     }
   }
   if (typeof document === 'undefined') return;
+  syncTheme(state);
   state.progress = state.progress && state.progress.completed ? state.progress : loadProgress();
   // интерфейс уровня в меню не нужен
   for (const id of ['hud', 'goals', 'inspector', 'palette', 'toasts', 'blueprints', 'stats']) {

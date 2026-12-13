@@ -12,6 +12,8 @@ import { markCompleted } from '../save.js';
 import { setScene } from './sceneManager.js';
 import { formatGoal } from '../ui/goals.js';
 import { enterLab, exitLab } from '../ui/lab.js';
+import { applyCampaignStarter, CAMPAIGN_HELP } from '../levels/campaignHelp.js';
+import { closeWorkshop, isOpen as isWorkshopOpen } from '../ui/workshop.js';
 
 let winShown = false;
 
@@ -25,12 +27,16 @@ export function enter(state, levelId) {
   state.paused = true;
   showIntro(state.level, () => {
     state.paused = false;
-  });
+  }, CAMPAIGN_HELP[levelId]?.starter ? () => {
+    applyCampaignStarter(state);
+    state.paused = false;
+  } : undefined);
 }
 
 export function exit(state) {
   hideAll();
   if (state.level?.lab) exitLab(state);
+  if (isWorkshopOpen(state)) closeWorkshop(state);
 }
 
 export function update(state, dt) {

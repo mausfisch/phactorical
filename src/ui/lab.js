@@ -25,7 +25,7 @@ function button(label, action, primary = false) {
 
 function readings(rows, initial, { power = false, compare = false } = {}) {
   const container = element('section', 'lab-readings');
-  const title = power ? 'Баланс мощности' : 'Показания стенда';
+  const title = power ? 'Баланс мощности' : 'Показания после разгона';
   container.append(element('h3', null, title));
   const table = element('table', 'lab-table');
   table.setAttribute('aria-label', title);

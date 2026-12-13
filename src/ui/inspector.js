@@ -12,6 +12,7 @@ import { RECIPES, ITEM_NAMES, ITEMS_FACTORY, factoryRecipe } from '../recipes.js
 import { copyRegion } from '../edit/selection.js';
 import { repairTile } from '../sim/stress.js';
 import { openWorkshop } from './workshop.js';
+import { remove, rotate } from '../input/placement.js';
 
 const STATUS = {
   ok: 'Работает',
@@ -34,6 +35,14 @@ const STATUS_COLOR = {
   ok: 'var(--ok)', idle: 'var(--muted)', no_source: 'var(--muted)', no_drive: 'var(--muted)',
   stalled: 'var(--stalled)', jammed: 'var(--stalled)', conflict: 'var(--stalled)', loop: 'var(--stalled)', no_power: 'var(--stalled)',
   low_power: 'var(--warn)', tpp_incomplete: 'var(--warn)',
+};
+const STATUS_ACTION = {
+  no_source: 'Проверь, смотрят ли порты валов друг на друга по пути к источнику.',
+  blocked: 'Направь выход в сторону ленты, станка или склада, который принимает груз.',
+  no_drive: 'Поставь привод ленты и подведи к нему вращение.',
+  overloaded: 'Сравни поток с пропускной способностью. Более быстрая лента перевозит больше.',
+  coal_limited: 'Проверь подачу угля и отсечку на pV-диаграмме.',
+  no_power: 'Проверь питание у генератора и непрерывность цепочки опор.',
 };
 
 /** Подпись статуса решателя. */
@@ -253,6 +262,8 @@ export function buildParams(container, tile, state, x, y) {
     };
     if (pd.kind === 'select') {
       const seg = el('div', 'insp-seg');
+      seg.setAttribute('role', 'group');
+      seg.setAttribute('aria-label', pd.label);
       const btns = pd.options.map((o) => {
         const b = el('button', 'insp-seg-btn', String(o));
         b.addEventListener('click', () => { set(o); state.events.push({ type: 'ui_click' }); });
@@ -262,17 +273,23 @@ export function buildParams(container, tile, state, x, y) {
       row.append(seg);
       controls.push(() => {
         const cur = (tile.params || {})[k] ?? pd.default;
-        btns.forEach((b, i) => b.classList.toggle('on', pd.options[i] === cur));
+        btns.forEach((b, i) => {
+          const active = pd.options[i] === cur;
+          b.classList.toggle('on', active);
+          if (b.getAttribute('aria-pressed') !== String(active)) b.setAttribute('aria-pressed', String(active));
+        });
         val.textContent = pd.unit ? `${cur} ${pd.unit}` : '';
       });
     } else {
       const input = el('input', 'insp-range');
       input.type = 'range';
+      input.setAttribute('aria-label', pd.label);
       input.min = pd.min; input.max = pd.max; input.step = pd.step;
       input.value = params[k];
       let dragging = false;
       input.addEventListener('pointerdown', () => { dragging = true; });
       input.addEventListener('pointerup', () => { dragging = false; });
+      input.addEventListener('pointercancel', () => { dragging = false; });
       input.addEventListener('input', () => set(Number(input.value)));
       row.append(input);
       if (pd.kind === 'angle') row.append(el('div', 'insp-hint', 'или тяни стрелку силы над воротом'));
@@ -311,7 +328,17 @@ function build(state, x, y, tile) {
   root.append(ws);
 
   els.status = el('div', 'insp-status');
-  root.append(els.status);
+  els.suggestion = el('p', 'jam-diagnosis');
+  root.append(els.status, els.suggestion);
+  if (!tile.locked) {
+    const tools = el('div', 'jam-tile-tools');
+    const turn = el('button', 'lab-btn', 'Повернуть деталь');
+    const del = el('button', 'lab-btn', 'Удалить деталь');
+    turn.addEventListener('click', () => rotate(state, x, y));
+    del.addEventListener('click', () => remove(state, x, y));
+    tools.append(turn, del);
+    root.append(tools);
+  }
 
   els.controls = [];
   if (!tile.locked && Object.keys(def.params || {}).length) {
@@ -382,6 +409,8 @@ function refreshNumbers(state, x, y) {
   const dot = el('span', 'insp-dot');
   dot.style.background = STATUS_COLOR[st] || (st ? 'var(--warn)' : 'var(--muted)');
   els.status.append(dot, el('span', null, statusText(st)));
+  const suggestion = STATUS_ACTION[st] || '';
+  if (els.suggestion.textContent !== suggestion) els.suggestion.textContent = suggestion;
   const { main, more } = splitRows(rowsFor(tile, res, state), dynamicRows(res), loadRows(res && res.load), res && res.load);
   fillTable(els.table, main);
   fillTable(els.moreTable, more);

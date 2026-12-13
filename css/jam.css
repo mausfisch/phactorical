@@ -68,3 +68,79 @@
   .lab-content h2 { margin-top: 9px; }
   .lab-readings { margin: 9px 0; }
 }
+
+/* Подсказки кампании и объяснения допущений. */
+.jam-hints { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--sep); }
+.jam-hints summary, .jam-model summary { cursor: pointer; color: #baadff; font-weight: 650; }
+.jam-hints ol { margin: 8px 0; padding-left: 19px; }
+.jam-hints li + li { margin-top: 6px; }
+.jam-hint-actions, .jam-tile-tools, .jam-palette-tools { display: flex; flex-wrap: wrap; gap: 5px; }
+.jam-hint-actions .lab-btn { min-height: 32px; padding: 5px 8px; }
+.jam-hint-legend, .jam-hint-message, .jam-diagnosis { margin: 7px 0 0; color: var(--muted); line-height: 1.4; }
+.jam-hint-message:empty, .jam-diagnosis:empty { display: none; }
+.jam-model { margin: 8px 0; font-size: 12px; }
+.jam-model p { margin: 5px 0 0; color: var(--muted); line-height: 1.4; }
+.jam-tile-tools, .jam-palette-tools { display: none; }
+#menu { overflow: auto; }
+.menu-wrap { position: relative; padding-bottom: 24px; }
+.menu-settings { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; margin-top: 24px; }
+.menu-settings .menu-vol { margin-top: 0; width: min(280px, 100%); min-width: 0; }
+.menu-settings .menu-vol input { min-width: 0; }
+.menu-settings .lab-btn[aria-pressed='true'] { background: #a9eee3; color: #12201f; }
+#palette { max-width: calc(100% - 24px); }
+#palette .pal-row { min-width: 0; overflow-x: auto; padding: 6px 2px; }
+#palette .pal-btn { flex: 0 0 auto; }
+#palette .pal-groups, #palette .pal-seg { min-width: 0; }
+#palette .pal-seg { overflow-x: auto; }
+#palette .pal-search { min-width: 0; }
+#game { touch-action: none; }
+.pv-canvas { max-width: 100%; height: auto !important; aspect-ratio: 288 / 210; }
+.modal-actions { flex-wrap: wrap; }
+.modal-formula { flex-wrap: wrap; }
+.modal-formula-html { white-space: normal; overflow-wrap: anywhere; }
+
+@media (max-width: 1000px) {
+  #goals { width: 255px !important; }
+  #inspector { width: min(292px, 43vw); }
+  .goal-body { grid-template-columns: 58px 1fr; gap: 10px; }
+  .goal-ring { width: 58px; height: 58px; }
+  .goal-value { font-size: 23px !important; }
+}
+@media (max-width: 760px) {
+  #hud { max-width: calc(100% - 10px); }
+  #hud .hud-group { gap: 0; padding-inline: 2px; }
+  #hud .hud-group + .hud-group { margin-left: 1px; padding-left: 3px; }
+  #hud .hud-btn, #hud .hud-seg .hud-btn { min-width: 28px; padding-inline: 6px; }
+  #hud .hud-toggles .hud-btn.on::before { display: none; }
+  .jam-tile-tools, .jam-palette-tools { display: flex; margin-top: 5px; }
+  .jam-tile-tools .lab-btn, .jam-palette-tools .lab-btn { min-height: 30px; padding: 4px 8px; font-size: 12px; }
+  #palette .pal-groups { padding: 1px 2px 3px; }
+  #palette .pal-search { width: min(96px, 22vw); }
+  #palette .pal-row .pal-btn { width: 64px !important; }
+  #palette .pal-btn canvas { width: 44px !important; height: 44px !important; }
+  #lab { max-height: min(55dvh, calc(100dvh - 66px)); }
+  .lab-active #game { translate: 0 -10dvh; }
+  .rk-panel { bottom: 8px; max-height: 55dvh; }
+}
+@media (max-width: 580px) {
+  .menu-title { font-size: clamp(33px, 10vw, 56px) !important; }
+  .menu-wrap { top: 7vh; }
+  .menu-settings { gap: 8px; }
+  #goals {
+    top: 60px !important; left: 8px !important; width: min(296px, calc(100vw - 16px)) !important;
+    max-height: 40dvh; overflow-y: auto; padding: 9px 12px !important; border-radius: 16px !important;
+  }
+  .goal-body { grid-template-columns: 42px 1fr; }
+  .goal-ring { width: 42px; height: 42px; }
+  .goal-pct { font-size: 11px; }
+  .goal-ruler { display: none; }
+  .goal-value { font-size: 20px !important; }
+  #inspector {
+    top: auto; bottom: 151px; right: 8px; width: min(295px, calc(100vw - 16px));
+    max-height: 39dvh; padding: 10px;
+  }
+  #toasts { left: 8px; width: min(250px, calc(100vw - 16px)); }
+  .toast { min-width: 0; }
+  .ws-sheet { height: 47%; padding: 12px; }
+  .ws-title { font-size: 20px; }
+}

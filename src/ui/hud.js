@@ -38,6 +38,7 @@ export function initHud(state) {
     b.className = 'hud-btn';
     b.innerHTML = label;
     b.dataset.tip = title; // подсказка tooltip.js (клавиша в [ ] уходит в kbd)
+    b.setAttribute('aria-label', title.split(' [')[0]);
     b.addEventListener('click', () => {
       onClick();
       state.events.push({ type: 'ui_click' });
@@ -63,6 +64,7 @@ export function initHud(state) {
 export function updateHud(state) {
   if (!btns) return;
   setIcon(btns.pause, state.paused ? 'play' : 'pause');
+  btns.pause.setAttribute('aria-label', state.paused ? 'Продолжить' : 'Пауза');
   btns.x1.classList.toggle('on', state.speed === 1);
   btns.x2.classList.toggle('on', state.speed === 2);
   btns.x4.classList.toggle('on', state.speed === 4);

@@ -8,6 +8,7 @@ let root = null;
 let builtFor = null;
 let builtTheme = 0;
 let buttons = [];
+let actionButtons = [];
 
 // Стиль палитры (TZ-A10): док Apple — материал, крупные зоны нажатия (Фиттс), выбранное — подложка tint.
 // Цветные черты категорий убраны: это шум; номер клавиши — в подсказке.
@@ -175,6 +176,21 @@ function build(state) {
     buttons.push({ type, btn, category: COMPONENTS[type].category });
   });
   root.append(row);
+  const tools = document.createElement('div');
+  tools.className = 'jam-palette-tools';
+  actionButtons = [
+    ['Повернуть инструмент', () => { state.tool.rot = (state.tool.rot + 1) % 4; }],
+    ['Снять инструмент', () => { state.tool = null; }],
+  ].map(([label, action]) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'lab-btn';
+    btn.textContent = label;
+    btn.addEventListener('click', () => { if (state.tool) action(); });
+    tools.append(btn);
+    return btn;
+  });
+  root.append(tools);
 }
 
 export function updatePalette(state) {
@@ -192,4 +208,5 @@ export function updatePalette(state) {
     const on = b.type === active;
     b.btn.classList.toggle('active', on);
   }
+  for (const button of actionButtons) button.disabled = !active;
 }

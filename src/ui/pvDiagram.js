@@ -217,7 +217,14 @@ export const steamPanel = {
     const car = bar('carnot');
     const coal = document.createElement('div');
     coal.className = 'pv-coal';
-    wrap.append(title, canvas, eta.row, car.row, coal);
+    const model = document.createElement('details');
+    model.className = 'jam-model';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Что считает модель';
+    const text = document.createElement('p');
+    text.textContent = 'Давление показано в абсолютных барах. После отсечки пар расширяется по приближению pV = const. Предел Карно — верхняя граница КПД для заданных температур.';
+    model.append(summary, text);
+    wrap.append(title, canvas, eta.row, car.row, coal, model);
     el.append(wrap);
 
     const colors = {

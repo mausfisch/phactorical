@@ -1,5 +1,6 @@
 // Панель цели главы (TZ-A2). Владелец — TZ-A2.
 import { fmt, fmtPerMin } from '../fmt.js';
+import { appendCampaignHelp } from './campaignHelp.js';
 
 /** Строки текущего значения, цели и таймера удержания. */
 export function formatGoal(g) {
@@ -73,6 +74,7 @@ function build(state) {
   // совместимость: старая полоса остаётся невидимой (тесты и другие модули её не трогают)
   const fill = mk('div', 'goal-fill');
   root.append(body, ruler, held);
+  appendCampaignHelp(root, state);
   els = { fill, ring, pct, runner, nums, value, unit, target, held, prev: {} };
   builtFor = lv;
 }
