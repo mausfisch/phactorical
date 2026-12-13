@@ -152,7 +152,7 @@ export const FORMULAS = [
       const name = { shaft: 'ETA_SHAFT', bevel: 'ETA_BEVEL', tee: 'ETA_TEE' }[ctx.tile.type];
       const eta = ctx.C[name];
       need(eta);
-      return `этот тайл: η = ${fmt(eta)}; 10 таких подряд: ${fmt(eta ** 10)}`;
+      return `у этой детали η = ${fmt(eta)}, у десяти подряд ${fmt(eta ** 10)}`;
     },
   }),
   def({

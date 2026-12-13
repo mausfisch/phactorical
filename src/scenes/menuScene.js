@@ -2,6 +2,7 @@
 // Фон — шестерни в зацеплении (скорости по z₁/z₂), планета с орбитой и линии тока потенциального
 // обтекания вокруг них (TZ-A11, постер PHASE): меню тоже «по физике».
 import { streamSegments, gearOutline } from '../render/menuArt.js';
+import * as post from '../render/post.js';
 import { setScene } from './sceneManager.js';
 import { LEVELS } from '../levels/levels.js';
 import { loadProgress, saveProgress, isUnlocked, levelOrder } from '../save.js';
@@ -425,5 +426,7 @@ export function draw(ctx, state) {
     ctx.fillStyle = 'rgba(169,155,255,0.75)';
     ctx.fillText(String(i + 1).padStart(2, '0'), x, y0 - 26);
   });
+  // шейдер света: свечение ступиц и спутника, виньетка (зерно — после, чтобы не размывалось)
+  if (opart) post.apply(ctx, { strength: 0.35, threshold: 0.82, vignette: 0.32, ca: 0.003 });
   if (th.grain) paintGrain(ctx, W, H, th.grain * 0.6);
 }

@@ -115,7 +115,7 @@ export const COMPONENTS = {
     placeOn: ['ground', 'ore'], height: 0.35, placeable: true,
     mech: { ports: { F: 1, B: 1 }, eta: 'ETA_SHAFT' }, items: null,
     params: {},
-    desc: 'Передаёт вращение по прямой. Каждый тайл теряет 1 %.',
+    desc: 'Передаёт вращение по прямой. Каждая клетка вала теряет 1 %.',
   },
   gearbox: {
     id: 'gearbox', name: 'Редуктор', category: 'transmission', chapter: 2,
