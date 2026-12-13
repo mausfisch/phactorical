@@ -6,6 +6,7 @@ import { initInspector, updateInspector } from './inspector.js';
 import { initToasts, updateToasts } from './toasts.js';
 import { initEvents, updateEvents } from './events.js';
 import { initMascot, updateMascot } from './mascot.js';
+import { closeDialog, dialogNext } from './tutorial.js';
 import { initKeysHelp, updateKeysHelp } from './keysHelp.js';
 import { initSettings, updateSettings, openSettings } from './settings.js';
 import { initOverlay } from '../render/overlay.js';
@@ -27,6 +28,10 @@ const SIDE = ['blueprints', 'stats'];
  */
 export function escapeChain(state) {
   const ui = state.ui || (state.ui = {});
+  if (ui.dialog) {
+    closeDialog(state);
+    return 'close_dialog';
+  }
   if (ui.keysOpen) {
     ui.keysOpen = false;
     return 'close_keys';

@@ -3,6 +3,7 @@
 // встроенный обработчик установки — priority 0 (A2 ставит свои выше).
 import { escapeChain } from '../ui/ui.js';
 import { toggleKeysHelp } from '../ui/keysHelp.js';
+import { dialogNext } from '../ui/tutorial.js';
 import { toGrid } from '../render/iso.js';
 import { togglePerf } from '../ui/perfOverlay.js';
 import { panBy, zoomAt, clampCamera, fitCamera, rubberClamp, stepCamera } from '../render/camera.js';
@@ -201,6 +202,13 @@ function dispatch(kind, ev) {
 function onKeyDown(ev) {
   // мастерская (TZ-A13): пока открыта, игра клавиш не слышит; Esc и E закрывают
   const S = stateRef;
+  // диалог Кассандры (TZ-A22): Пробел и Enter листают, Esc закрывает; игра клавиш не слышит
+  if (S && S.ui && S.ui.dialog) {
+    if (ev.code === 'Escape') escapeChain(S);
+    else if (ev.code === 'Space' || ev.code === 'Enter') dialogNext(S);
+    ev.preventDefault();
+    return;
+  }
   if (S && S.ui && S.ui.workshop) {
     if (ev.code === 'Escape' || ev.code === 'KeyE') closeWorkshop(S);
     return;

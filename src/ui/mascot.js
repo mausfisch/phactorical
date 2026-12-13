@@ -1,153 +1,130 @@
-// Наставница в левом нижнем углу (TZ-A22). Портрет — рисунок человека (src/assets/mascot/<эмоция>.png,
-// лента кадров 96×96: обычный, моргнула, рот открыт ×2) или векторный плейсхолдер, пока рисунка нет.
-// Реплика печатается быстро, щелчок дописывает или листает. Выключается в настройках (подсказки обучения).
-import { mascotLine, pickReaction, advance, mascotState } from './tutorial.js';
+// Кассандра (TZ-A22, правки человека 13.12): андроид в три четверти, одна спокойная эмоция.
+// Не сидит в углу и не выскакивает сама. В верхней панели — её кнопка; когда есть что сказать, на ней красный «!».
+// Щелчок — она выскальзывает слева, за ней полутоновое затемнение, снизу диалоговое окно; игра на паузе.
+// Рисунок человека: src/assets/mascot/cassandra.png — лента из 3 кадров (глаза открыты, моргнула, рот открыт).
+import { syncSteps, pickReaction, unread, openDialog, closeDialog, dialogNext, mascotState } from './tutorial.js';
 import { MASCOT } from '../levels/dialogues.js';
 import { icon } from './icons.js';
 import { focusCell } from '../render/camera.js';
 import { READY } from '../assets/mascot/index.js';
 
-const CPS = 40; // знаков в секунду
-const FACES = ['neutral', 'happy', 'think', 'surprised', 'worried', 'proud'];
+const CPS = 45; // знаков в секунду
 
-// ── плейсхолдер: голова, чёлка, хвостики; глаза и рот — по эмоции ──
-const EYES = {
-  neutral: '<ellipse cx="38" cy="50" rx="3.2" ry="4.6"/><ellipse cx="58" cy="50" rx="3.2" ry="4.6"/>',
-  happy: '<path d="M34 51q4-6 8 0M54 51q4-6 8 0" fill="none" stroke="#14121c" stroke-width="2.6" stroke-linecap="round"/>',
-  think: '<ellipse cx="40" cy="49" rx="3" ry="4.4"/><ellipse cx="60" cy="49" rx="3" ry="4.4"/><path d="M33 41l9-2M54 39l9 1" stroke="#5b4a8a" stroke-width="2" stroke-linecap="round"/>',
-  surprised: '<circle cx="38" cy="50" r="5"/><circle cx="58" cy="50" r="5"/><circle cx="39.5" cy="48.5" r="1.6" fill="#fff"/><circle cx="59.5" cy="48.5" r="1.6" fill="#fff"/>',
-  worried: '<ellipse cx="38" cy="51" rx="3" ry="4.2"/><ellipse cx="58" cy="51" rx="3" ry="4.2"/><path d="M33 42l9 3M63 42l-9 3" stroke="#5b4a8a" stroke-width="2" stroke-linecap="round"/>',
-  proud: '<path d="M34 50q4 4 8 0M54 50q4 4 8 0" fill="none" stroke="#14121c" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="33" cy="58" rx="4" ry="2" fill="#ff9aa8" opacity=".7"/><ellipse cx="63" cy="58" rx="4" ry="2" fill="#ff9aa8" opacity=".7"/>',
-};
-const MOUTH = {
-  neutral: ['<path d="M45 62h6" stroke="#14121c" stroke-width="2" stroke-linecap="round"/>', '<ellipse cx="48" cy="62.5" rx="3" ry="2.6" fill="#7a2f45"/>'],
-  happy: ['<path d="M43 60q5 5 10 0" fill="none" stroke="#14121c" stroke-width="2" stroke-linecap="round"/>', '<path d="M43 60q5 7 10 0z" fill="#7a2f45"/>'],
-  think: ['<path d="M47 63h6" stroke="#14121c" stroke-width="2" stroke-linecap="round"/>', '<ellipse cx="50" cy="63" rx="2.4" ry="2" fill="#7a2f45"/>'],
-  surprised: ['<ellipse cx="48" cy="63" rx="2.6" ry="3.2" fill="#7a2f45"/>', '<ellipse cx="48" cy="63" rx="3.4" ry="4" fill="#7a2f45"/>'],
-  worried: ['<path d="M44 63q4-3 8 0" fill="none" stroke="#14121c" stroke-width="2" stroke-linecap="round"/>', '<ellipse cx="48" cy="63" rx="3" ry="2.4" fill="#7a2f45"/>'],
-  proud: ['<path d="M42 59q6 7 12 0" fill="none" stroke="#14121c" stroke-width="2" stroke-linecap="round"/>', '<path d="M42 59q6 9 12 0z" fill="#7a2f45"/>'],
-};
-
-/** SVG плейсхолдера наставницы (96×96). talk — рот открыт. */
-export function placeholderSvg(face = 'neutral', talk = false) {
-  const f = EYES[face] ? face : 'neutral';
-  return `<svg viewBox="0 0 96 96" width="96" height="96" aria-hidden="true">
-<path d="M14 40q-8 22 2 44l10-6q-6-18 0-36z" fill="#7d6bd9"/><path d="M82 40q8 22-2 44l-10-6q6-18 0-36z" fill="#7d6bd9"/>
-<path d="M22 96q2-20 26-22q24 2 26 22z" fill="#2a2440"/><path d="M38 76l10 9l10-9" fill="none" stroke="#6ee7d8" stroke-width="3"/>
-<rect x="42" y="66" width="12" height="10" fill="#f3d6c8"/>
-<ellipse cx="48" cy="50" rx="24" ry="25" fill="#f3d6c8"/>
-<path d="M22 50q-2-30 26-31q28 1 26 31q-4-12-10-16q-2 8-10 9q4-6 2-10q-6 9-18 10q6-5 6-10q-8 6-12 17z" fill="#9d8cff"/>
-<circle cx="25" cy="30" r="5" fill="#ff7a86"/><circle cx="71" cy="30" r="5" fill="#6ee7d8"/>
-<g fill="#14121c">${EYES[f]}</g>${MOUTH[f][talk ? 1 : 0]}
+/** Плейсхолдер: девушка-андроид в три четверти, смотрит вправо. frame: 0 — глаза открыты, 1 — моргнула, 2 — рот открыт. */
+export function placeholderSvg(frame = 0) {
+  const eyes = frame === 1
+    ? '<path d="M118 112q7 3 14 0" stroke="#2a2440" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M145 110q5 2 9 0" stroke="#2a2440" stroke-width="2" fill="none" stroke-linecap="round"/>'
+    : '<ellipse cx="125" cy="111" rx="7" ry="8.5" fill="#1a1626"/><ellipse cx="126" cy="111" rx="4.6" ry="6" fill="#6ee7d8"/><circle cx="127.5" cy="108.5" r="1.8" fill="#fff"/>'
+      + '<ellipse cx="149" cy="110" rx="4.6" ry="7.6" fill="#1a1626"/><ellipse cx="150" cy="110" rx="3" ry="5.2" fill="#6ee7d8"/><circle cx="151" cy="108" r="1.3" fill="#fff"/>';
+  const mouth = frame === 2
+    ? '<path d="M134 138q6 6 12 0q-6 2-12 0z" fill="#7a3550"/>'
+    : '<path d="M134 138q6 2 11 0" stroke="#a05068" stroke-width="2" fill="none" stroke-linecap="round"/>';
+  return `<svg viewBox="0 0 192 256" aria-hidden="true">
+<defs><linearGradient id="cs-suit" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2c2545"/><stop offset="1" stop-color="#16121f"/></linearGradient>
+<linearGradient id="cs-hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9d2ff"/><stop offset="1" stop-color="#8f84d6"/></linearGradient></defs>
+<path d="M30 256q4-58 50-74l22-8h34l26 12q34 16 34 70z" fill="url(#cs-suit)"/>
+<path d="M82 184l28 30l30-34" fill="none" stroke="#9d8cff" stroke-width="2.5"/><path d="M110 214v42" stroke="#9d8cff" stroke-width="1.5" opacity=".6"/>
+<path d="M56 214q20-10 40-6M150 196q16 8 22 26" stroke="#6ee7d8" stroke-width="2" fill="none" opacity=".7"/>
+<rect x="104" y="148" width="30" height="34" rx="6" fill="#ddd2dc"/><path d="M104 160h30M104 170h30" stroke="#b7a9bd" stroke-width="1.5"/>
+<path d="M88 176q30-10 62 4v10q-30-10-62 0z" fill="#221c38"/><path d="M90 184q30-8 58 4" stroke="#6ee7d8" stroke-width="2" fill="none"/>
+<path d="M92 104q-4 40 22 50q20 6 38-12q10-14 8-40q-4-34-36-36q-30 0-32 38z" fill="#ece2ea"/>
+<path d="M156 128l8-2" stroke="#b7a9bd" stroke-width="1.2"/><path d="M104 132q-2 10 6 18" stroke="#c9bccb" stroke-width="1.2" fill="none"/>
+<circle cx="100" cy="114" r="11" fill="#2a2440"/><circle cx="100" cy="114" r="7" fill="none" stroke="#6ee7d8" stroke-width="2.2"/><circle cx="100" cy="114" r="2.4" fill="#6ee7d8"/>
+${eyes}<path d="M116 98q9-4 17 0M143 97q6-2 11 1" stroke="#7d72bf" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+<path d="M139 116q3 10-2 14" stroke="#cdb9c8" stroke-width="1.5" fill="none"/>${mouth}
+<path d="M88 112q-8-50 34-58q40-6 50 30q4 18-2 34q-4-24-14-30q-8 12-30 14q14-8 16-18q-20 18-44 14q8-4 10-10q-14 10-20 24z" fill="url(#cs-hair)"/>
+<path d="M88 112q-6 30 4 50l8-4q-8-20-4-44z" fill="#9b90dd"/>
+<rect x="136" y="64" width="22" height="5" rx="2.5" fill="#ff7a86" transform="rotate(14 147 66)"/>
 </svg>`;
 }
 
-// ── рисунок человека: есть ли PNG для эмоции ──
-const sprite = {};
-function loadSprite(face) {
-  if (sprite[face] !== undefined || typeof Image === 'undefined') return;
-  if (!READY.includes(face)) return; // нет рисунка — без лишнего запроса и ошибки 404
-  sprite[face] = null;
-  const img = new Image();
-  img.onload = () => { sprite[face] = { src: img.src, frames: Math.max(1, Math.round(img.width / img.height)) }; };
-  img.src = `src/assets/mascot/${face}.png`;
-}
-
+let btn = null;
 let root = null;
 let els = null;
-let shown = { key: '', len: 0, t0: 0 };
+let shown = '';
+let lastT = 0;
+
+function sprite() {
+  return READY.includes('cassandra') ? 'src/assets/mascot/cassandra.png' : null;
+}
 
 export function initMascot(state) {
   if (typeof document === 'undefined') return;
-  FACES.forEach(loadSprite);
-  root = document.createElement('div');
-  root.id = 'mascot';
-  const portrait = document.createElement('button');
-  portrait.className = 'ms-portrait';
-  portrait.dataset.tip = MASCOT.name;
-  const bubble = document.createElement('div');
-  bubble.className = 'ms-bubble';
-  const name = document.createElement('div');
-  name.className = 'ms-name';
-  name.textContent = MASCOT.name;
-  const text = document.createElement('div');
-  text.className = 'ms-text';
-  const foot = document.createElement('div');
-  foot.className = 'ms-foot';
-  const dots = document.createElement('span');
-  dots.className = 'ms-dots';
-  const show = document.createElement('button');
-  show.className = 'ms-btn';
-  show.innerHTML = icon('expand', 14);
-  show.dataset.tip = 'Показать где';
-  const hide = document.createElement('button');
-  hide.className = 'ms-btn';
-  hide.innerHTML = icon('chevron-down', 14);
-  hide.dataset.tip = 'Свернуть';
-  foot.append(dots, show, hide);
-  bubble.append(name, text, foot);
-  root.append(portrait, bubble);
-  document.getElementById('ui').append(root);
+  // кнопка в верхней панели: маленький портрет и красный «!», когда есть что сказать
+  const sys = document.querySelector('#hud .hud-sys');
+  btn = document.createElement('button');
+  btn.className = 'hud-btn cs-call';
+  btn.dataset.tip = MASCOT.name;
+  btn.innerHTML = `<span class="cs-face">${placeholderSvg(0)}</span><b class="cs-bang">!</b>`;
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (state.ui.dialog) closeDialog(state);
+    else openDialog(state);
+    state.events.push({ type: 'ui_click' });
+  });
+  if (sys) sys.prepend(btn);
 
-  bubble.addEventListener('click', (e) => {
-    if (e.target.closest('.ms-btn')) return;
-    const full = els.line ? els.line.say.length : 0;
-    if (shown.len < full) shown.len = full; // дописать сразу
-    else advance(state);
+  root = document.createElement('div');
+  root.id = 'cassandra';
+  root.innerHTML = `<div class="cs-shade"></div><div class="cs-portrait"></div>
+<div class="cs-box"><div class="cs-name">${MASCOT.name}</div><div class="cs-text"></div>
+<div class="cs-foot"><span class="cs-step"></span><button class="cs-ib cs-show" data-tip="Показать где">${icon('expand', 15)}</button>
+<button class="cs-ib cs-close" data-tip="Закрыть [Esc]">${icon('x', 15)}</button><span class="cs-more">${icon('chevron-down', 18)}</span></div></div>`;
+  document.getElementById('ui').append(root);
+  root.addEventListener('click', (e) => {
+    if (e.target.closest('.cs-close')) closeDialog(state);
+    else if (e.target.closest('.cs-show')) {
+      const l = state.ui.dialog && state.ui.dialog.lines[state.ui.dialog.i];
+      if (l && l.focus) focusCell(state.camera, l.focus[0], l.focus[1]);
+      closeDialog(state);
+    } else dialogNext(state);
     state.events.push({ type: 'ui_click' });
   });
-  show.addEventListener('click', () => {
-    const f = els.line && els.line.focus;
-    if (f) focusCell(state.camera, f[0], f[1]);
-  });
-  hide.addEventListener('click', () => { mascotState(state).hidden = true; });
-  portrait.addEventListener('click', () => {
-    const m = mascotState(state);
-    m.hidden = !m.hidden;
-    state.events.push({ type: 'ui_click' });
-  });
-  els = { portrait, bubble, text, dots, show, line: null, face: '', talk: null };
+  els = { portrait: root.querySelector('.cs-portrait'), text: root.querySelector('.cs-text'), step: root.querySelector('.cs-step'), show: root.querySelector('.cs-show'), more: root.querySelector('.cs-more') };
 }
 
-function setPortrait(face, talk, blink) {
-  const sp = sprite[face] || sprite.neutral;
-  const key = `${face}:${talk}:${blink}:${sp ? 1 : 0}`;
-  if (els.face === key) return;
-  els.face = key;
-  if (sp) {
-    // кадры: 0 — обычный, 1 — моргнула, 2–3 — речь
-    const frame = talk && sp.frames >= 4 ? 2 + (Math.floor(performance.now() / 120) % 2) : blink && sp.frames >= 2 ? 1 : 0;
-    els.portrait.innerHTML = `<span class="ms-sprite" style="background-image:url(${sp.src});background-size:${sp.frames * 100}% 100%;background-position:${sp.frames > 1 ? (frame / (sp.frames - 1)) * 100 : 0}% 0"></span>`;
-  } else els.portrait.innerHTML = placeholderSvg(face, talk);
+let portraitKey = '';
+function setPortrait(frame) {
+  const src = sprite();
+  const key = `${src ? 's' : 'p'}${frame}`;
+  if (key === portraitKey) return;
+  portraitKey = key;
+  els.portrait.innerHTML = src
+    ? `<span class="cs-sprite" style="background-image:url(${src});background-position:${frame * 50}% 0"></span>`
+    : placeholderSvg(frame);
 }
 
 export function updateMascot(state, visible) {
-  if (!root) return;
-  const t = performance.now() / 1000;
-  if (visible) pickReaction(state, state.events, t);
-  const line = visible ? mascotLine(state, t) : null;
-  root.style.display = line ? '' : 'none';
-  if (!line) return;
-  const m = mascotState(state);
-  const quiet = line.kind === 'done' || !line.say;
-  root.classList.toggle('min', m.hidden || quiet);
-  const key = `${line.kind}:${line.say}`;
-  if (key !== shown.key) {
-    shown = { key, len: 0, t0: t };
-    if (m.hidden && line.kind === 'react') m.hidden = false; // реакция разворачивает
-    root.classList.remove('new');
-    void root.offsetWidth;
-    root.classList.add('new');
+  if (!btn) return;
+  const now = performance.now() / 1000;
+  const dt = lastT ? Math.min(0.1, now - lastT) : 0;
+  lastT = now;
+  const on = visible && !!state.level && !(state.settings && state.settings.hints === false);
+  btn.style.display = on ? '' : 'none';
+  if (on) {
+    mascotState(state);
+    syncSteps(state);
+    pickReaction(state, state.events, now);
   }
-  els.line = line;
-  const full = line.say || '';
-  shown.len = Math.max(shown.len, Math.min(full.length, Math.floor((t - shown.t0) * CPS)));
-  const txt = full.slice(0, shown.len);
-  if (els.text.textContent !== txt) els.text.textContent = txt;
-  const talking = shown.len < full.length && !m.hidden;
-  const blink = (t % 4.2) < 0.12;
-  setPortrait(line.face || 'neutral', talking && Math.floor(t * 8) % 2 === 0, blink);
-  const dots = line.total ? `${line.step} / ${line.total}` : '';
-  if (els.dots.textContent !== dots) els.dots.textContent = dots;
+  btn.classList.toggle('unread', on && unread(state) > 0);
+  const d = on ? state.ui.dialog : null;
+  root.classList.toggle('open', !!d);
+  if (!d) {
+    shown = '';
+    return;
+  }
+  const line = d.lines[d.i];
+  if (!line) return;
+  d.typed = Math.min(line.say.length, d.typed + dt * CPS);
+  const txt = line.say.slice(0, Math.floor(d.typed));
+  if (txt !== shown) {
+    shown = txt;
+    els.text.textContent = txt;
+  }
+  const talking = d.typed < line.say.length;
+  const frame = talking && Math.floor(now * 9) % 2 === 0 ? 2 : now % 4.3 < 0.13 ? 1 : 0;
+  setPortrait(frame);
+  els.step.textContent = line.total ? `${line.step} / ${line.total}` : '';
   els.show.style.display = line.focus ? '' : 'none';
+  els.more.style.visibility = talking ? 'hidden' : 'visible';
 }

@@ -1,10 +1,10 @@
-// TZ-A22: наставница — шаги глав, реакции, выключение.
+// TZ-A22: Кассандра — шаги глав, очередь реплик, диалог по щелчку, выключение.
 import { test, eq, ok } from './lib.js';
 import { createState } from '../src/state.js';
 import { loadLevel, applyTiles, getLevel } from '../src/levels/levels.js';
 import { TUTORIAL } from '../src/levels/tutorialSteps.js';
 import { INTRO, REACTIONS } from '../src/levels/dialogues.js';
-import { currentStep, pickReaction, mascotLine, advance } from '../src/ui/tutorial.js';
+import { currentStep, pickReaction, syncSteps, unread, openDialog, dialogNext, closeDialog } from '../src/ui/tutorial.js';
 import * as sim from '../src/sim/sim.js';
 import * as progression from '../src/levels/progression.js';
 
@@ -43,23 +43,49 @@ test('A22: реплики — целые предложения, не длинн
   }
 });
 
-test('A22: реакция «встал» — один раз за главу и не чаще раза в 20 с', () => {
+test('A22: сама не появляется — новое копится, «!» показывает число', () => {
+  const s = createState();
+  loadLevel(s, 'ch1');
+  eq(unread(s), 2, 'вступление');
+  syncSteps(s);
+  eq(unread(s), 3, '+ первый шаг');
+  syncSteps(s);
+  eq(unread(s), 3, 'тот же шаг дважды не встаёт');
+  eq(s.ui.dialog, undefined);
+});
+
+test('A22: реакция «встал» — раз за главу, не чаще раза в 20 с', () => {
   const s = createState();
   loadLevel(s, 'ch1');
   ok(pickReaction(s, [{ type: 'stalled' }], 0));
   eq(pickReaction(s, [{ type: 'stalled' }], 30), null);
-  eq(pickReaction(s, [{ type: 'formula_unlocked' }], 5), null, 'перерыв 20 с');
+  eq(pickReaction(s, [{ type: 'formula_unlocked' }], 5), null);
   ok(pickReaction(s, [{ type: 'formula_unlocked' }], 25));
 });
 
-test('A22: вступление → шаг; подсказки выключены — молчит', () => {
+test('A22: диалог — пауза, дописать, листать, закрыть и вернуть скорость', () => {
   const s = createState();
   loadLevel(s, 'ch1');
-  eq(mascotLine(s, 0).kind, 'intro');
-  advance(s);
-  const l = mascotLine(s, 0);
-  eq([l.kind, l.step, l.total], ['step', 1, 5]);
+  openDialog(s);
+  ok(s.paused && s.ui.dialog.lines.length === 2);
+  eq(unread(s), 0);
+  dialogNext(s); // дописать первую
+  eq(s.ui.dialog.typed, s.ui.dialog.lines[0].say.length);
+  dialogNext(s); // вторая
+  eq(s.ui.dialog.i, 1);
+  dialogNext(s);
+  dialogNext(s); // закрыть
+  eq(s.ui.dialog, null);
+  eq(s.paused, false);
+  openDialog(s); // пусто — текущий шаг по запросу
+  eq(s.ui.dialog.lines[0].kind, 'step');
+  closeDialog(s);
+});
+
+test('A22: подсказки выключены — ничего не копится', () => {
+  const s = createState();
+  loadLevel(s, 'ch1');
   s.settings.hints = false;
-  eq(mascotLine(s, 0), null);
+  eq(unread(s), 0);
   eq(pickReaction(s, [{ type: 'stalled' }], 100), null);
 });
