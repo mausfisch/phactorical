@@ -5,6 +5,7 @@ import { initGoals, updateGoals } from './goals.js';
 import { initInspector, updateInspector } from './inspector.js';
 import { initToasts, updateToasts } from './toasts.js';
 import { initEvents, updateEvents } from './events.js';
+import { initMascot, updateMascot } from './mascot.js';
 import { initSettings, updateSettings, openSettings } from './settings.js';
 import { initOverlay } from '../render/overlay.js';
 import { initPvDiagram } from './pvDiagram.js';
@@ -75,6 +76,7 @@ export function initUI(state) {
   initInspector(state);
   initToasts(state);
   initEvents(state, (x, y) => focusCell(state.camera, x, y));
+  initMascot(state);
   initOverlay(state);
   initPvDiagram();
   initTooltips();
@@ -100,10 +102,12 @@ export function update(state) {
     if (workshopOpen(state)) closeWorkshop(state);
     state.ui.menuOpen = false;
     updateEvents(state, false);
+    updateMascot(state, false);
     updateBlueprints(state);
     updateStats(state, 0);
     return;
   }
+  updateMascot(state, !state.ui.workshop); // до ленты: реакции на события этого кадра
   updateToasts(state); // переводит события кадра в ленту
   updateHud(state);
   updateGoals(state);

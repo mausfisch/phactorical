@@ -23,7 +23,7 @@ const tppRuns = (s) => ((s.sim && s.sim.tpp) || []).some((t) => (t.Pe || 0) > 0)
 export const TUTORIAL = {
   ch1: [
     { id: 'crank', face: 'happy', say: 'Начнём с ворота. Поставь его на землю: сегодня двигатель — это ты.', done: (s) => hasTile(s, 'crank') },
-    { id: 'hoist', face: 'neutral', say: 'Подъёмник ставь на руду. Это тёмные клетки с крапинками.', done: (s) => hasTile(s, 'hoist') },
+    { id: 'hoist', face: 'neutral', say: 'Подъёмник ставь на руду. Это клетки, усыпанные точками.', done: (s) => hasTile(s, 'hoist') },
     { id: 'shaft', face: 'think', say: 'Теперь соедини их валом. Пока вала нет, сила до подъёмника не дойдёт.', done: (s) => linked(s, 'crank', 'hoist') },
     { id: 'torque', face: 'think', say: 'Если ворот не тянет, выбери его и поиграй плечом и углом. Момент равен F·r·sin α.', done: goalMet },
     { id: 'hold', face: 'proud', say: 'Пошла руда. Теперь продержи поток десять секунд.', done: goalDone },
