@@ -7,6 +7,7 @@ import { COMPONENTS, mechPorts, defaultParams, tileParams } from '../components.
 import { getTile, parseKey } from '../state.js';
 import { steamSource } from './steam.js';
 import { tileInertia, bearingFriction, stepSourced, stepCoast } from './dynamics.js';
+import { upgradedEta } from '../upgrades.js';
 
 const tileAt = (state, k) => {
   const [x, y] = parseKey(k);
@@ -20,7 +21,7 @@ function etaOf(tile) {
   const def = COMPONENTS[tile.type];
   const name = def && def.mech && def.mech.eta;
   // перегретая деталь (T > 90 °C, TZ-B8): смазка теряет свойства, трение ×1,5 — потери растут
-  const eta = name ? C[name] : 1;
+  const eta = name ? upgradedEta(tile, C[name]) : 1; // подшипники качения (TZ-A13)
   return tile.hot ? 1 - (1 - eta) * 1.5 - 0.02 : eta;
 }
 

@@ -8,6 +8,7 @@
  * cp [Дж/(кг·К)], k [Вт/(м·К)], alpha [1/К].
  */
 export const MATERIALS = Object.freeze({
+  alloy_steel: { rho: 7850, E: 210e9, G: 80e9, sigmaY: 785e6, tauY: 455e6, sigmaF: 400e6, cp: 490, k: 40, alpha: 12e-6 }, // сталь 40Х, закалка + отпуск (TZ-A13)
   steel: { rho: 7850, E: 200e9, G: 79e9, sigmaY: 250e6, tauY: 144e6, sigmaF: 160e6, cp: 490, k: 50, alpha: 12e-6 }, // конструкционная сталь (S235)
   cast_iron: { rho: 7200, E: 100e9, G: 40e9, sigmaY: 150e6, tauY: 100e6, sigmaF: 70e6, cp: 460, k: 50, alpha: 11e-6 }, // серый чугун, ± (хрупкий: σ_в на растяжение)
   brass: { rho: 8500, E: 100e9, G: 37e9, sigmaY: 200e6, tauY: 115e6, sigmaF: 100e6, cp: 380, k: 110, alpha: 19e-6 },

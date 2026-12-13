@@ -8,9 +8,11 @@ import { MATERIALS, GEOM } from '../materials.js';
 import { defaultParams, tileParams } from '../components.js';
 import { tileMass } from './dynamics.js';
 import { boilerPressure, BOILER } from './boiler.js';
+import { hasMod, finsFactor } from '../upgrades.js';
 
 const STEEL = MATERIALS.steel;
 const IRON = MATERIALS.cast_iron;
+const ALLOY = MATERIALS.alloy_steel; // улучшение «Сталь 40Х» (TZ-A13)
 const SHAFT_D = GEOM.shaft.parts[0].d;
 const L_TILE = C.TILE_M;
 const GEAR = { m: 0.01, b: 0.1, Y: 0.3 }; // модуль 10 мм, ширина венца 100 мм, коэффициент Льюиса
@@ -72,7 +74,7 @@ function typeConst(type) {
 /** Тепловая масса и теплоотдача детали: C = m·c_p, hA = h·A. */
 function thermalOf(tile, extraM) {
   const c = typeConst(tile.type);
-  return { C: Math.max(1, c.m + extraM) * c.cp, hA: c.hA };
+  return { C: Math.max(1, c.m + extraM) * c.cp, hA: c.hA * finsFactor(tile) };
 }
 
 /** Нагрузка одной детали за шаг (без переходов состояний). */
@@ -80,10 +82,11 @@ function measure(tile, res, net, prevLoad, dt) {
   const out = { u: 0, limit: '', twist: 0, tau: 0, sigma: 0, vib: 0 };
   const M = torqueIn(res, net);
   const w = Math.abs(res.omega || 0);
+  const alloy = hasMod(tile, 'alloy');
   if (SHAFTLIKE.has(tile.type)) {
     out.tau = shaftTau(M, SHAFT_D);
-    out.tauY = STEEL.tauY;
-    out.u = out.tau / STEEL.tauY;
+    out.tauY = alloy ? ALLOY.tauY : STEEL.tauY;
+    out.u = out.tau / out.tauY;
     out.limit = 'tau';
     out.twist = shaftTwist(M, L_TILE, SHAFT_D, STEEL.G) * TWIST_VIS;
   }
@@ -94,8 +97,8 @@ function measure(tile, res, net, prevLoad, dt) {
     const zIn = tile.type === 'gearbox' ? p.z1 : BEVEL_Z;
     const Ft = (2 * Min) / (GEAR.m * zIn); // окружная сила в зацеплении
     out.sigma = lewisStress(Ft, GEAR.b, GEAR.m, GEAR.Y);
-    out.sigmaY = IRON.sigmaY;
-    const u = out.sigma / IRON.sigmaY;
+    out.sigmaY = alloy ? ALLOY.sigmaY : IRON.sigmaY;
+    const u = out.sigma / out.sigmaY;
     if (u > out.u) { out.u = u; out.limit = 'sigma'; }
     out.z = z;
   }

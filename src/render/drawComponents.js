@@ -11,6 +11,7 @@ import { makeFrame, drawPrims } from './painter.js';
 import { modelFor } from './models/index.js';
 import { advanceAnim, animOf, targetStep } from './anim.js';
 import * as scene3d from '../render3d/scene3d.js';
+import { upgradePrims } from './models/upgradeVisuals.js';
 
 export { advanceAnim };
 /** Совместимость с TZ-A1: фазы анимации тайла. */
@@ -117,7 +118,8 @@ export function tileModel(view, tile, x, y, res, t, state) {
     pass: view.pass || 'color', flat: !!view.flat, dim, category: def.category, status, glows: view.glows,
     step, t: a.t || 0, fade: a.fade, load, lod: view.lod || 0, icon: !!view.icon,
   };
-  return { model, params, a, frame, mctx, opts, du, dv, prims: () => model.prims(params, a, mctx) };
+  const extra = tile.params && tile.params.mods ? upgradePrims(tile) : null; // улучшения (TZ-A13)
+  return { model, params, a, frame, mctx, opts, du, dv, prims: () => (extra ? model.prims(params, a, mctx).concat(extra) : model.prims(params, a, mctx)) };
 }
 
 /**
@@ -130,7 +132,7 @@ export function tileModel(view, tile, x, y, res, t, state) {
 export function drawTile(ctx, view, tile, x, y, res, t, state) {
   const m = tileModel(view, tile, x, y, res, t, state);
   if (!m) return;
-  const { model, params, a, frame, mctx, opts, du, dv } = m;
+  const { model, params, a, frame, mctx, opts, du, dv, prims } = m;
   if ((view.pass || 'color') === 'color') statusRing(ctx, view, x, y, opts.status, a.t || 0);
   // кэш спрайтов (TZ-A9): одинаковые в этом кадре детали рисуются один раз
   if (view.sprites && cacheable(tile.type, a, opts, du, dv)) {
@@ -140,12 +142,12 @@ export function drawTile(ctx, view, tile, x, y, res, t, state) {
       const theme = getTheme().id;
       const key = spriteKey(tile.type, pid, a, opts, view.scale, theme, mctx);
       const bkey = `${tile.type}|${pid}|${Math.round((a.angle || 0) * 1000)}`;
-      const draw = (g) => drawPrims(g, view, frame, model.prims(params, a, mctx), opts);
+      const draw = (g) => drawPrims(g, view, frame, prims(), opts);
       const drawAtPhase = (g, ph) => {
         const cam = { x: x + 0.5, y: y + 0.5, zoom: 1 };
         const v1 = { ...view, scale: 1, toScreen: (wx, wy, wz) => isoToScreen(wx, wy, wz, cam, 0, 0) };
         const a1 = { ...a, phase: ph, strike: ph / TAU };
-        drawPrims(g, v1, makeFrame(x, y, a.angle, { scale: 1, lift: 0 }), model.prims(params, a1, mctx), { ...opts, lod: 0 });
+        drawPrims(g, v1, makeFrame(x, y, a.angle, { scale: 1, lift: 0 }), model.prims(params, a1, mctx).concat(upgradePrims(tile)), { ...opts, lod: 0 });
       };
       if (drawCached(ctx, c, key, bkey, view.scale, theme, draw, drawAtPhase)) return;
     } catch (e) {
@@ -154,7 +156,7 @@ export function drawTile(ctx, view, tile, x, y, res, t, state) {
       spriteStats.lastError = String(e);
     }
   }
-  drawPrims(ctx, view, frame, model.prims(params, a, mctx), opts);
+  drawPrims(ctx, view, frame, prims(), opts);
 }
 
 // Подпись параметров по содержимому (а не по объекту): у каждой детали свой объект params,
