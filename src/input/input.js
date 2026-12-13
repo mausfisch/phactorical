@@ -261,7 +261,8 @@ function onKeyDown(ev) {
       rotateTool(s, ev.shiftKey ? -1 : 1);
       break;
     case 'KeyQ':
-      if (s.hover) pipette(s, s.hover.x, s.hover.y);
+      // как в Factorio: в руке что-то есть — Q убирает; рука пуста — пипетка
+      if (!dropTool(s) && s.hover) pipette(s, s.hover.x, s.hover.y);
       break;
     case 'KeyO':
       cycleOut(s); // 13.12: куда выходит продукт — по кругу, стрелка показывает сторону
@@ -358,6 +359,15 @@ export function loadView(s, i) {
   const v = viewsOf(s)[i];
   if (!v) return false;
   flyTo(s.camera, v.x, v.y, v.zoom);
+  return true;
+}
+
+/** Убрать из руки инструмент или вставку (Q). true — было что убирать. */
+export function dropTool(s) {
+  if (!s.tool && !s.paste) return false;
+  s.tool = null;
+  s.paste = null;
+  s.events.push({ type: 'ui_click' });
   return true;
 }
 

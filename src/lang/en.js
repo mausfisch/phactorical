@@ -736,7 +736,8 @@ export const DICT = {
  "Shift+1…4 / Alt+1…4": "Shift+1…4 / Alt+1…4",
  "Миникарта [N]": "Minimap [N]",
  "миникарта": "minimap",
- "что выдаёт каждая машина": "what each machine outputs"
+ "что выдаёт каждая машина": "what each machine outputs",
+ "убрать из руки / пипетка": "drop from hand / pipette"
 };
 
 export const TEMPLATES = [

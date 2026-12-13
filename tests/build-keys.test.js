@@ -38,3 +38,15 @@ test('A15: Tab переключает вкладку палитры по кру�
   for (let i = 0; i < 10; i++) cycleGroup(s, 1);
   ok(visibleTools(s).length > 0);
 });
+
+import { dropTool } from '../src/input/input.js';
+
+test('Q: в руке инструмент — убирает; пусто — ничего (дальше пипетка)', () => {
+  const s = { tool: { type: 'shaft', rot: 0 }, paste: null, events: [] };
+  ok(dropTool(s));
+  eq(s.tool, null);
+  ok(!dropTool(s));
+  s.paste = { clip: {} };
+  ok(dropTool(s));
+  eq(s.paste, null);
+});
