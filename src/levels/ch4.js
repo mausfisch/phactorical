@@ -42,7 +42,7 @@ export default {
   preplaced: [],
   palette: ['windmill', 'shaft', 'hoist', 'tpp_boiler', 'tpp_turbine', 'tpp_gen', 'tpp_tower', 'pole', 'electrolyzer', 'lamp', 'belt', 'beltdrive'],
   formulasAtStart: ['rankine', 'faraday', 'wind_power'],
-  goal: { item: 'aluminium', rate: 0.05 / 60, hold: 10, text: 'На склад ≥ 50 г алюминия в минуту', unit: 'г/мин' },
+  goal: { item: 'aluminium', rate: 0.05 / 60, hold: 5, text: 'На склад ≥ 50 г алюминия в минуту', unit: 'г/мин' },
   solution: layout(true),
   naive: layout(false),
   next: 'rocket',

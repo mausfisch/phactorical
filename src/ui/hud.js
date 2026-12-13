@@ -6,6 +6,7 @@ import { fmt } from '../fmt.js';
 import { ITEM_NAMES } from '../recipes.js';
 import { itemIcon, icon } from './icons.js';
 import { amountText, rateText } from './plate.js';
+import { levelBudget, moneyLeft } from '../economy.js';
 
 let root = null;
 let btns = null;
@@ -73,7 +74,14 @@ export function hudModel(state) {
     for (const [k, v] of Object.entries(totals)) if (v > best) { best = v; item = k; }
   }
   const store = item ? { item, name: ITEM_NAMES[item] || item, text: fmtAmount(item, totals[item] || 0) } : null;
-  return { power, store };
+  // бюджет главы (13.12): сколько осталось; жёлтый — меньше 15 %, коралл — не хватает даже на вал
+  const b = levelBudget(state.level);
+  let budget = null;
+  if (b != null) {
+    const left = moneyLeft(state);
+    budget = { text: String(left), total: b, level: left < 2 ? 'bad' : left < b * 0.15 ? 'warn' : 'ok' };
+  }
+  return { power, store, budget };
 }
 
 /** Все предметы склада с ненулевым запасом или потоком — для выпадающего списка. */
@@ -129,6 +137,8 @@ export function initHud(state, hooks = {}) {
   btns.x2 = mk('×2', 'Скорость ×2', () => { state.speed = 2; });
   btns.x4 = mk('×4', 'Скорость ×4', () => { state.speed = 4; });
   parent = group('hud-stat');
+  btns.money = mk('', 'Бюджет главы', () => {});
+  btns.money.classList.add('hud-cap');
   btns.power = mk('', 'Мощность всех электросетей', () => {});
   btns.power.classList.add('hud-cap');
   btns.store = mk('', 'Склад: щелчок — все предметы', () => { state.ui.storeOpen = !state.ui.storeOpen; });
@@ -195,6 +205,12 @@ export function updateHud(state) {
   const key = JSON.stringify(m);
   if (key !== lastModel) {
     lastModel = key;
+    btns.money.style.display = m.budget ? '' : 'none';
+    if (m.budget) {
+      btns.money.innerHTML = `${icon('coins', 15)}<span>${m.budget.text}</span>`;
+      btns.money.dataset.level = m.budget.level;
+      btns.money.dataset.tip = `Бюджет: осталось ${m.budget.text} из ${m.budget.total}. Снос возвращает цену.`;
+    }
     btns.power.style.display = m.power ? '' : 'none';
     if (m.power) {
       btns.power.innerHTML = `${ICON.bolt}<span>${m.power.text}</span>`;
@@ -206,7 +222,7 @@ export function updateHud(state) {
       btns.store.dataset.tip = `${m.store.name} на складе. Щелчок — все предметы`;
     }
     // группа целиком прячется, если в ней ничего нет
-    btns.power.parentElement.style.display = m.power || m.store ? '' : 'none';
+    btns.power.parentElement.style.display = m.power || m.store || m.budget ? '' : 'none';
   }
   const open = !!state.ui.storeOpen && !!m.store;
   storeEl.classList.toggle('open', open);

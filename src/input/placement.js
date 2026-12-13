@@ -2,6 +2,7 @@
 import { COMPONENTS, makeTile } from '../components.js';
 import { getTile, setTile, getTerrain, inBounds } from '../state.js';
 import { touch } from '../edit/history.js';
+import { canAfford, costOf } from '../economy.js';
 
 const NEEDS = { ore: 'Нужна руда', river: 'Только на реке', dock: 'Только у пристани' };
 // TZ-A10: ошибка объясняет, куда можно (HIG: что случилось и как исправить)
@@ -29,6 +30,7 @@ export function canPlace(state, type, x, y, rot) {
     const need = def.placeOn.find((t) => NEEDS[t]);
     return { ok: false, reason: need && def.placeOn.length === 1 ? NEEDS[need] : `${def.name} ставится только на ${whereList(def.placeOn)}` };
   }
+  if (!canAfford(state, costOf(type))) return { ok: false, reason: 'Не хватает бюджета' }; // 13.12: бюджет глав
   return { ok: true, reason: '' };
 }
 

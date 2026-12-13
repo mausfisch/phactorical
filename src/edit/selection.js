@@ -1,4 +1,5 @@
 // Выделение области, буфер, вставка с поворотом (TZ-A8 T3). Чистые функции над state.
+import { canAfford, costOfTiles } from '../economy.js';
 import { getTile, inBounds } from '../state.js';
 import { canPlace, place, remove } from '../input/placement.js';
 import { begin, commit } from './history.js';
@@ -48,6 +49,8 @@ export function canPaste(state, clip, x0, y0) {
     const c = canPlace(state, t.type, x, y, t.rot);
     if (!c.ok) bad.push({ x, y, reason: c.reason });
   }
+  // бюджет — на всю вставку разом, а не по одной детали
+  if (!bad.length && !canAfford(state, costOfTiles(clip.tiles))) bad.push({ x: x0, y: y0, reason: 'Не хватает бюджета' });
   return { ok: bad.length === 0 && clip.tiles.length > 0, bad };
 }
 

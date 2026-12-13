@@ -698,10 +698,20 @@ export const DICT = {
  "Выход вперёд": "Output forward",
  "Выход влево": "Output left",
  "Выход вправо": "Output right",
- "Выход назад": "Output back"
+ "Выход назад": "Output back",
+ "Пошла руда. Теперь продержи поток пять секунд.": "Ore is flowing. Now hold the flow for five seconds.",
+ "Держи четыре детали в минуту пять секунд подряд.": "Hold four parts a minute for five seconds.",
+ "Угля мало, так что каждый джоуль на счету. Продержи цель восемь секунд.": "Coal is scarce, so every joule counts. Hold the goal for eight seconds.",
+ "Бюджет главы": "Chapter budget",
+ "Не хватает бюджета": "Not enough budget",
+ "Угля мало, так что каждый джоуль на счету. Продержи цель двадцать секунд: пока котёл не выдохся, это не считается.": "Coal is scarce, so every joule counts. Hold the goal for twenty seconds: a full boiler alone doesn't count."
 };
 
 export const TEMPLATES = [
+ [
+  "Бюджет: осталось {0} из {1}. Снос возвращает цену.",
+  "Budget: {0} of {1} left. Removing a part refunds it."
+ ],
  [
   " — запас {0}",
   " — margin {0}"

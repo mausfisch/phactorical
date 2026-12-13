@@ -7,6 +7,7 @@ import { COMPONENTS, outSides } from '../components.js';
 import { key, parseKey } from '../state.js';
 import { fmt } from '../fmt.js';
 import { upgradesFor, modsOf, toggleMod } from '../upgrades.js';
+import { canAfford, UP_COST, levelBudget } from '../economy.js';
 import { tileModel } from '../render/drawComponents.js';
 import { animOf } from '../render/anim.js';
 import * as scene3d from '../render3d/scene3d.js';
@@ -132,13 +133,15 @@ function build(state) {
     const body = el('span', 'ws-up-body');
     body.append(el('span', 'ws-up-name', u.short || u.name), el('span', 'ws-up-formula', u.formula));
     card.append(ic, body);
+    if (levelBudget(state.level) != null) card.append(el('span', 'ws-up-cost', String(UP_COST[u.id] || 0)));
     card.addEventListener('click', () => toggle(u.id, card));
     list.append(card);
     return { u, card };
   });
   function toggle(id, card) {
     touch(state, ws.x, ws.y, `mods:${ws.x},${ws.y}`);
-    const r = toggleMod(tile, id);
+    const adding = !modsOf(tile).includes(id);
+    const r = adding && !canAfford(state, UP_COST[id] || 0) ? { ok: false, reason: 'Не хватает бюджета' } : toggleMod(tile, id);
     if (r.ok) state.events.push({ type: 'param_changed', x: ws.x, y: ws.y, key: 'mods', value: tile.params.mods || '' });
     else {
       // гнёзд нет — трясём гнёзда, слов не нужно

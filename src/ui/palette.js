@@ -1,6 +1,7 @@
 // Нижняя палитра компонентов (TZ-A1, задача 6). initPalette зовёт initInput,
 // updatePalette — input.update, поэтому палитра работает и без интерфейса A2.
 import { icon as uiIcon } from './icons.js';
+import { levelBudget, moneyLeft, costOf } from '../economy.js';
 import { COMPONENTS } from '../components.js';
 import { drawIcon } from '../render/drawComponents.js';
 import { themeVersion } from '../render/theme.js';
@@ -121,6 +122,14 @@ function toolButton(state, type, i) {
   keyEl.textContent = i < 9 ? String(i + 1) : '';
   btn.setAttribute('aria-label', def.name);
   btn.append(keyEl, cv);
+  // цена в главах (13.12): маленькое число в углу ячейки; в песочнице бюджета нет
+  if (levelBudget(state.level) != null) {
+    const c = document.createElement('span');
+    c.className = 'pal-cost';
+    c.textContent = String(costOf(type));
+    btn.append(c);
+    btn.dataset.tip = `${def.name}: ${costOf(type)}`;
+  }
   btn.addEventListener('click', () => {
     selectTool(state, type);
     state.events.push({ type: 'ui_click' });
@@ -201,8 +210,10 @@ export function updatePalette(state) {
     builtTheme = themeVersion();
   }
   const active = state.tool && state.tool.type;
+  const left = moneyLeft(state);
   for (const b of buttons) {
     const on = b.type === active;
     b.btn.classList.toggle('active', on);
+    b.btn.classList.toggle('poor', costOf(b.type) > left);
   }
 }

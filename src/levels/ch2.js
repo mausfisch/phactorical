@@ -53,7 +53,7 @@ export default {
   preplaced: [],
   palette: ['shaft', 'gearbox', 'bevel', 'tee', 'waterwheel', 'drill', 'belt', 'beltdrive', 'press'],
   formulasAtStart: ['gear_ratio', 'gear_torque', 'efficiency_chain'],
-  goal: { item: 'parts', rate: 4 / 60, hold: 10, text: 'На склад ≥ 4 детали/мин' },
+  goal: { item: 'parts', rate: 4 / 60, hold: 5, text: 'На склад ≥ 4 детали/мин' },
   solution: layout({ z1: 80, z2: 10 }, { z1: 40, z2: 10 }),
   naive: layout({ z1: 20, z2: 20 }, { z1: 20, z2: 20 }),
   next: 'ch3',

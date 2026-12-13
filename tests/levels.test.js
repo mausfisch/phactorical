@@ -87,9 +87,9 @@ test('formulas: подстановка с числами — рычаг и ре�
 
 test('progression: цель держится hold секунд подряд', () => {
   const s = createState(); loadLevel(s, 'ch1');
-  s.sim.storage.rates.ore = 0.31; progression.update(s, 5); ok(!s.goals[0].done);
+  s.sim.storage.rates.ore = 0.31; progression.update(s, 3); ok(!s.goals[0].done);
   s.sim.storage.rates.ore = 0.29; progression.update(s, 0.1); eq(s.goals[0].held, 0);
-  s.sim.storage.rates.ore = 0.31; progression.update(s, 5); progression.update(s, 5); ok(s.goals[0].done);
+  s.sim.storage.rates.ore = 0.31; progression.update(s, 3); progression.update(s, 3); ok(s.goals[0].done);
   ok(s.events.some((e) => e.type === 'level_complete'));
 });
 

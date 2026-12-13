@@ -21,7 +21,7 @@ export default {
   preplaced: [],
   palette: ['crank', 'shaft', 'hoist'],
   formulasAtStart: ['lever', 'hoist_load'],
-  goal: { item: 'ore', rate: 0.3, hold: 10, text: 'Добыча руды ≥ 0,30 кг/с' },
+  goal: { item: 'ore', rate: 0.3, hold: 5, text: 'Добыча руды ≥ 0,30 кг/с' },
   // эталон: длинная рукоять, сила перпендикулярно, бадья у оптимума m·r ≈ M0/(2g) → ≈ 0,378 кг/с
   solution: [
     { x: 2, y: 3, type: 'crank', rot: 0, params: { R: 0.6, alphaDeg: 90 } },
