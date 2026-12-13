@@ -1,6 +1,7 @@
 // Финал «Космодром» (TZ-B5): конструктор ракеты, уравнение Циолковского, полёт. Владелец — TZ-B5.
 // Полёт — заранее рассчитанный план (flightPlan) и чистая функция положения от времени (rocketState);
 // анимация только проигрывает их. Случайность — лишь в искрах пламени.
+import { icon as uiIcon } from '../ui/icons.js';
 import { C, rocketStages } from '../physics.js';
 import { setScene } from './sceneManager.js';
 import { formulaById } from '../formulas.js';
@@ -149,9 +150,21 @@ function build(state) {
   const panel = el('div', 'rk-panel');
   const head = el('div', 'rk-head');
   head.append(el('h1', 'rk-title', 'Космодром'));
-  head.append(el('p', 'rk-sub', `Нагрузка 1 т. Цель Δv ${int(C.ROCKET.DV_TARGET)} м/с = ${int(V_ORBIT)} орбита + ${int(LOSSES)} потери. Стартовый стол держит до ${C.ROCKET.LAUNCH_LIMIT_T} т.`));
+  // требования значками (переделка 13.12); пояснение — в подсказке, целыми предложениями
+  const req = el('div', 'rk-req');
+  const chip = (html, tip) => {
+    const c = el('span', 'rk-chip');
+    c.innerHTML = html;
+    c.dataset.tip = tip;
+    req.append(c);
+  };
+  chip(`${uiIcon('package', 15)}<b>1</b> т`, 'Полезная нагрузка — одна тонна.');
+  chip(`<i class="sym">Δv</i><b>${int(C.ROCKET.DV_TARGET)}</b> м/с`, `Для орбиты нужно ${int(V_ORBIT)} м/с и ещё ${int(LOSSES)} м/с уходит на гравитацию и воздух.`);
+  chip(`${uiIcon('weight', 15)}<b>≤ ${C.ROCKET.LAUNCH_LIMIT_T}</b> т`, `Стартовый стол выдерживает до ${C.ROCKET.LAUNCH_LIMIT_T} тонн.`);
+  head.append(req);
   const stages = el('div', 'rk-stages');
-  const add = el('button', 'rk-add', '+ ступень');
+  const add = el('button', 'rk-add');
+  add.innerHTML = `${uiIcon('plus', 15)}<span>Добавить ступень</span>`;
   add.addEventListener('click', click(state, () => {
     if (S.stages.length < MAX_STAGES) S.stages.push({ engine: 'kerolox', fuel: 20 });
   }));
@@ -193,9 +206,13 @@ function render(state) {
     const calc = plan.stages[i];
     const card = el('div', `rk-stage rk-${st.engine}`);
     const top = el('div', 'rk-stage-head');
-    top.append(el('span', 'rk-stage-name', `${i === 0 ? 'Нижняя ступень' : i === S.stages.length - 1 ? 'Верхняя ступень' : `Ступень ${i + 1}`}`));
+    const nm = el('span', 'rk-stage-name', String(i + 1));
+    nm.dataset.tip = i === 0 ? 'Нижняя ступень, работает первой.' : i === S.stages.length - 1 ? 'Верхняя ступень, работает последней.' : `Ступень ${i + 1}.`;
+    top.append(nm);
     if (S.stages.length > 1) {
-      const rm = el('button', 'rk-remove', '× убрать');
+      const rm = el('button', 'rk-remove');
+      rm.innerHTML = uiIcon('x', 14);
+      rm.dataset.tip = 'Убрать ступень';
       rm.disabled = flying;
       rm.addEventListener('click', click(state, () => S.stages.splice(i, 1)));
       top.append(rm);
@@ -205,7 +222,8 @@ function render(state) {
     for (const id of ENGINE_IDS) {
       const e = C.ROCKET.ENGINES[id];
       const b = el('button', `rk-eng${st.engine === id ? ' on' : ''}`);
-      b.append(el('span', 'rk-eng-name', e.name), el('span', 'rk-eng-meta', `vₑ ${int(e.ve)} м/с, баки ${pct(e.s)}`));
+      b.append(el('span', 'rk-eng-name', e.name), el('span', 'rk-eng-meta', `vₑ ${int(e.ve)}`));
+      b.dataset.tip = `${e.name}: газ вылетает со скоростью ${int(e.ve)} м/с, баки весят ${pct(e.s)} от топлива.`;
       b.disabled = flying;
       b.setAttribute('aria-pressed', String(st.engine === id));
       b.addEventListener('click', click(state, () => { st.engine = id; }));
@@ -213,7 +231,10 @@ function render(state) {
     }
     card.append(seg);
     const fuelRow = el('label', 'rk-fuel');
-    fuelRow.append(el('span', 'rk-fuel-label', 'Топливо'));
+    const fl = el('span', 'rk-fuel-label');
+    fl.innerHTML = uiIcon('droplet', 16);
+    fl.dataset.tip = 'Топливо';
+    fuelRow.append(fl);
     const range = el('input', 'rk-range');
     range.type = 'range';
     range.min = '1';
@@ -256,7 +277,9 @@ function renderNumbers(state) {
   const SCALE = 14000;
   E.totals.innerHTML = '';
   const dvRow = el('div', 'rk-dv');
-  dvRow.append(el('div', 'rk-dv-label', `Δv = ${int(plan.dv)} м/с из ${int(C.ROCKET.DV_TARGET)}`));
+  const dvl = el('div', 'rk-dv-label');
+  dvl.innerHTML = `<i class="sym">Δv</i> <b>${int(plan.dv)}</b> / ${int(C.ROCKET.DV_TARGET)} м/с`;
+  dvRow.append(dvl);
   const track = el('div', 'rk-track');
   const fill = el('div', `rk-fill${plan.dv >= C.ROCKET.DV_TARGET ? ' ok' : ''}`);
   fill.style.width = `${Math.min(100, (plan.dv / SCALE) * 100)}%`;
@@ -265,9 +288,10 @@ function renderNumbers(state) {
   track.append(fill, mark);
   dvRow.append(track);
   const heavy = plan.launchMass > C.ROCKET.LAUNCH_LIMIT_T;
-  const mass = el('div', `rk-mass${heavy ? ' bad' : ''}`, `Стартовая масса ${t1(plan.launchMass)} т из ${C.ROCKET.LAUNCH_LIMIT_T}`);
+  const mass = el('div', `rk-mass${heavy ? ' bad' : ''}`);
+  mass.innerHTML = `${uiIcon('weight', 15)} <b>${t1(plan.launchMass)}</b> / ${C.ROCKET.LAUNCH_LIMIT_T} т`;
+  mass.dataset.tip = heavy ? 'Ракета тяжелее, чем выдерживает стартовый стол.' : 'Стартовая масса ракеты.';
   E.totals.append(dvRow, mass);
-  if (heavy) E.totals.append(el('div', 'rk-warn', 'Слишком тяжёлая для стартового стола'));
 
   // формулы: Циолковский с подстановкой по ступеням; «Ступени» — если открыта
   E.formulas.innerHTML = '';
@@ -712,7 +736,7 @@ export function draw(ctx, state) {
     ctx.save();
     ctx.textAlign = 'right';
     ctx.textBaseline = 'alphabetic';
-    const label = { burn: `ступень ${st.stage + 1} работает`, coast: 'по инерции', fall: 'падает', orbit: 'на орбите' }[st.phase];
+    const label = { burn: `Ступень ${st.stage + 1}`, coast: 'По инерции', fall: 'Падает', orbit: 'Орбита' }[st.phase];
     const big = `700 30px Unbounded, ${FONT}`;
     ctx.fillStyle = '#ffffff';
     ctx.font = big;
@@ -720,8 +744,8 @@ export function draw(ctx, state) {
     ctx.fillText(`${int(st.v)}`, W - 72, 112);
     ctx.font = `500 12px ${FONT}`;
     ctx.fillStyle = 'rgba(235,235,245,0.6)';
-    ctx.fillText('высота, км', W - 72, 76);
-    ctx.fillText('скорость, м/с', W - 72, 130);
+    ctx.fillText('км', W - 72, 76);
+    ctx.fillText('м/с', W - 72, 130);
     ctx.fillStyle = st.phase === 'fall' ? CORAL : LAV;
     ctx.fillText(label, W - 72, 154);
     ctx.restore();

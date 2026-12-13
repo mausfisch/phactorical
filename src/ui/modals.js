@@ -139,14 +139,19 @@ export function showWin(level, stats, onNext, onStay) {
   kick.dataset.num = String(level.index).padStart(2, '0');
   card.append(kick, txt('h2', 'modal-title', 'Глава пройдена'));
   const grid = el('div', 'modal-stats');
-  const stat = (k, v) => {
+  // значок + число; что это — в подсказке (переделка 13.12)
+  const stat = (ic, v, tip) => {
     const s = el('div', 'modal-stat');
-    s.append(txt('div', 'modal-stat-v', v), txt('div', 'modal-stat-k', k));
+    const k = el('div', 'modal-stat-k');
+    k.innerHTML = ic;
+    s.append(txt('div', 'modal-stat-v', v), k);
+    s.dataset.tip = tip;
     grid.append(s);
   };
-  stat('достигнуто', stats.achieved || '—');
-  stat('время', mmss(stats.time));
-  stat('формул открыто', String(stats.formulas ?? 0));
+  const goalItem = level.goal && level.goal.item;
+  stat(goalItem ? itemIcon(goalItem, 22) : uiIcon('flag', 18), stats.achieved || '—', 'Сколько завод выдавал в конце.');
+  stat(uiIcon('timer', 18), mmss(stats.time), 'Время на главу.');
+  stat(uiIcon('sigma', 18), String(stats.formulas ?? 0), 'Открыто формул.');
   card.append(grid);
   const next = button(level.next === 'rocket' ? 'К космодрому' : 'Дальше', 'primary', onNext);
   const stay = button('Остаться на уровне', '', onStay);

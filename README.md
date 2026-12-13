@@ -137,3 +137,10 @@ bash tools/build.sh             # dist/phactorical.zip для itch.io
 - [ ] Ракета: одна ступень падает, две выходят на орбиту.
 - [ ] `?perf=1`: 60 кадров/с на своём ноутбуке.
 - [ ] `bash tools/build.sh` → `dist/phactorical.zip` открывается с itch.io.
+
+## Чужие ресурсы и лицензии
+
+- **three.js r187** — MIT, `src/vendor/three.min.js`.
+- **Значки интерфейса** — [Lucide](https://lucide.dev), ISC.
+- **Значки предметов** — [Game-icons.net](https://game-icons.net), CC BY 3.0 (авторы: Lorc, Delapouite и др.).
+  Только нужные значки: `src/ui/iconData.js`, собирает `tools/make-icons.py`.

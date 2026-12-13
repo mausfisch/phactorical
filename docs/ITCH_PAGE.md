@@ -37,6 +37,8 @@ Phactorical — фабрика, в которой станки и передач
 ## Авторы
 Команда: ____
 
+Значки: Lucide (ISC), Game-icons.net (CC BY 3.0: Lorc, Delapouite и др.). 3D: three.js (MIT).
+
 ## Настройки загрузки на itch.io
 - Kind of project: **HTML**.
 - Загрузить `dist/phactorical.zip` (`bash tools/build.sh`) и отметить
