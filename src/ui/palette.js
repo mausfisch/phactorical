@@ -1,8 +1,8 @@
 // Нижняя палитра компонентов (TZ-A1, задача 6). initPalette зовёт initInput,
 // updatePalette — input.update, поэтому палитра работает и без интерфейса A2.
 import { icon as uiIcon } from './icons.js';
-import { levelBudget, moneyLeft, costOf, craftMode, craftShort, CRAFT } from '../economy.js';
-import { ITEM_NAMES } from '../recipes.js';
+import { levelBudget, moneyLeft, costOf, craftMode, craftShort } from '../economy.js';
+import { bindPartCard, hidePartCard } from './partCard.js';
 import { COMPONENTS } from '../components.js';
 import { drawIcon } from '../render/drawComponents.js';
 import { themeVersion } from '../render/theme.js';
@@ -109,7 +109,6 @@ function toolButton(state, type, i) {
   const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
   const btn = document.createElement('button');
   btn.className = 'pal-btn';
-  btn.dataset.tip = def.name; // имя — в подсказке; на панели только значки, как в Factorio
   if (i < 9) btn.dataset.key = String(i + 1);
   btn.style.setProperty('--cat', `var(--${def.category})`);
   const cv = document.createElement('canvas');
@@ -129,10 +128,8 @@ function toolButton(state, type, i) {
     c.className = 'pal-cost';
     c.textContent = String(costOf(type));
     btn.append(c);
-    btn.dataset.tip = `${def.name}: ${costOf(type)}`;
-  } else if (craftMode(state.level) && CRAFT[type]) {
-    btn.dataset.tip = `${def.name}: ${Object.entries(CRAFT[type]).map(([k, n]) => `${ITEM_NAMES[k] || k} ${n}${k === 'parts' ? ' шт' : ' кг'}`).join(', ')}`;
   }
+  bindPartCard(btn, type, state);
   btn.addEventListener('click', () => {
     selectTool(state, type);
     state.events.push({ type: 'ui_click' });
@@ -141,6 +138,7 @@ function toolButton(state, type, i) {
 }
 
 function build(state) {
+  hidePartCard();
   root.innerHTML = '';
   buttons = [];
   const pal = state.level.palette;
@@ -206,7 +204,10 @@ export function updatePalette(state) {
   if (!root) return;
   const show = state.scene === 'level' && !!state.level;
   root.style.display = show ? '' : 'none';
-  if (!show) return;
+  if (!show) {
+    hidePartCard();
+    return;
+  }
   if (builtFor !== state.level || builtTheme !== themeVersion()) {
     build(state);
     builtFor = state.level;

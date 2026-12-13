@@ -371,3 +371,54 @@ sub { font: 600 9.5px var(--font-ui); color: var(--t3); margin-left: 1px; vertic
   background: rgba(16, 14, 28, 0.72); backdrop-filter: blur(12px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
 .mm canvas { display: block; cursor: pointer; }
 .cs-sprite.mirror { transform: scaleX(-1); }
+
+/* TZ-A25 — карточка детали палитры */
+.part-card {
+  position: fixed;
+  z-index: 24;
+  width: min(280px, calc(100vw - 16px));
+  padding: 10px 12px;
+  background: var(--glass-strong);
+  border-radius: 14px;
+  box-shadow: var(--rim), var(--lift);
+  color: var(--text);
+  font: 500 13px/1.25 var(--font-ui);
+  pointer-events: none;
+}
+.part-card[hidden] { display: none; }
+.part-card header, .part-card footer, .part-card-io, .part-card-cost, .part-card-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.part-card header { gap: 8px; }
+.part-card header canvas { width: 32px; height: 32px; flex: none; }
+.part-card header strong { flex: 1; }
+.part-card header .part-card-badge .i { color: var(--sun); }
+.part-card-badge { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.part-card-io, .part-card footer { margin-top: 7px; color: var(--lav); }
+.part-card-ports {
+  margin-left: auto;
+  display: grid;
+  grid-template-columns: repeat(3, 11px);
+  grid-template-rows: repeat(3, 9px);
+  align-items: center;
+  justify-items: center;
+  color: var(--lav);
+}
+.part-card-ports::before {
+  content: '';
+  grid-area: 2 / 2;
+  width: 8px;
+  height: 8px;
+  background: var(--fill-2);
+  outline: 1px solid currentColor;
+}
+.part-card-ports span { display: flex; gap: 1px; }
+.part-card-ports b { width: 5px; height: 5px; }
+.part-card-ports .mech { background: var(--lav); }
+.part-card-ports .in { border: 1px solid var(--lav); }
+.part-card-ports .out { background: var(--mint); }
+.part-card footer { flex-wrap: wrap; }
+.part-card-formula { color: var(--text); font: 500 14px var(--font-math); }
+.part-card footer kbd { margin-left: auto; }
