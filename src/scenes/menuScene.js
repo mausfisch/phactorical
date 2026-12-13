@@ -1,5 +1,6 @@
 // Титульный экран и выбор глав (TZ-A4 T2). Владелец — TZ-A4.
 // Фон — шестерни в зацеплении (скорости по z₁/z₂), дуга планеты и спутник: меню тоже «по физике».
+import { drawField } from '../render/field.js';
 import { setScene } from './sceneManager.js';
 import { LEVELS } from '../levels/levels.js';
 import { loadProgress, saveProgress, isUnlocked, levelOrder } from '../save.js';
@@ -197,11 +198,35 @@ export function draw(ctx, state) {
   gears[2].x = gears[0].x + Math.cos(ang) * d2;
   gears[2].y = gears[0].y + Math.sin(ang) * d2;
   gears[2].w = (-gears[0].w * gears[0].z) / gears[2].z;
+  // поле энергии вокруг шестерён (TZ-A11): центр и зубчатый венец — источники, полосы сливаются
+  if (th.modelSet === 'opart') {
+    const src = [];
+    gears.forEach((g, i) => {
+      const r = (m * g.z) / 2;
+      const ph = t * g.w;
+      src.push({ x: g.x, y: g.y, r: r * 1.9, s: 1.3, pink: 0, ph: i * 0.3 });
+      for (let k = 0; k < 10; k++) {
+        const q = ph + (k / 10) * Math.PI * 2;
+        src.push({ x: g.x + Math.cos(q) * r, y: g.y + Math.sin(q) * r, r: r * 0.55, s: 0.55, pink: 0, ph: k / 10 });
+      }
+    });
+    drawField(ctx, { W, H, scale: 1, toScreen: (x, y) => ({ sx: x, sy: y }) }, src,
+      { ramp: [E[1], E[2], E[3], E[4], E[5], E[6]], pink: [th.accent, th.accent, th.accent] }, { time: t, res: 0.5, axis: [1, 1] });
+  }
   gears.forEach((g, i) => {
     const r = (m * g.z) / 2;
     const ph = t * g.w + (i === 1 ? Math.PI / g.z : 0);
+    // тёмная фигура в три ступени (как детали в мире) поверх светящегося поля
+    if (th.figure) {
+      for (const [k, c] of [[1, th.figure[1]], [0.66, E[0]], [0.33, E[2]]]) {
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, r * 0.92 * k, 0, Math.PI * 2);
+        ctx.fillStyle = c;
+        ctx.fill();
+      }
+    }
     ctx.lineWidth = 1.5;
-    ctx.strokeStyle = E[[5, 6, 3][i]];
+    ctx.strokeStyle = th.figure ? E[6] : E[[5, 6, 3][i]];
     ctx.beginPath();
     ctx.arc(g.x, g.y, r, 0, Math.PI * 2);
     ctx.stroke();

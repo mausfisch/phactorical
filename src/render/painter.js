@@ -299,6 +299,18 @@ function strokeOutline(ctx, view, ol) {
   ctx.stroke();
 }
 
+/**
+ * Три ступени тела (TZ-A11): тёмная форма → ступень E0 → ступень по энергии (E1…E3) — как
+ * сложенные со сдвигом капсулы постера 1. Только для тёмных «фигур» оп-арта, не для значков.
+ */
+function litSteps(mat, o, theme) {
+  if (!theme.figure || o.icon || o.pass === 'normal' || mat.base !== theme.figure[2]) return null;
+  if (o.fade != null && o.fade < 0.97) return null;
+  const E = theme.energy;
+  const st = o.dim ? 0 : o.step || 0;
+  return [E[0], E[Math.max(1, Math.min(3, Math.round(st) - 2))]];
+}
+
 function capsule(ctx, view, F, p, mat, o, theme) {
   if (o.pass === 'normal') return;
   const w = px(view, F, p.w ?? theme.stroke.main ?? 0.14);
@@ -337,6 +349,15 @@ function capsule(ctx, view, F, p, mat, o, theme) {
   ctx.strokeStyle = fillOf(ctx, mat, o, theme);
   ctx.lineWidth = w;
   ctx.stroke();
+  const lit = w >= 4 && !(o.lod >= 2) ? litSteps(mat, o, theme) : null;
+  if (lit) {
+    ctx.strokeStyle = lit[0];
+    ctx.lineWidth = w * 0.6;
+    ctx.stroke();
+    ctx.strokeStyle = lit[1];
+    ctx.lineWidth = w * 0.26;
+    ctx.stroke();
+  }
   // скручивание (хук нагрузки B8): косые волосяные штрихи, наклон ∝ twist
   const tw = o.load && o.load.twist;
   if (tw && p.stripes !== false) {
@@ -406,6 +427,16 @@ function disc(ctx, view, F, p, mat, o, theme) {
   path(ctx, ellipsePts(view, pb, p.r, 0, o.lod >= 1 ? 16 : 32));
   ctx.fillStyle = fillOf(ctx, mat, o, theme);
   ctx.fill();
+  // концентрические ступени (постер 2): r·0,66 и r·0,33
+  const lit = p.r * TU * view.scale * F.scale >= 5 && !(o.lod >= 2) ? litSteps(mat, o, theme) : null;
+  if (lit) {
+    path(ctx, ellipsePts(view, pb, p.r * 0.66, 0, o.lod >= 1 ? 14 : 28));
+    ctx.fillStyle = lit[0];
+    ctx.fill();
+    path(ctx, ellipsePts(view, pb, p.r * 0.33, 0, 16));
+    ctx.fillStyle = lit[1];
+    ctx.fill();
+  }
 }
 
 function ring(ctx, view, F, p, mat, o, theme) {

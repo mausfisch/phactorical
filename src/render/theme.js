@@ -42,13 +42,13 @@ const BLUE_STALLED = oklch(0.68, 0.2, 25);
 const BLUE_ORE = oklch(0.8, 0.11, 60);
 
 // Палитра «Оп-арт»: фон и 7 ступеней E0…E6 — постер 2, акцент — постер 1 (TZ-A7 §1).
-// TZ-A10: без фиолета (главная примета «ИИ-интерфейса»). Нижние ступени — холодная сталь,
-// верхние — синий, бирюза и мята постера 2. Акцент тревоги — системный розовый Apple. Руда — медь.
-const OP_BG = '#0e1012';
-const OP_RAMP = [oklch(0.31, 0.025, 250), oklch(0.39, 0.045, 245), oklch(0.47, 0.075, 242), '#2a76b5', '#229aac', '#70c4be', '#cfe9e4'];
-const OP_ACCENT = '#ff375f';
-const OP_WHITE = '#f2f7f5';
-const OP_ORE = oklch(0.72, 0.12, 55);
+// Палитра постеров человека (A7; возвращена в TZ-A11 по прямому брифу): фиолет → синий → бирюза → мята.
+// Розовый постера «System» — тревога. Фон — чёрный постеров.
+const OP_BG = '#0c0b10';
+const OP_RAMP = ['#3b2862', '#613690', '#4955a0', '#2a76b5', '#229aac', '#70c4be', '#b3dcd8'];
+const OP_ACCENT = '#f30655';
+const OP_WHITE = '#e8f8f2';
+const OP_ORE = oklch(0.62, 0.13, 330);
 const OP_COAL = oklch(0.4, 0.008, 250);
 const OP_OFF = oklch(0.36, 0.01, 250);
 
@@ -69,10 +69,10 @@ export const THEMES = {
     },
     grain: 0.07,
     ground: {
-      top: oklch(0.21, 0.006, 250),
-      // поле — полутоновая решётка дисков с концентрическим ритмом (постеры 2 и 3), без градиента; графит, без фиолета
-      dots: [oklch(0.24, 0.008, 250), oklch(0.27, 0.012, 248)],
-      edge: oklch(1, 0, 0, 0.14),
+      top: oklch(0.19, 0.04, 275),
+      // поле — полутоновая решётка дисков (постер 2); энергию на нём рисует слой поля (TZ-A11)
+      dots: [oklch(0.2, 0.045, 278), oklch(0.23, 0.055, 282)],
+      edge: oklch(0.43, 0.144, 303, 0.55),
       line: OP_RAMP[0],
       edgeLeft: OP_BG,
       edgeRight: OP_BG,
@@ -80,7 +80,7 @@ export const THEMES = {
       corner: 1.5,
     },
     terrain: {
-      ore: { base: oklch(0.21, 0.006, 250), dot: OP_ORE },
+      ore: { base: oklch(0.19, 0.04, 275), dot: OP_ORE },
       river: { base: oklch(0.29, 0.07, 245), streak: OP_RAMP[4] },
       rock: { top: OP_BG, side: OP_BG },
       dock: { base: oklch(0.26, 0.01, 250), plank: OP_RAMP[0] },
@@ -112,6 +112,7 @@ export const THEMES = {
       line: OP_RAMP[1],
     },
     // интерфейс — тёмный материал Apple: нейтральная подложка, волосяная кромка, вторичный текст 60 %
+    figure: ['#0b0912', '#161229', '#221c40'], // три тона тёмного тела: тень, полутон, свет
     ui: {
       panel: 'rgba(28, 28, 30, 0.74)',
       line: 'rgba(255, 255, 255, 0.09)',
@@ -366,6 +367,9 @@ export function materialFor(name, ctx = {}, theme = active) {
   // Ступени энергии «Оп-арта»: 'e' — текущая ступень элемента, 'e+1', 'e-2' — относительные.
   if (theme.energy && name[0] === 'e' && (name.length === 1 || name[1] === '+' || name[1] === '-')) {
     const off = name.length > 1 ? Number(name.slice(1)) : 0;
+    // TZ-A11, фигура и фон (постеры 1 и 3): тела деталей — тёмные формы в три тона поверх светящегося поля,
+    // светятся только «искры» (e+1, e+2): импульсы, риски, точки. Энергию показывает поле.
+    if (theme.figure && off <= 0 && !ctx.icon) return { base: theme.figure[Math.max(0, 2 + off)] };
     const st = ctx.dim ? 0 : ctx.step || 0;
     const lo = Math.floor(st);
     const pick = (i) => theme.energy[Math.max(0, Math.min(6, i + off))];

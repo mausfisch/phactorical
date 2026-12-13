@@ -14,6 +14,8 @@ import { mark, measure, stats } from '../perf.js';
 import { TILE_W, TILE_H } from '../config.js';
 import { stepQuality, lodFor } from './quality.js';
 import { spriteFrame } from './spriteCache.js';
+import { drawField, fieldSources } from './field.js';
+import { COMPONENTS } from '../components.js';
 import { drawEditOverlay } from './editOverlay.js';
 import * as overlay from './overlay.js';
 import * as effects from './effects.js';
@@ -156,6 +158,16 @@ function drawWorld(ctx, view, state, withUi) {
   mark('render.terrain');
   drawTerrain(ctx, view, state);
   measure('render.terrain');
+  // поле энергии (TZ-A11): ступенчатые сливающиеся полосы под работающими деталями
+  const th = getTheme();
+  if (withUi && th.modelSet === 'opart' && state.settings.field !== false) {
+    mark('render.field');
+    const E = th.energy;
+    drawField(ctx, view, fieldSources(state, (t) => (COMPONENTS[t] ? COMPONENTS[t].category : 'transmission')),
+      { ramp: [E[1], E[2], E[3], E[4], E[5], E[6]], pink: ['#5a1038', th.accent || '#f30655', '#ff8fb8'] },
+      { time: realTime, res: [1, 0.5, 0.34][(state.ui.quality && state.ui.quality.level) || 0] });
+    measure('render.field');
+  }
   if (withUi) drawHighlights(ctx, view, state);
   mark('render.tiles');
   const padX = 3 * TILE_W * view.scale;

@@ -118,7 +118,7 @@ export function drawTile(ctx, view, tile, x, y, res, t, state) {
   const step = a.es != null ? a.es : targetStep(res);
   const opts = {
     pass: view.pass || 'color', flat: !!view.flat, dim, category: def.category, status, glows: view.glows,
-    step, t: a.t || 0, fade: a.fade, load, lod: view.lod || 0,
+    step, t: a.t || 0, fade: a.fade, load, lod: view.lod || 0, icon: !!view.icon,
   };
   // кэш спрайтов (TZ-A9): одинаковые в этом кадре детали рисуются один раз
   if (view.sprites && cacheable(tile.type, a, opts, du, dv)) {
@@ -176,6 +176,7 @@ export function drawIcon(ctx, type, size) {
   const view = {
     scale: z,
     pass: 'color',
+    icon: true, // значок: светлый, без тёмной «фигуры» мира (на тёмной панели её не видно)
     toScreen: (wx, wy, wz) => ({
       sx: size / 2 + ((wx - 0.5) - (wy - 0.5)) * 32 * z,
       sy: size * 0.72 + (((wx - 0.5) + (wy - 0.5)) * 16 - wz * 16) * z,
