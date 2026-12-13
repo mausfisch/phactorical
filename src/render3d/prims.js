@@ -57,7 +57,8 @@ export function cylinder(sink, P, Q, r, cls, color) {
   const L = len(d);
   if (L < 1e-5 || r <= 0) return;
   const Y = mul(d, 1 / L);
-  const [X, Z] = perp(Y);
+  const [X] = perp(Y);
+  const Z = cross(X, Y); // правая тройка: иначе экземпляр зеркален, и three.js отсекает не те грани
   sink.add('cyl', cls, setCols(mul(X, r), d, mul(Z, r), [(P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2, (P[2] + Q[2]) / 2]), color);
 }
 
@@ -143,7 +144,9 @@ function ring(sink, F, p, cls, color, lod) {
   const tube = ((p.w ?? 0.03) / 2) * s;
   if (R <= 0) return;
   const i = torusBucket(tube / R);
-  sink.add(`tor:${i}`, cls, setCols(mul(A, R), mul(B, R), mul(N, R), C), color);
+  // правая тройка (A, B, N): у зеркальной матрицы three.js рисует изнанку
+  const right = cross(A, B)[0] * N[0] + cross(A, B)[1] * N[1] + cross(A, B)[2] * N[2] > 0;
+  sink.add(`tor:${i}`, cls, setCols(mul(right ? A : B, R), mul(right ? B : A, R), mul(N, R), C), color);
   if (p.ticks && !(lod >= 1)) {
     const ph = p.phase || 0;
     for (let k = 0; k < p.ticks; k++) {

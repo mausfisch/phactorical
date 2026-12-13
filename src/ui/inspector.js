@@ -11,6 +11,7 @@ import { getPanel, togglePanel } from './panels.js';
 import { RECIPES, ITEM_NAMES } from '../recipes.js';
 import { copyRegion } from '../edit/selection.js';
 import { repairTile } from '../sim/stress.js';
+import { openWorkshop } from './workshop.js';
 
 const STATUS = {
   ok: 'Работает',
@@ -196,7 +197,7 @@ function teardown() {
   if (root) root.innerHTML = '';
 }
 
-function buildParams(container, tile, state, x, y) {
+export function buildParams(container, tile, state, x, y) {
   const def = COMPONENTS[tile.type];
   const params = { ...defaultParams(tile.type), ...(tile.params || {}) };
   const controls = [];
@@ -265,6 +266,11 @@ function build(state, x, y, tile) {
   title.append(el('div', 'insp-name', def.name), el('div', 'insp-desc', def.desc || ''));
   head.append(strip, icon, title);
   root.append(head);
+  // мастерская (TZ-A13): деталь крупно, улучшения, живая анимация
+  const ws = el('button', 'insp-workshop', 'Открыть в мастерской');
+  ws.title = 'Клавиша E или двойной щелчок по детали';
+  ws.addEventListener('click', () => openWorkshop(state, x, y));
+  root.append(ws);
 
   els.status = el('div', 'insp-status');
   root.append(els.status);

@@ -19,13 +19,13 @@ export function upgradePrims(tile) {
     if (id === 'bearings') {
       for (const s of sides) {
         const [du, dv, plane] = SIDE[s];
-        out.push({ k: 'ring', c: [du * 0.4, dv * 0.4, AXIS_Z], r: 0.12, w: 0.04, plane, mat: 'e+2' });
-        out.push({ k: 'ring', c: [du * 0.4, dv * 0.4, AXIS_Z], r: 0.08, w: 0.02, plane, mat: 'e+1' });
+        out.push({ k: 'ring', c: [du * 0.4, dv * 0.4, AXIS_Z], r: 0.105, w: 0.03, plane, mat: 'e+1' });
+        out.push({ k: 'ring', c: [du * 0.4, dv * 0.4, AXIS_Z], r: 0.075, w: 0.018, plane, mat: 'e+2' });
       }
     } else if (id === 'alloy') {
       for (const t of [-0.16, 0.16]) out.push({ k: 'ring', c: along(t), r: 0.09, w: 0.03, plane: main[2], mat: 'metal' });
     } else if (id === 'fins') {
-      for (let i = 0; i < 5; i++) out.push({ k: 'disc', c: along(-0.24 + i * 0.12), r: 0.19, h: 0.018, plane: main[2], mat: 'e-1' });
+      for (let i = 0; i < 5; i++) out.push({ k: 'disc', c: along(-0.22 + i * 0.11), r: 0.145, h: 0.014, plane: main[2], mat: 'e' });
     }
   }
   return out;

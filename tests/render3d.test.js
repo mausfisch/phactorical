@@ -61,3 +61,21 @@ test('render3d: пластина со скруглением — 2 бруска 
   eq(s.out.filter((i) => i.shape === 'cyl').length, 4);
   for (const i of s.out) ok(apply(i.m, [0, -0.5, 0])[2] >= -1e-6 || i.shape !== 'cyl');
 });
+
+const det3 = (m) => m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]);
+
+test('render3d: все матрицы экземпляров правые (det > 0) — иначе three.js рисует изнанку', () => {
+  const s = collect();
+  const F = makeFrame(0, 0, Math.PI / 2);
+  primsToInstances(s, F, [
+    { k: 'capsule', a: [0, 0, 0.1], b: [0, 0, 1.5], w: 0.1, mat: 'e' },
+    { k: 'capsule', a: [-0.4, 0.1, 0.3], b: [0.4, -0.2, 0.6], w: 0.1, h: 0.1, mat: 'e' },
+    { k: 'disc', c: [0, 0, 0.3], r: 0.2, h: 0.1, plane: 'u', mat: 'e' },
+    { k: 'disc', c: [0, 0, 0.3], r: 0.2, h: 0.1, plane: 'v', mat: 'e' },
+    { k: 'ring', c: [0, 0, 0.3], r: 0.2, w: 0.03, plane: 'v', ticks: 4, mat: 'e' },
+    { k: 'ring', c: [0, 0, 0.3], r: 0.2, w: 0.03, plane: 'u', mat: 'e' },
+    { k: 'slab', u: [-0.3, 0.3], v: [-0.3, 0.3], z: [0, 0.2], r: 0.1, mat: 'e' },
+    { k: 'arc', c: [0, 0, 0.3], r: 0.3, a0: 0, a1: 2, w: 0.05, mat: 'e' },
+  ], MAT);
+  for (const i of s.out) ok(det3(i.m) > 0, `${i.shape}: det ${det3(i.m)}`);
+});

@@ -8,6 +8,7 @@ import { initPvDiagram } from './pvDiagram.js';
 import { initTooltips } from './tooltip.js';
 import { initBlueprints, updateBlueprints } from './blueprintsPanel.js';
 import { initStats, updateStats } from './statsPanel.js';
+import { updateWorkshop, isOpen as workshopOpen, closeWorkshop } from './workshop.js';
 
 const IDS = ['hud', 'goals', 'inspector', 'toasts'];
 
@@ -38,6 +39,7 @@ export function update(state) {
     if (e && id !== 'inspector') e.style.display = show ? '' : 'none';
   }
   if (!show) {
+    if (workshopOpen(state)) closeWorkshop(state);
     updateBlueprints(state);
     updateStats(state, 0);
     return;
@@ -48,4 +50,5 @@ export function update(state) {
   updateToasts(state);
   updateBlueprints(state);
   updateStats(state, state.paused ? 0 : dt);
+  updateWorkshop(state);
 }

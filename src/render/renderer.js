@@ -5,6 +5,7 @@ import { drawTerrain, drawRock, cellPath } from './terrain.js';
 import { drawTile, tileModel } from './drawComponents.js';
 import * as scene3d from '../render3d/scene3d.js';
 import * as post from './post.js';
+import { isOpen as workshopOpen, drawWorkshop } from '../ui/workshop.js';
 import { advanceAnim, animOf, ghosts } from './anim.js';
 import { getTheme, setTheme, themeVersion, applyCssVars, setGrainSource } from './theme.js';
 
@@ -99,6 +100,11 @@ export function draw(ctx, state) {
   if (!state.level || !state.grid) return;
 
   advanceAnim(state, dt);
+  // мастерская (TZ-A13) закрывает мир целиком — рисуем только её
+  if (workshopOpen(state) && scene3d.ready()) {
+    drawWorkshop(state, null, dt);
+    return;
+  }
   const glowMode = th.light.mode === 'glow';
   const lit = !glowMode && lightingActive(state);
   // адаптивное качество (TZ-A9): «Авто» опускается при тяжёлых кадрах; выбор человека — потолок
@@ -235,7 +241,7 @@ function lampLights(state) {
 function drawLampPools(ctx, view, state) {
   const lamps = lampLights(state);
   if (!lamps.length) return;
-  const rx = 2.4 * 45.25 * view.scale; // 2,4 клетки по горизонтали изометрии
+  const rx = 2.0 * 45.25 * view.scale; // 2 клетки по горизонтали изометрии
   for (const L of lamps) {
     const c = view.toScreen(L.x, L.y, 0);
     ctx.save();
@@ -245,7 +251,7 @@ function drawLampPools(ctx, view, state) {
     for (const k of [1, 0.66, 0.33]) {
       ctx.beginPath();
       ctx.arc(0, 0, rx * k, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(226, 214, 255, 0.035)';
+      ctx.fillStyle = 'rgba(226, 214, 255, 0.022)';
       ctx.fill();
     }
     ctx.restore();

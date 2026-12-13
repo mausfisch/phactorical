@@ -153,7 +153,7 @@ function init() {
     const mats = {
       // тёмное тело: лак и тонкая плёнка — перелив коралл → лаванда → мята в отражениях студии
       body: new T.MeshPhysicalMaterial({
-        color: '#ffffff', roughness: 0.3, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.08,
+        color: '#ffffff', roughness: 0.4, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.1,
         iridescence: 1, iridescenceIOR: 1.45, iridescenceThicknessMinimum: 220, iridescenceThicknessMaximum: 620, envMapIntensity: 2.4,
       }),
       // искры энергии: светятся сами, их подхватывает свечение кадра
@@ -164,7 +164,7 @@ function init() {
         clearcoat: 1, iridescence: 0.6, envMapIntensity: 1.6,
       }),
     };
-    S = { canvas, renderer, scene, world, camera, key, rim, catcher, points, geos, mats, pools: new Map(), colors: new Map(), board: '' };
+    S = { canvas, renderer, scene, world, main: makeWorld(world), camera, key, rim, catcher, points, geos, mats, colors: new Map(), board: '' };
   } catch (e) {
     failed = true;
     S = null;
@@ -172,12 +172,17 @@ function init() {
   }
 }
 
-function pool(shape, cls) {
+/** «Мир» экземпляров: группа в сцене и пулы InstancedMesh по паре фигура × класс. */
+function makeWorld(group) {
+  return { group, pools: new Map() };
+}
+
+function pool(w, shape, cls) {
   const k = `${shape}|${cls}`;
-  let p = S.pools.get(k);
+  let p = w.pools.get(k);
   if (!p) {
-    p = { shape, cls, mesh: null, cap: 0, n: 0 };
-    S.pools.set(k, p);
+    p = { w, shape, cls, mesh: null, cap: 0, n: 0 };
+    w.pools.set(k, p);
     grow(p, CAP0);
   }
   return p;
@@ -195,17 +200,41 @@ function grow(p, cap) {
   if (p.mesh) {
     mesh.instanceMatrix.array.set(p.mesh.instanceMatrix.array.subarray(0, p.n * 16));
     mesh.instanceColor.array.set(p.mesh.instanceColor.array.subarray(0, p.n * 3));
-    S.world.remove(p.mesh);
+    p.w.group.remove(p.mesh);
     p.mesh.dispose();
   }
-  S.world.add(mesh);
+  p.w.group.add(mesh);
   p.mesh = mesh;
   p.cap = cap;
 }
 
+/** Заполнить мир экземплярами: fill(sink). */
+function fillWorld(w, fill) {
+  for (const p of w.pools.values()) p.n = 0;
+  const sink = {
+    add(shape, cls, m, color) {
+      const p = pool(w, shape, cls);
+      if (p.n >= p.cap) grow(p, p.cap * 2);
+      p.mesh.instanceMatrix.array.set(m, p.n * 16);
+      const c = rgb(color, cls);
+      const a = p.mesh.instanceColor.array;
+      a[p.n * 3] = c[0];
+      a[p.n * 3 + 1] = c[1];
+      a[p.n * 3 + 2] = c[2];
+      p.n++;
+    },
+  };
+  fill(sink);
+  for (const p of w.pools.values()) {
+    p.mesh.count = p.n;
+    p.mesh.instanceMatrix.needsUpdate = true;
+    p.mesh.instanceColor.needsUpdate = true;
+  }
+}
+
 // Тёмные тона «фигуры» в 2D почти чёрные; в 3D им нужны полутона, иначе не видно ни света, ни перелива.
 // Три ступени тела (тень, полутон, свет) → три фиолетовых тона той же ступенчатой гаммы.
-const BODY3D = { '#0b0912': '#28233f', '#161229': '#37305c', '#221c40': '#4a4180' };
+const BODY3D = { '#0b0912': '#3a3460', '#161229': '#4b4380', '#221c40': '#5e54a6' };
 function rgb(hex, cls) {
   const k = `${hex}|${cls}`;
   let c = S.colors.get(k);
@@ -218,19 +247,6 @@ function rgb(hex, cls) {
   return c;
 }
 
-const sink = {
-  add(shape, cls, m, color) {
-    const p = pool(shape, cls);
-    if (p.n >= p.cap) grow(p, p.cap * 2);
-    p.mesh.instanceMatrix.array.set(m, p.n * 16);
-    const c = rgb(color, cls);
-    const a = p.mesh.instanceColor.array;
-    a[p.n * 3] = c[0];
-    a[p.n * 3 + 1] = c[1];
-    a[p.n * 3 + 2] = c[2];
-    p.n++;
-  },
-};
 
 /** Цвет и класс материала по имени (как theme.materialFor), с боковой гранью на ступень темнее. */
 export function materialResolver(opts, theme = getTheme()) {
@@ -353,14 +369,104 @@ export function render(state, W, H, fill, level = 0, lights = []) {
     L.intensity = 1.6 * q.s;
     L.distance = 1.2 + q.r * 1.1;
   });
-  for (const p of S.pools.values()) p.n = 0;
-  fill(sink);
-  for (const p of S.pools.values()) {
-    p.mesh.count = p.n;
-    p.mesh.instanceMatrix.needsUpdate = true;
-    p.mesh.instanceColor.needsUpdate = true;
-  }
+  fillWorld(S.main, fill);
   S.renderer.render(S.scene, c);
+  return S.canvas;
+}
+
+// ───────────── мастерская (TZ-A13): деталь крупно на подиуме, перспектива, своё освещение ─────────────
+
+function initStudio() {
+  const scene = new T.Scene();
+  scene.environment = S.scene.environment;
+  const group = new T.Group();
+  group.matrixAutoUpdate = false;
+  group.matrix.copy(S.world.matrix); // то же зеркало (x, y) → (y, x), что у мира
+  scene.add(group);
+  const key = new T.DirectionalLight('#fff4ee', 3.2);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.bias = -0.0003;
+  key.shadow.normalBias = 0.01;
+  group.add(key, key.target);
+  const rim = new T.DirectionalLight('#9d8cff', 2.6);
+  group.add(rim, rim.target);
+  const coral = new T.PointLight('#ff7a90', 5, 9, 2);
+  group.add(coral);
+  const hemi = new T.HemisphereLight('#b9b0ff', '#2a2440', 1.3);
+  hemi.position.set(0, 0, 1);
+  group.add(hemi);
+  // подиум: лаковый диск, светящаяся кромка, кольца с рисками — приборный вид постеров
+  const ped = new T.Group();
+  const top = new T.Mesh(new T.CylinderGeometry(1, 1, 0.16, 96).rotateX(Math.PI / 2), new T.MeshPhysicalMaterial({
+    color: '#151225', roughness: 0.62, metalness: 0.05, clearcoat: 0.35, clearcoatRoughness: 0.4, envMapIntensity: 0.45,
+  }));
+  top.position.z = -0.08;
+  top.receiveShadow = true;
+  ped.add(top);
+  const lav = new T.MeshBasicMaterial({ color: '#a99bff', toneMapped: false });
+  const lavDim = new T.MeshBasicMaterial({ color: '#5d51a8', toneMapped: false });
+  const rimRing = new T.Mesh(new T.TorusGeometry(1, 0.008, 6, 128), lav);
+  ped.add(rimRing);
+  for (const r of [0.66, 0.33]) {
+    const ring = new T.Mesh(new T.TorusGeometry(r, 0.003, 4, 96), lavDim);
+    ring.position.z = 0.002;
+    ped.add(ring);
+  }
+  const tick = new T.BoxGeometry(0.004, 0.05, 0.004);
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * Math.PI * 2;
+    const m = new T.Mesh(tick, i % 6 === 0 ? lav : lavDim);
+    m.position.set(Math.cos(a) * 0.94, Math.sin(a) * 0.94, 0.003);
+    m.rotation.z = a + Math.PI / 2;
+    m.scale.y = i % 6 === 0 ? 1.6 : 1;
+    ped.add(m);
+  }
+  group.add(ped);
+  const camera = new T.PerspectiveCamera(28, 1, 0.05, 200);
+  camera.up.set(0, 0, 1);
+  S.studio = { scene, world: makeWorld(group), key, rim, coral, ped, camera };
+}
+
+/**
+ * Нарисовать мастерскую. view: { target: [x, y, z] (мир), radius (клетки), yaw, pitch, dist }.
+ * @returns холст или null
+ */
+export function renderStudio(w, h, fill, view) {
+  if (!S) return null;
+  if (!S.studio) initStudio();
+  const st = S.studio;
+  const dpr = Math.min(2, (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1);
+  if (S.W !== w || S.H !== h || S.dpr !== dpr) {
+    S.renderer.setPixelRatio(dpr);
+    S.renderer.setSize(w, h, false);
+    S.W = w;
+    S.H = h;
+    S.dpr = dpr;
+  }
+  if (!S.renderer.shadowMap.enabled) S.renderer.shadowMap.enabled = true;
+  const [tx, ty, tz] = view.target;
+  const R = view.radius;
+  st.ped.position.set(tx, ty, 0);
+  st.ped.scale.set(R, R, 1);
+  st.key.position.set(tx - 3, ty - 2, 5);
+  st.key.target.position.set(tx, ty, 0);
+  const sc = st.key.shadow.camera;
+  sc.left = -R - 0.5; sc.right = R + 0.5; sc.top = R + 0.5; sc.bottom = -R - 0.5; sc.near = 0.5; sc.far = 20;
+  sc.updateProjectionMatrix();
+  st.rim.position.set(tx + 3, ty - 4, 3);
+  st.rim.target.position.set(tx, ty, 0);
+  st.coral.position.set(tx - 2.2, ty + 1.8, 1.4);
+  const c = st.camera;
+  c.aspect = w / h;
+  c.updateProjectionMatrix();
+  // в пространстве three цель — (y, x, z) из-за зеркала мира
+  const d = view.dist;
+  const cp = Math.cos(view.pitch);
+  c.position.set(ty + d * cp * Math.cos(view.yaw), tx + d * cp * Math.sin(view.yaw), tz + d * Math.sin(view.pitch));
+  c.lookAt(ty, tx, tz);
+  fillWorld(st.world, fill);
+  S.renderer.render(st.scene, c);
   return S.canvas;
 }
 
@@ -403,13 +509,7 @@ export function renderIcon(ctx, size, fill) {
     S.H = 256;
     S.dpr = dpr;
   }
-  for (const p of S.pools.values()) p.n = 0;
-  fill(sink);
-  for (const p of S.pools.values()) {
-    p.mesh.count = p.n;
-    p.mesh.instanceMatrix.needsUpdate = true;
-    p.mesh.instanceColor.needsUpdate = true;
-  }
+  fillWorld(S.main, fill);
   const z = size / 84;
   const cam = S.iconCam || (S.iconCam = new T.OrthographicCamera(-1, 1, 1, -1, 1, 400));
   cam.up.set(0, 0, 1);

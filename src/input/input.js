@@ -11,6 +11,7 @@ import { initPalette, updatePalette, selectTool, visibleTools, focusSearch } fro
 import { begin, commit, flush, undo, redo } from '../edit/history.js';
 import { copyRegion, rotateClip, canPaste, paste, removeArea, pasteOrigin } from '../edit/selection.js';
 import { togglePanel } from '../ui/panels.js';
+import { openWorkshop, closeWorkshop } from '../ui/workshop.js';
 
 const LINE_TYPES = new Set(['shaft', 'belt']);
 const PAN_SPEED = 600; // px/с
@@ -181,6 +182,16 @@ function dispatch(kind, ev) {
 }
 
 function onKeyDown(ev) {
+  // мастерская (TZ-A13): пока открыта, игра клавиш не слышит; Esc и E закрывают
+  const S = stateRef;
+  if (S && S.ui && S.ui.workshop) {
+    if (ev.code === 'Escape' || ev.code === 'KeyE') closeWorkshop(S);
+    return;
+  }
+  if (ev.code === 'KeyE' && active() && S && S.selected && !(ev.target && /INPUT|TEXTAREA/.test(ev.target.tagName))) {
+    openWorkshop(S, S.selected.x, S.selected.y);
+    return;
+  }
   if (!active()) return;
   const tag = ev.target && ev.target.tagName;
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
@@ -304,6 +315,10 @@ export function initInput(canvas, state) {
     if (stateRef) stateRef.hover = null;
   });
   canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  canvas.addEventListener('dblclick', () => {
+    const s = stateRef;
+    if (s && s.scene === 'level' && s.selected && !s.tool && getTile(s, s.selected.x, s.selected.y)) openWorkshop(s, s.selected.x, s.selected.y);
+  });
   canvas.addEventListener('wheel', (ev) => {
     if (!active()) return;
     ev.preventDefault();

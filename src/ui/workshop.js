@@ -1,0 +1,277 @@
+// Мастерская станка (TZ-A13): деталь или вся машина из модулей крупно на подиуме — живая анимация
+// с той же фазой, что в мире, вращение мышью, гнёзда улучшений с формулами, параметры.
+// Открывается кнопкой «Мастерская» в инспекторе, клавишей E или двойным щелчком по детали.
+// Пока она открыта, мир за ней не рисуется (экономия кадра), но симуляция идёт.
+
+import { COMPONENTS } from '../components.js';
+import { key, parseKey } from '../state.js';
+import { fmt } from '../fmt.js';
+import { UPGRADES, SLOTS, upgradesFor, modsOf, toggleMod } from '../upgrades.js';
+import { tileModel } from '../render/drawComponents.js';
+import { animOf } from '../render/anim.js';
+import * as scene3d from '../render3d/scene3d.js';
+import { buildParams, machineOf, statusText } from './inspector.js';
+import { touch } from '../edit/history.js';
+
+let root = null;
+let els = null;
+let drag = null;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+/** Клетки, которые показывает мастерская: машина целиком или одна деталь. */
+export function workshopTiles(state, x, y) {
+  const k = key(x, y);
+  const m = machineOf(state, k);
+  const keys = m && m.tiles && m.tiles.length ? [...new Set([...(m.tiles || []), m.conv].filter(Boolean))] : [k];
+  return keys.map((kk) => parseKey(kk));
+}
+
+/** Центр и радиус подиума по клеткам (в клетках мира). */
+export function framing(cells) {
+  let sx = 0;
+  let sy = 0;
+  for (const [x, y] of cells) {
+    sx += x + 0.5;
+    sy += y + 0.5;
+  }
+  const cx = sx / cells.length;
+  const cy = sy / cells.length;
+  let r = 0;
+  for (const [x, y] of cells) r = Math.max(r, Math.hypot(x + 0.5 - cx, y + 0.5 - cy));
+  return { cx, cy, radius: Math.max(0.85, r + 0.85) };
+}
+
+export function isOpen(state) {
+  return !!(state.ui && state.ui.workshop);
+}
+
+export function openWorkshop(state, x, y) {
+  if (typeof document === 'undefined') return;
+  const tile = state.grid && state.grid.tiles[y * state.grid.w + x];
+  if (!tile) return;
+  state.ui.workshop = { x, y, yaw: -2.25, pitch: 0.5, zoom: 1, auto: true, idle: 0 };
+  state.selected = { x, y };
+  state.tool = null;
+  build(state);
+  state.events.push({ type: 'ui_click' });
+}
+
+export function closeWorkshop(state) {
+  if (state.ui) state.ui.workshop = null;
+  if (root) {
+    root.style.display = 'none';
+    root.innerHTML = '';
+  }
+  els = null;
+}
+
+function build(state) {
+  const ws = state.ui.workshop;
+  const tile = state.grid.tiles[ws.y * state.grid.w + ws.x];
+  const def = COMPONENTS[tile.type];
+  if (!root) {
+    root = el('div', null);
+    root.id = 'workshop';
+    document.body.append(root);
+  }
+  root.innerHTML = '';
+  root.style.display = 'block';
+  const canvas = el('canvas', 'ws-canvas');
+  root.append(canvas);
+
+  const head = el('div', 'ws-head');
+  const back = el('button', 'ws-back', 'Готово');
+  back.addEventListener('click', () => closeWorkshop(state));
+  const m = machineOf(state, key(ws.x, ws.y));
+  head.append(back, el('h1', 'ws-title', m && m.headTile ? `Станок: ${COMPONENTS[m.headTile.type].name.toLowerCase()}` : def.name), el('p', 'ws-desc', def.desc || ''));
+  root.append(head);
+  root.append(el('div', 'ws-hint', 'Тяни, чтобы повернуть. Колесо — ближе или дальше.'));
+  const dial = el('div', 'ws-dial');
+  const dialVal = el('span', 'ws-dial-val');
+  dial.append(dialVal);
+  root.append(dial);
+
+  const sheet = el('aside', 'ws-sheet');
+  // живые числа
+  sheet.append(el('h2', 'ws-h', 'Сейчас'));
+  const status = el('div', 'ws-status');
+  const stats = el('div', 'ws-stats');
+  sheet.append(status, stats);
+  // улучшения
+  const ups = upgradesFor(tile.type);
+  const slots = el('div', 'ws-slots');
+  const list = el('div', 'ws-ups');
+  sheet.append(el('h2', 'ws-h', 'Улучшения'));
+  if (ups.length) {
+    sheet.append(el('p', 'ws-note', `Гнёзд ${SLOTS}. Каждое улучшение меняет одну величину в расчёте.`), slots, list);
+  } else {
+    sheet.append(el('p', 'ws-note', 'Этой детали улучшения не нужны: в ней нечему тереться и ломаться.'));
+  }
+  const cards = ups.map((u) => {
+    const card = el('div', 'ws-up');
+    const top = el('div', 'ws-up-top');
+    const name = el('div', 'ws-up-name', u.name);
+    const btn = el('button', 'ws-up-btn');
+    top.append(name, btn);
+    card.append(top, el('div', 'ws-up-what', u.what), el('div', 'ws-up-formula', u.formula), el('div', 'ws-up-why', u.why));
+    btn.addEventListener('click', () => {
+      touch(state, ws.x, ws.y, `mods:${ws.x},${ws.y}`);
+      const r = toggleMod(tile, u.id);
+      if (r.ok) state.events.push({ type: 'param_changed', x: ws.x, y: ws.y, key: 'mods', value: tile.params.mods || '' });
+      else {
+        card.classList.remove('deny');
+        void card.offsetWidth;
+        card.classList.add('deny');
+        msg.textContent = r.reason;
+      }
+      state.events.push({ type: 'ui_click' });
+      refreshSlots();
+    });
+    list.append(card);
+    return { u, card, btn };
+  });
+  const msg = el('p', 'ws-msg');
+  sheet.append(msg);
+  // параметры
+  let controls = [];
+  if (!tile.locked && Object.keys(def.params || {}).length) {
+    sheet.append(el('h2', 'ws-h', 'Параметры'));
+    const box = el('div', 'ws-params');
+    controls = buildParams(box, tile, state, ws.x, ws.y);
+    sheet.append(box);
+  }
+  root.append(sheet);
+
+  function refreshSlots() {
+    const mods = modsOf(tile);
+    slots.innerHTML = '';
+    for (let i = 0; i < SLOTS; i++) {
+      const id = mods[i];
+      const s = el('div', `ws-slot${id ? ' on' : ''}`);
+      s.append(el('div', 'ws-slot-n', `Гнездо ${i + 1}`), el('div', 'ws-slot-name', id ? UPGRADES[id].short : 'Свободно'));
+      slots.append(s);
+    }
+    for (const c of cards) {
+      const on = mods.includes(c.u.id);
+      c.card.classList.toggle('on', on);
+      c.btn.textContent = on ? 'Снять' : 'Поставить';
+      c.btn.classList.toggle('primary', !on);
+    }
+    if (mods.length < SLOTS) msg.textContent = '';
+  }
+  refreshSlots();
+
+  // вращение мышью и приближение колесом
+  canvas.addEventListener('pointerdown', (e) => {
+    drag = { x: e.clientX, y: e.clientY, yaw: ws.yaw, pitch: ws.pitch };
+    ws.auto = false;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    ws.yaw = drag.yaw - (e.clientX - drag.x) * 0.008;
+    ws.pitch = Math.max(0.08, Math.min(1.25, drag.pitch + (e.clientY - drag.y) * 0.006));
+  });
+  canvas.addEventListener('pointerup', () => {
+    drag = null;
+    ws.idle = 0;
+  });
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    ws.zoom = Math.max(0.55, Math.min(1.8, ws.zoom * Math.exp(e.deltaY * 0.0012)));
+  }, { passive: false });
+
+  els = { canvas, status, stats, dialVal, controls, tile, refreshSlots, lastNum: 0 };
+}
+
+function statRows(state, cells) {
+  const out = [];
+  const k = key(cells[0][0], cells[0][1]);
+  const ws = state.ui.workshop;
+  const r = state.sim && state.sim.tiles ? state.sim.tiles[key(ws.x, ws.y)] || state.sim.tiles[k] : null;
+  if (!r) return out;
+  out.push(['ω', fmt(r.omega || 0, 'рад/с')]);
+  if (r.torque != null) out.push(['Момент', fmt(Math.abs(r.torque || 0), 'Н·м')]);
+  out.push(['Мощность', fmt(Math.abs(r.power || 0), 'Вт')]);
+  if (r.info && r.info.Pmax) out.push(['Предел ветра', fmt(r.info.Pmax, 'Вт')]);
+  if (r.load) {
+    out.push(['Нагрузка', `${Math.round((r.load.u || 0) * 100)} %`]);
+    if (Number.isFinite(r.load.T)) out.push(['Температура', `${Math.round(r.load.T - 273.15)} °C`]);
+  }
+  if (r.eta != null && r.eta < 1) out.push(['КПД пути', fmt(r.eta, '')]);
+  return out;
+}
+
+/** Каждый кадр из ui.update: числа и параметры. */
+export function updateWorkshop(state) {
+  if (!els || !isOpen(state)) return;
+  const ws = state.ui.workshop;
+  const tile = state.grid.tiles[ws.y * state.grid.w + ws.x];
+  if (tile !== els.tile) {
+    closeWorkshop(state);
+    return;
+  }
+  for (const c of els.controls) c();
+  const now = performance.now();
+  if (now - els.lastNum < 150) return;
+  els.lastNum = now;
+  const r = state.sim && state.sim.tiles ? state.sim.tiles[key(ws.x, ws.y)] : null;
+  els.status.textContent = statusText((r && r.status) || 'idle');
+  els.status.dataset.s = (r && r.status) || 'idle';
+  const rows = statRows(state, [[ws.x, ws.y]]);
+  els.stats.innerHTML = '';
+  for (const [a, b] of rows) {
+    const cell = el('div', 'ws-stat');
+    cell.append(el('div', 'ws-stat-v', b), el('div', 'ws-stat-k', a));
+    els.stats.append(cell);
+  }
+  const deg = Math.round(((((-ws.yaw * 180) / Math.PI) % 360) + 360) % 360);
+  els.dialVal.textContent = `${deg}°`;
+}
+
+/** Кадр 3D: вместо мира, пока мастерская открыта. dt — секунды реального времени. */
+export function drawWorkshop(state, view, dt) {
+  if (!els || !isOpen(state)) return;
+  const ws = state.ui.workshop;
+  if (ws.auto) ws.yaw -= dt * 0.18;
+  else if (!drag && (ws.idle += dt) > 6) ws.auto = true; // 6 с без рук — снова медленно кружит
+  const cv = els.canvas;
+  const W = cv.clientWidth;
+  const H = cv.clientHeight;
+  if (!W || !H) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+  }
+  const cells = workshopTiles(state, ws.x, ws.y);
+  const { cx, cy, radius } = framing(cells);
+  // высота самой высокой детали (единицы модели → клетки 3D: ÷ 2) — по ней кадрируем вертикаль
+  let h3 = 0.3;
+  for (const [x, y] of cells) {
+    const t = state.grid.tiles[y * state.grid.w + x];
+    if (t && COMPONENTS[t.type]) h3 = Math.max(h3, COMPONENTS[t.type].height / 2);
+  }
+  const fit = Math.max(radius * 0.95, h3 * 0.8);
+  // подиум в левой части: справа шторка — смещаем цель вправо, чтобы деталь была в центре свободного места
+  const img = scene3d.renderStudio(W, H, (sink) => {
+    const theme = null;
+    for (const [x, y] of cells) {
+      const t = state.grid.tiles[y * state.grid.w + x];
+      if (!t) continue;
+      const k = key(x, y);
+      const m = tileModel({ pass: 'color', scale: 3, lod: 0 }, t, x, y, state.sim.tiles[k], animOf(state, k), state);
+      if (m) scene3d.primsToInstances(sink, m.frame, m.prims(), scene3d.materialResolver(m.opts, theme || undefined), { lod: 0 });
+    }
+  }, { target: [cx, cy, h3 * 0.42], radius: radius * 0.88, yaw: ws.yaw, pitch: ws.pitch, dist: (fit * 4.3 + 0.4) * ws.zoom });
+  const g = cv.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, cv.width, cv.height);
+  if (img) g.drawImage(img, 0, 0, cv.width, cv.height);
+}
