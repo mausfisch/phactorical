@@ -4,6 +4,9 @@ import { drawIcon } from '../render/drawComponents.js';
 import { formulaById, FORMULAS } from '../formulas.js';
 
 let keyHandler = null;
+let activeCard = null;
+let returnFocus = null;
+let blocked = [];
 
 function el(tag, cls, html) {
   const e = document.createElement(tag);
@@ -26,26 +29,48 @@ export function hideAll() {
     window.removeEventListener('keydown', keyHandler, true);
     keyHandler = null;
   }
+  activeCard = null;
+  for (const element of blocked) element.inert = false;
+  blocked = [];
+  if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+  returnFocus = null;
+}
+
+/** Открыт ли блокирующий игровой ввод диалог. */
+export function isModalOpen() {
+  return activeCard !== null;
 }
 
 /** Открыть окно: затемнение + карточка; Enter нажимает главную кнопку. */
 function open(card, primary) {
   hideAll();
   const root = document.getElementById('modals');
+  activeCard = card;
+  returnFocus = document.activeElement;
+  blocked = [document.getElementById('game'), ...root.parentElement.children]
+    .filter((element) => element && element !== root && !element.inert);
+  for (const element of blocked) element.inert = true;
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  const title = card.querySelector('h2');
+  if (title) {
+    title.id = 'game-dialog-title';
+    card.setAttribute('aria-labelledby', title.id);
+  }
   const back = el('div', 'modal-back');
   back.append(card);
   root.append(back);
   requestAnimationFrame(() => back.classList.add('in'));
   if (primary) {
     keyHandler = (e) => {
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' && !card.contains(document.activeElement)) {
         e.preventDefault();
         e.stopPropagation();
         primary.click();
       }
     };
     window.addEventListener('keydown', keyHandler, true);
-    setTimeout(() => primary.focus(), 0);
+    primary.focus({ preventScroll: true });
   }
 }
 

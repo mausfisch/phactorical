@@ -62,20 +62,23 @@ export function tppParts(state, x, y) {
 
 /** Все ТЭЦ: по турбинам. coalIn — подача угля в котлы (из потоков). */
 export function solveTpp(state, coalIn) {
-  const out = [];
+  const turbines = [];
+  const boilerUsers = new Map();
   const { w, h, tiles } = state.grid;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const t = tiles[y * w + x];
       if (!t || t.type !== 'tpp_turbine') continue;
       const parts = tppParts(state, x, y);
-      const coal = parts.boiler ? coalIn[parts.boiler] || 0 : 0;
       const ok = !parts.missing.length;
-      const Pe = ok ? tppPower(coal) : 0;
-      out.push({ turbine: `${x},${y}`, ...parts, coal, ok, Pth: coal * C.Q_COAL * C.ETA_BOILER, eta: rankineEta(), Pe });
+      if (ok) boilerUsers.set(parts.boiler, (boilerUsers.get(parts.boiler) || 0) + 1);
+      turbines.push({ turbine: `${x},${y}`, ...parts, ok });
     }
   }
-  return out;
+  return turbines.map((parts) => {
+    const coal = parts.ok ? (coalIn[parts.boiler] || 0) / boilerUsers.get(parts.boiler) : 0;
+    return { ...parts, coal, Pth: coal * C.Q_COAL * C.ETA_BOILER, eta: rankineEta(), Pe: tppPower(coal) };
+  });
 }
 
 /**

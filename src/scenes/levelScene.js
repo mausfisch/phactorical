@@ -7,10 +7,10 @@ import * as ui from '../ui/ui.js';
 import * as effects from '../render/effects.js';
 import * as audio from '../audio/audio.js';
 import * as renderer from '../render/renderer.js';
-import { showIntro, showWin } from '../ui/modals.js';
+import { hideAll, showIntro, showWin } from '../ui/modals.js';
 import { markCompleted } from '../save.js';
 import { setScene } from './sceneManager.js';
-import { fmt, fmtPerMin } from '../fmt.js';
+import { formatGoal } from '../ui/goals.js';
 
 let winShown = false;
 
@@ -23,7 +23,9 @@ export function enter(state, levelId) {
   });
 }
 
-export function exit(state) {}
+export function exit() {
+  hideAll();
+}
 
 export function update(state, dt) {
   input.update(state);
@@ -50,8 +52,7 @@ export function draw(ctx, state) {
 /** Статистика для окна победы. */
 function winStats(state) {
   const g = state.goals[0];
-  let achieved = '';
-  if (g) achieved = g.item === 'parts' ? fmtPerMin(g.current, 'дет/мин') : fmt(g.current, 'кг/с');
+  const achieved = g ? formatGoal(g).current : '';
   return { achieved, time: state.time, formulas: state.unlockedFormulas.size };
 }
 

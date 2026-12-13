@@ -12,6 +12,7 @@ import { begin, commit, flush, undo, redo } from '../edit/history.js';
 import { copyRegion, rotateClip, canPaste, paste, removeArea, pasteOrigin } from '../edit/selection.js';
 import { togglePanel } from '../ui/panels.js';
 import { openWorkshop, closeWorkshop } from '../ui/workshop.js';
+import { isModalOpen } from '../ui/modals.js';
 
 const LINE_TYPES = new Set(['shaft', 'belt']);
 const PAN_SPEED = 600; // px/с
@@ -182,6 +183,10 @@ function dispatch(kind, ev) {
 }
 
 function onKeyDown(ev) {
+  if (isModalOpen()) {
+    held.clear();
+    return;
+  }
   // мастерская (TZ-A13): пока открыта, игра клавиш не слышит; Esc и E закрывают
   const S = stateRef;
   if (S && S.ui && S.ui.workshop) {
@@ -239,6 +244,7 @@ function onKeyDown(ev) {
       s.settings.lighting = s.settings.lighting === false;
       break;
     case 'Space':
+      if (tag === 'BUTTON' || tag === 'SUMMARY') break;
       s.paused = !s.paused;
       ev.preventDefault();
       break;
@@ -338,6 +344,7 @@ export function update(state) {
   const dt = lastT ? Math.min(0.1, (now - lastT) / 1000) : 0;
   lastT = now;
   flush(state); // всё, что изменилось за кадр, — одно действие истории
+  if (isModalOpen()) held.clear();
   if (state.scene === 'level' && state.level && canvasRef) {
     const { W, H } = screenSize();
     if (fittedGrid !== state.grid) {

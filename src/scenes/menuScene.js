@@ -4,7 +4,7 @@
 import { streamSegments, gearOutline } from '../render/menuArt.js';
 import * as post from '../render/post.js';
 import { setScene } from './sceneManager.js';
-import { LEVELS } from '../levels/levels.js';
+import { getLevel, LEVELS } from '../levels/levels.js';
 import { loadProgress, saveProgress, isUnlocked, levelOrder } from '../save.js';
 import { getTheme } from '../render/theme.js';
 import { paintGrain } from '../render/grain.js';
@@ -25,6 +25,12 @@ function params() {
 }
 
 const unlockAll = () => params().get('unlockall') === '1';
+
+/** Проверенный идентификатор уровня из ссылки, либо null для меню. */
+export function linkedLevel(query) {
+  const id = query.get('level');
+  return id === 'rocket' || getLevel(id) ? id : null;
+}
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -125,7 +131,7 @@ function build(state) {
 export function enter(state) {
   if (!urlHandled) {
     urlHandled = true;
-    const id = params().get('level');
+    const id = linkedLevel(params());
     if (id) {
       go(state, id);
       return;

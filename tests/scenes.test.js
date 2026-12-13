@@ -1,7 +1,14 @@
 import { test, eq, ok } from './lib.js';
 import { registerScene, setScene, currentScene } from '../src/scenes/sceneManager.js';
 import * as levelScene from '../src/scenes/levelScene.js';
+import { linkedLevel } from '../src/scenes/menuScene.js';
 import { createState } from '../src/state.js';
+
+test('меню: ссылка принимает главы, песочницу и ракету; неизвестный id остаётся в меню', () => {
+  for (const id of ['ch1', 'ch4', 'sandbox', 'rocket']) eq(linkedLevel(new URLSearchParams({ level: id })), id);
+  eq(linkedLevel(new URLSearchParams({ level: 'missing' })), null);
+  eq(linkedLevel(new URLSearchParams()), null);
+});
 
 function fakeScene(log, name) {
   return {
