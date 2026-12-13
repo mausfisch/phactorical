@@ -81,6 +81,9 @@ export const THEMES = {
     },
     terrain: {
       ore: { base: oklch(0.19, 0.04, 275), dot: OP_ORE },
+      cu: { base: oklch(0.19, 0.04, 275), dot: oklch(0.62, 0.13, 45) }, // медь (TZ-B9)
+      al: { base: oklch(0.19, 0.04, 275), dot: oklch(0.56, 0.11, 20) }, // бокситы
+      coalbed: { base: oklch(0.15, 0.02, 275), dot: oklch(0.42, 0.03, 280) }, // угольный пласт
       river: { base: oklch(0.215, 0.05, 262), streak: OP_RAMP[5] },
       rock: { top: OP_BG, side: OP_BG },
       dock: { base: oklch(0.26, 0.01, 250), plank: OP_RAMP[0] },
@@ -99,7 +102,13 @@ export const THEMES = {
       off: { base: OP_OFF },
     },
     categories: { source: OP_RAMP[5], transmission: OP_RAMP[3], consumer: OP_RAMP[1], logistics: OP_RAMP[4], storage: OP_RAMP[2] },
-    items: { ore: OP_ORE, coal: OP_COAL, parts: OP_WHITE, plate: OP_RAMP[4], gear: oklch(0.88, 0.1, 95), bar: OP_RAMP[2] },
+    items: {
+      ore: OP_ORE, coal: OP_COAL, parts: OP_WHITE, plate: OP_RAMP[4], gear: oklch(0.88, 0.1, 95), bar: OP_RAMP[2],
+      // завод (TZ-B9): руды тёмные, металлы светлые, изделия — акцентные
+      cu_ore: oklch(0.6, 0.12, 45), bauxite: oklch(0.55, 0.1, 25), iron: oklch(0.78, 0.02, 260), copper: oklch(0.68, 0.13, 50),
+      cu_pure: oklch(0.75, 0.14, 55), aluminium: oklch(0.9, 0.01, 250), sheet: oklch(0.7, 0.03, 250), wire: oklch(0.8, 0.13, 60),
+      motor: oklch(0.82, 0.12, 180), frame: oklch(0.85, 0.05, 280), pump: oklch(0.72, 0.19, 10),
+    },
     status: { ok: OP_RAMP[5], stalled: OP_ACCENT, warn: oklch(0.8, 0.1, 10), off: OP_OFF },
     overlay: {
       power: OP_RAMP[6],

@@ -30,6 +30,14 @@ function buildMap() {
       }
     }
   }
+  // завод (TZ-B9): медь, бокситы и угольный пласт — к западу и югу, вдали от стресс-карты
+  for (const [cx, cy, r, c] of [[6, 27, 2.2, 'c'], [13, 29, 1.8, 'b'], [33, 26, 2.0, 'k'], [45, 29, 1.6, 'c']]) {
+    for (let y = Math.floor(cy - r); y <= cy + r; y++) {
+      for (let x = Math.floor(cx - r); x <= cx + r; x++) {
+        if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r && g[y] && g[y][x] === '.') set(x, y, c);
+      }
+    }
+  }
   // пристань угля у первой реки
   for (let x = 12; x <= 15; x++) set(x, 3 + Math.round(1.5 * Math.sin(x / 7)) + 2, 'D');
   set(13, 3 + Math.round(1.5 * Math.sin(13 / 7)) + 2, 'C');

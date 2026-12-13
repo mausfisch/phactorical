@@ -20,8 +20,8 @@ export function animPhase(state, k) {
 }
 
 const TAU = Math.PI * 2;
-const RED = new Set(['stalled', 'jammed', 'conflict', 'loop']);
-const WARN = new Set(['blocked', 'overloaded', 'starved', 'coal_limited']);
+const RED = new Set(['stalled', 'jammed', 'conflict', 'loop', 'no_power']);
+const WARN = new Set(['blocked', 'overloaded', 'starved', 'coal_limited', 'low_power', 'tpp_incomplete']);
 
 /** Статус тайла → ключ цвета индикатора и флаг «приглушить». */
 function statusOf(res, def) {

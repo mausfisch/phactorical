@@ -66,13 +66,14 @@ export const brake = {
 
 export const lampPost = {
   height: 2.2,
-  prims() {
+  prims(p, a, ctx) {
+    const lit = !(ctx && ctx.res && ctx.res.info && ctx.res.info.lit === 0); // без сети (TZ-B9) — погас
     return [
       { k: 'disc', c: [0, 0, 0.06], r: 0.2, h: 0.06, plane: 'h', mat: 'e-2' },
       { k: 'capsule', a: [0, 0, 0.06], b: [0, 0, 2.0], w: 0.06, mat: 'e-1' },
       { k: 'capsule', a: [0, 0, 2.0], b: [0.22, 0, 2.0], w: 0.05, mat: 'e-1' },
       { k: 'disc', c: [0.22, 0, 2.0], r: 0.13, h: 0.06, plane: 'h', mat: 'e' },
-      { k: 'dot', c: [0.22, 0, 1.9], r: 0.075, mat: 'status' }, // лампа: «работает» — светлая
+      { k: 'dot', c: [0.22, 0, 1.9], r: 0.075, mat: lit ? 'status' : 'e-1' }, // лампа: горит, если есть ток
       { k: 'ring', c: [0, 0, 0.07], r: 0.15, w: 0.02, plane: 'h', mat: 'e+1' },
     ];
   },

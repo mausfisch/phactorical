@@ -5,6 +5,9 @@ import { drawTerrain, drawRock, cellPath } from './terrain.js';
 import { drawTile, tileModel } from './drawComponents.js';
 import * as scene3d from '../render3d/scene3d.js';
 import * as post from './post.js';
+import { poleSpans } from '../sim/factory.js';
+import { cylinder } from '../render3d/prims.js';
+import { POLE_TOP } from './models/opart/factory.js';
 import { isOpen as workshopOpen, drawWorkshop } from '../ui/workshop.js';
 import { advanceAnim, animOf, ghosts } from './anim.js';
 import { getTheme, setTheme, themeVersion, applyCssVars, setGrainSource } from './theme.js';
@@ -232,7 +235,12 @@ function lampLights(state) {
   const { w, tiles } = state.grid;
   for (let i = 0; i < tiles.length; i++) {
     const t = tiles[i];
-    if (t && t.type === 'lamp') out.push({ x: (i % w) + 0.5, y: ((i / w) | 0) + 0.5, s: 1.6, r: 2.6, lamp: 1, pink: 0 });
+    if (!t || t.type !== 'lamp') continue;
+    const x = i % w;
+    const y = (i / w) | 0;
+    const r = state.sim && state.sim.tiles[`${x},${y}`];
+    const lit = r && r.info && r.info.lit != null ? r.info.lit : 1; // без сети (TZ-B9) не горит
+    if (lit > 0.05) out.push({ x: x + 0.5, y: y + 0.5, s: 1.6 * lit, r: 2.6, lamp: 1, pink: 0 });
   }
   return out;
 }
@@ -284,6 +292,22 @@ function draw3d(ctx, view, state, list) {
         resolvers.set(rk, res);
       }
       scene3d.primsToInstances(sink, m.frame, m.prims(), res, { lod: view.lod });
+    }
+    // провода ЛЭП (TZ-B9): провисают цепной линией между опорами
+    const wire = getTheme().energy ? getTheme().energy[5] : '#b3dcd8';
+    for (const [[ax, ay], [bx, by]] of poleSpans(state)) {
+      const z = POLE_TOP / 2;
+      const L = Math.hypot(ax - bx, ay - by);
+      const sag = 0.06 + 0.03 * L;
+      for (const off of [-0.15, 0.15]) {
+        let prev = null;
+        for (let i = 0; i <= 10; i++) {
+          const t = i / 10;
+          const p = [ax + 0.5 + (bx - ax) * t + off * 0.7, ay + 0.5 + (by - ay) * t - off * 0.7, z - sag * 4 * t * (1 - t)];
+          if (prev) cylinder(sink, prev, p, 0.007, 'glow', wire);
+          prev = p;
+        }
+      }
     }
     // призраки удалённых: растворяются стеклом, уменьшаясь и поднимаясь
     for (const g of ghosts(state)) {

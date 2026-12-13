@@ -8,7 +8,7 @@ import { getTile, key } from '../state.js';
 import { formulasFor } from '../formulas.js';
 import { drawIcon } from '../render/drawComponents.js';
 import { getPanel, togglePanel } from './panels.js';
-import { RECIPES, ITEM_NAMES } from '../recipes.js';
+import { RECIPES, ITEM_NAMES, ITEMS_FACTORY, factoryRecipe } from '../recipes.js';
 import { copyRegion } from '../edit/selection.js';
 import { repairTile } from '../sim/stress.js';
 import { openWorkshop } from './workshop.js';
@@ -26,10 +26,14 @@ const STATUS = {
   no_drive: 'У ленты нет привода',
   loop: 'Лента замкнута в кольцо',
   coal_limited: 'Не хватает угля',
+  no_power: 'Нет электричества',
+  low_power: 'Мало электричества: работает долей мощности',
+  tpp_incomplete: 'ТЭЦ не собрана',
 };
 const STATUS_COLOR = {
   ok: 'var(--ok)', idle: 'var(--muted)', no_source: 'var(--muted)', no_drive: 'var(--muted)',
-  stalled: 'var(--stalled)', jammed: 'var(--stalled)', conflict: 'var(--stalled)', loop: 'var(--stalled)',
+  stalled: 'var(--stalled)', jammed: 'var(--stalled)', conflict: 'var(--stalled)', loop: 'var(--stalled)', no_power: 'var(--stalled)',
+  low_power: 'var(--warn)', tpp_incomplete: 'var(--warn)',
 };
 
 /** Подпись статуса решателя. */
@@ -59,6 +63,13 @@ const perMin = (x, unit) => (typeof x === 'number' && Number.isFinite(x) ? fmtPe
  * Строки «подпись — значение» для типа компонента.
  * @returns {[string, string][]}
  */
+/** Мощность с приставкой: Вт, кВт, МВт (TZ-B9 — ТЭЦ даёт мегаватты). */
+function pw(v) {
+  if (!Number.isFinite(v)) return num(v, 'Вт');
+  const a = Math.abs(v);
+  return a >= 1e6 ? num(v / 1e6, 'МВт') : a >= 1e3 ? num(v / 1e3, 'кВт') : num(v, 'Вт');
+}
+
 export function rowsFor(tile, res, state) {
   const I = (res && res.info) || {};
   const w = res && res.omega;
@@ -91,13 +102,40 @@ export function rowsFor(tile, res, state) {
       const k = C.ORE_PER_PART || 2;
       return [['Руда', `${num(r.ore, 'кг/с')}, всего ${num(t.ore, 'кг')}`], ['Уголь', `${num(r.coal, 'кг/с')}, всего ${num(t.coal, 'кг')}`],
         ['Детали', `${perMin((r.parts || 0) / k, 'дет/мин')}, всего ${num((t.parts || 0) / k, 'шт')}`],
-        ...['plate', 'gear', 'bar'].filter((it) => (r[it] || 0) > 0 || (t[it] || 0) > 0)
+        ...['plate', 'gear', 'bar', ...ITEMS_FACTORY].filter((it) => (r[it] || 0) > 0 || (t[it] || 0) > 0)
           .map((it) => [ITEM_NAMES[it], `${num(r[it], 'кг/с')}, всего ${num(t[it], 'кг')}`])];
     }
     case 'coaldock':
       return [['Поставка', num(res ? res.rate : C.COALDOCK_RATE, 'кг/с')]];
     case 'flywheel':
       return [['ω', num(w, 'рад/с')], ['Энергия ½Jω²', num(res && res.inertia > 0 ? 0.5 * res.inertia * w * w : NaN, 'Дж')], ['Поток P', num(P, 'Вт')]];
+    // ── завод (TZ-B9) ──
+    case 'smelter': case 'rollmill': case 'wiredraw': case 'electrolyzer': case 'assembler': {
+      const rec = factoryRecipe(tile.type, tile.params || {});
+      if (!rec) return [];
+      const rows = [['Рецепт', `${rec.inputs.map((i) => `${ITEM_NAMES[i.item].toLowerCase()} ${num(i.kg, 'кг')}`).join(' + ')} → ${ITEM_NAMES[rec.output.item].toLowerCase()} ${num(rec.output.kg, 'кг')}`]];
+      for (const i of rec.inputs) rows.push([`Вход: ${ITEM_NAMES[i.item].toLowerCase()}`, num(I.inRates ? I.inRates[i.item] : 0, 'кг/с')]);
+      rows.push(['Операций', perMin(I.ops || 0, 'в мин')], ['Предел станка', perMin(I.capacity || 0, 'в мин')]);
+      if (I.short) rows.push(['Не хватает', ITEM_NAMES[I.short]]);
+      if (rec.energy.kind === 'elec') {
+        rows.push(['Энергия на операцию', num(rec.energy.E / 1e6, 'МДж')]);
+        if (I.grid) rows.push(['Сеть', `${pw(I.grid.supply)} из ${pw(I.grid.demand)}`]);
+      } else rows.push(['ω', num(w, 'рад/с')], ['M', num(M, 'Н·м')]);
+      return rows;
+    }
+    case 'generator':
+      return [['ω', num(w, 'рад/с')], ['M', num(M, 'Н·м')], ['P в сеть', pw(I.Pe)],
+        ...(I.grid ? [['Сеть', `${pw(I.grid.supply)}, нужно ${pw(I.grid.demand)}`]] : [['Сеть', 'не подключён']])];
+    case 'pole': case 'lamp':
+      return I.grid ? [['Сеть', `${pw(I.grid.supply)}, нужно ${pw(I.grid.demand)}`], ['Доля k', pct(I.grid.k)]] : [['Сеть', 'не подключено']];
+    case 'tpp_boiler': case 'tpp_turbine': case 'tpp_gen': case 'tpp_tower': {
+      const T = I.tpp;
+      if (!T) return [['ТЭЦ', 'рядом нет турбины']];
+      const rows = [];
+      if (T.missing && T.missing.length) rows.push(['Не хватает', T.missing.join(', ')]);
+      rows.push(['Уголь', num(T.coal, 'кг/с')], ['Тепло котла', pw(T.Pth)], ['КПД цикла', pct(T.eta)], ['Ток в сеть', pw(T.Pe)]);
+      return rows;
+    }
     case 'crankslider': case 'cam': case 'screw':
       return [['ω', num(w, 'рад/с')], ['Средний момент', num(M, 'Н·м')], ['P', num(P, 'Вт')]];
     default:

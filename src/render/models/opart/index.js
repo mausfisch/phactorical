@@ -16,6 +16,7 @@ import steam from './steam.js';
 import coaldock from './coaldock.js';
 import bridge from './bridge.js';
 import { windmill, brake, lampPost } from './infra.js';
+import { FACTORY_OPART } from './factory.js';
 import { OPART_MODULES } from './modules.js';
 
-export const OPART_MODELS = { crank, shaft, clutch, gearbox, bevel, tee, hoist, waterwheel, drill, belt, beltdrive, press, storage, steam, coaldock, bridge, windmill, brake, lamp: lampPost, ...OPART_MODULES };
+export const OPART_MODELS = { crank, shaft, clutch, gearbox, bevel, tee, hoist, waterwheel, drill, belt, beltdrive, press, storage, steam, coaldock, bridge, windmill, brake, lamp: lampPost, ...FACTORY_OPART, ...OPART_MODULES };

@@ -391,6 +391,53 @@ export const FORMULAS = [
       return `${fmt(M, 'Н·м')} · ${fmt(w, 'рад/с')} = ${fmt(M * w, 'Вт')}`;
     },
   }),
+  // ── TZ-B9: завод ──
+  def({
+    id: 'faraday', chapter: 4, title: 'Закон Фарадея',
+    html: `${i('m')} = ${i('M')}·${i('I')}·${i('t')} / (${i('z')}·${i('F')}),  ${i('E')} = ${i('U')}·${i('z')}·${i('F')} / ${i('M')}`,
+    explain: 'Каждый атом металла забирает z электронов. Сколько заряда прошло — столько и металла на катоде. Энергия на килограмм — заряд на килограмм, умноженный на напряжение ванны: у алюминия 48 МДж/кг, у меди меньше 1.',
+    appliesTo: ['electrolyzer'], unlock: { event: 'placed', tileType: 'electrolyzer' },
+    values: (ctx) => {
+      const I = (ctx.res && ctx.res.info) || {};
+      need(I.ops);
+      return `${fmt(I.ops * 60, '')} операций в минуту, сеть ${fmt(I.grid ? I.grid.supply : 0, 'Вт')}`;
+    },
+  }),
+  def({
+    id: 'rankine', chapter: 4, title: 'КПД ТЭЦ',
+    html: `${i('P')}${sub('эл')} = ${i('ṁ')}·${i('q')}·${i('η')}${sub('к')}·0,6·(1 − ${i('T')}${sub('х')}/${i('T')}${sub('г')})·${i('η')}${sub('г')}`,
+    explain: 'Котёл превращает уголь в пар 540 °C, турбина берёт из него работу, градирня охлаждает до 40 °C. Предел — Карно: чем холоднее «холодильник», тем больше электричества с того же угля. Остальное уходит теплом — его ТЭЦ и отдаёт городу.',
+    appliesTo: ['tpp_boiler', 'tpp_turbine', 'tpp_gen', 'tpp_tower'], unlock: { event: 'placed', tileType: 'tpp_turbine' },
+    values: (ctx) => {
+      const T = ctx.res && ctx.res.info && ctx.res.info.tpp;
+      need(T && T.coal);
+      return `${fmt(T.coal, 'кг/с')} · 29 МДж/кг · 0,88 · ${fmt(T.eta, '')} · 0,97 = ${fmt(T.Pe, 'Вт')}`;
+    },
+  }),
+  def({
+    id: 'generator_power', chapter: 4, title: 'Генератор',
+    html: `${i('P')}${sub('эл')} = ${i('η')}·${i('M')}·${i('ω')}`,
+    explain: 'Генератор — это тормоз, который отдаёт энергию током. Чем сильнее нагрузка M, тем больше тока, но тем тяжелее валу.',
+    appliesTo: ['generator'], unlock: { event: 'placed', tileType: 'generator' },
+    values: (ctx) => {
+      const { M } = p(ctx);
+      const w = om(ctx);
+      need(M, w);
+      return `0,92 · ${fmt(M, 'Н·м')} · ${fmt(w, 'рад/с')} = ${fmt(0.92 * M * w, 'Вт')}`;
+    },
+  }),
+  def({
+    id: 'deform_work', chapter: 4, title: 'Работа деформации',
+    html: `${i('W')} = ${i('σ')}·${i('V')}·ln(${i('A')}${sub('0')}/${i('A')}${sub('1')}) / ${i('η')}`,
+    explain: 'Чтобы металл потёк, напряжение должно дойти до предела текучести σ во всём объёме. Логарифм — потому что каждое следующее обжатие идёт по уже вытянутому металлу.',
+    appliesTo: ['rollmill', 'wiredraw'], unlock: { event: 'placed', tileType: 'rollmill' },
+  }),
+  def({
+    id: 'smelt_heat', chapter: 4, title: 'Теплота плавки',
+    html: `${i('m')}${sub('угля')} = ${i('m')}${sub('Fe')}·${i('Q')}${sub('Fe')} / (${i('q')}·${i('η')}${sub('печи')})`,
+    explain: 'Восстановить и расплавить килограмм железа — около 8,5 МДж. Уголь даёт 29 МДж/кг, печь удерживает половину: на 0,6 кг железа уходит 0,35 кг угля.',
+    appliesTo: ['smelter'], unlock: { event: 'placed', tileType: 'smelter' },
+  }),
   // ── прочность и нагрев (TZ-B8): открываются, когда деталь впервые нагружена (overload) ──
   def({
     id: 'shaft_torsion', chapter: 2, title: 'Кручение вала',

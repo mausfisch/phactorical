@@ -129,30 +129,29 @@ export function solvePower(state, gens, needs) {
   return { grids, gridOf };
 }
 
-/** Пролёты ЛЭП для рисования: пары соседних опор одной сети. */
+/** Пролёты ЛЭП для рисования: минимальное остовное дерево опор (пролёт ≤ 5 клеток) — без паутины. */
 export function poleSpans(state) {
   const poles = [];
   const { w, tiles } = state.grid;
   for (let i = 0; i < tiles.length; i++) if (tiles[i] && tiles[i].type === 'pole') poles.push([i % w, (i / w) | 0]);
-  const spans = [];
+  const edges = [];
   for (let i = 0; i < poles.length; i++) {
-    // каждая опора тянет провод к ближайшей опоре «впереди» по порядку — без паутины
-    let best = null;
-    let bd = Infinity;
-    for (let j = 0; j < poles.length; j++) {
-      if (i === j) continue;
+    for (let j = i + 1; j < poles.length; j++) {
       const [ax, ay] = poles[i];
       const [bx, by] = poles[j];
-      const d = Math.max(Math.abs(ax - bx), Math.abs(ay - by));
-      if (d > C.POLE_SPAN) continue;
-      const dd = Math.hypot(ax - bx, ay - by);
-      if (dd < bd && (j > i || true)) { bd = dd; best = j; }
-    }
-    if (best != null) {
-      const a = i < best ? i : best;
-      const b = i < best ? best : i;
-      if (!spans.some((s) => s[0] === a && s[1] === b)) spans.push([a, b]);
+      if (Math.max(Math.abs(ax - bx), Math.abs(ay - by)) <= C.POLE_SPAN) edges.push([Math.hypot(ax - bx, ay - by), i, j]);
     }
   }
-  return spans.map(([a, b]) => [poles[a], poles[b]]);
+  edges.sort((a, b) => a[0] - b[0]);
+  const parent = poles.map((_, i) => i);
+  const root = (i) => (parent[i] === i ? i : (parent[i] = root(parent[i])));
+  const spans = [];
+  for (const [, i, j] of edges) {
+    const a = root(i);
+    const b = root(j);
+    if (a === b) continue;
+    parent[a] = b;
+    spans.push([poles[i], poles[j]]);
+  }
+  return spans;
 }

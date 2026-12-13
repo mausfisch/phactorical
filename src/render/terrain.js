@@ -100,7 +100,7 @@ function drawDock(ctx, view, x, y, th) {
 function topColor(t, th) {
   if (t === 'river') return th.terrain.river.base;
   if (t === 'dock') return th.terrain.dock.base;
-  if (t === 'ore') return th.terrain.ore.base;
+  if (t === 'ore' || t === 'cu' || t === 'al' || t === 'coalbed') return (th.terrain[t] || th.terrain.ore).base;
   if (t === 'rock') return shade(th.terrain.rock.top, 0.9);
   return th.ground.top;
 }
@@ -172,8 +172,8 @@ function drawOpartTerrain(ctx, view, state, th) {
         ctx.fillStyle = th.terrain.dock.base;
         ctx.fill();
         drawDock(ctx, view, x, y, th);
-      } else if (t === 'ore') {
-        drawOreOpart(ctx, view, x, y, th, time);
+      } else if (t === 'ore' || t === 'cu' || t === 'al' || t === 'coalbed') {
+        drawOreOpart(ctx, view, x, y, th, time, (th.terrain[t] || th.terrain.ore).dot, t);
       }
     }
   }
@@ -279,11 +279,13 @@ function drawOpartRiver(ctx, view, state, th, time) {
 }
 
 /** Руда «Оп-арта»: решётка дисков, по которой бежит слабая волна размера (карта интенсивности, постер 3). */
-function drawOreOpart(ctx, view, x, y, th, time) {
-  ctx.fillStyle = th.terrain.ore.dot;
+function drawOreOpart(ctx, view, x, y, th, time, dot = th.terrain.ore.dot, kind = 'ore') {
+  ctx.fillStyle = dot;
+  // разные залежи — разный ритм: медь крупнее и реже, бокситы — мельче, пласт угля — ровный и тусклый
+  const size = kind === 'cu' ? 0.13 : kind === 'al' ? 0.08 : 0.1;
   for (const [u, v] of oreDots(x, y)) {
-    const k = 0.85 + 0.15 * Math.sin(time * 1.6 - (x + u + y + v) * 0.9);
-    const r = 0.1 * k * view.scale * 32;
+    const k = kind === 'coalbed' ? 1 : 0.85 + 0.15 * Math.sin(time * 1.6 - (x + u + y + v) * 0.9);
+    const r = size * k * view.scale * 32;
     const p = view.toScreen(x + u, y + v, 0);
     ctx.beginPath();
     ctx.ellipse(p.sx, p.sy, r, r * 0.5, 0, 0, Math.PI * 2);
@@ -315,7 +317,7 @@ export function drawTerrain(ctx, view, state) {
         ctx.lineWidth = 1;
         ctx.stroke();
       }
-      if (t === 'ore') drawOre(ctx, view, x, y, th);
+      if (t === 'ore' || t === 'cu' || t === 'al' || t === 'coalbed') drawOre(ctx, view, x, y, th);
       else if (t === 'river') drawRiver(ctx, view, x, y, time, th);
       else if (t === 'dock') drawDock(ctx, view, x, y, th);
     }
