@@ -89,3 +89,21 @@ test('A22: подсказки выключены — ничего не копи�
   eq(unread(s), 0);
   eq(pickReaction(s, [{ type: 'stalled' }], 100), null);
 });
+
+import { talkAbout } from '../src/ui/tutorial.js';
+import { partTalk } from '../src/levels/partTalk.js';
+test('13.12: Кассандра рассказывает о детали — живые числа, RU и EN, в главе один раз на тип', () => {
+  const s = run('ch2', getLevel('ch2').solution, 5);
+  const d = getLevel('ch2').solution.find((t) => t.type === 'waterwheel');
+  ok(talkAbout(s, d.x, d.y, true));
+  ok(s.paused && s.ui.dialog.lines.length >= 2);
+  const l = s.ui.dialog.lines[1];
+  ok(/рад\/с/.test(l.say) && /\d/.test(l.say) && l.en && /ω/.test(l.en), l.say);
+  s.ui.dialog = null;
+  eq(talkAbout(s, d.x, d.y, true), false, 'второй раз сама не открывается');
+  ok(talkAbout(s, d.x, d.y, false), 'по кнопке — всегда');
+  for (const type of getLevel('ch4').palette.concat(getLevel('ch2').palette)) {
+    const lines = partTalk(type, { tile: { type, params: {} }, res: null, state: s });
+    ok(lines && lines.every((x) => x.say && x.en && !/undefined|NaN/.test(x.say + x.en)), `${type}: нет рассказа или дыры`);
+  }
+});

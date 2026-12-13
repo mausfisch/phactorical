@@ -13,6 +13,8 @@ import { copyRegion } from '../edit/selection.js';
 import { repairTile } from '../sim/stress.js';
 import { openWorkshop } from './workshop.js';
 import { icon as uiIcon, statusInfo, itemIcon } from './icons.js';
+import { talkAbout } from './tutorial.js';
+import { hasTalk } from '../levels/partTalk.js';
 import { flowFor, statTiles, renderFlow, renderStats, renderBadge, renderInventory, renderSlots } from './plate.js';
 
 const STATUS = {
@@ -337,7 +339,12 @@ function build(state, x, y, tile) {
   close.innerHTML = uiIcon('x', 16);
   close.dataset.tip = 'Закрыть [Esc]';
   close.addEventListener('click', () => { state.selected = null; });
-  head.append(holder, name, ws, close);
+  const info = el('button', 'insp-btn');
+  info.innerHTML = uiIcon('info', 16);
+  info.dataset.tip = 'Кассандра расскажет о детали';
+  info.addEventListener('click', () => talkAbout(state, x, y));
+  if (!hasTalk(tile.type)) info.style.display = 'none';
+  head.append(holder, name, info, ws, close);
   root.append(head);
 
   els.flow = el('div', 'pl-flow');

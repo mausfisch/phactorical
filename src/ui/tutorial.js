@@ -2,6 +2,8 @@
 // Кассандра сама не появляется: новое кладётся в очередь, «!» в верхней панели зовёт; щелчок открывает диалог.
 import { TUTORIAL } from '../levels/tutorialSteps.js';
 import { INTRO, REACTIONS, IDLE_LINE } from '../levels/dialogues.js';
+import { partTalk } from '../levels/partTalk.js';
+import { getTile } from '../state.js';
 
 const COOLDOWN = 20; // с между реакциями
 
@@ -93,4 +95,25 @@ export function dialogNext(state) {
   d.i++;
   d.typed = 0;
   if (d.i >= d.lines.length) closeDialog(state);
+}
+
+/**
+ * Рассказ о детали в клетке (x, y): открыть диалог сразу (это ответ на щелчок игрока).
+ * auto — первое открытие инспектора в главе: только если подсказки включены и про этот тип ещё не говорили.
+ */
+export function talkAbout(state, x, y, auto = false) {
+  const tile = getTile(state, x, y);
+  if (!tile || !state.level) return false;
+  const m = mascotState(state);
+  const kind = tile.type.startsWith('tpp_') ? 'tpp' : tile.type;
+  if (auto) {
+    if (off(state) || state.level.sandbox || m.said.has(`part:${kind}`)) return false;
+  }
+  const res = state.sim && state.sim.tiles ? state.sim.tiles[`${x},${y}`] : null;
+  const lines = partTalk(tile.type, { tile, res, state });
+  if (!lines) return false;
+  m.said.add(`part:${kind}`);
+  state.ui.dialog = { lines: lines.map((l) => ({ ...l, kind: 'part' })), i: 0, typed: 0, wasPaused: !!state.paused };
+  state.paused = true;
+  return true;
 }

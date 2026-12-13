@@ -704,7 +704,8 @@ export const DICT = {
  "Угля мало, так что каждый джоуль на счету. Продержи цель восемь секунд.": "Coal is scarce, so every joule counts. Hold the goal for eight seconds.",
  "Бюджет главы": "Chapter budget",
  "Не хватает бюджета": "Not enough budget",
- "Угля мало, так что каждый джоуль на счету. Продержи цель двадцать секунд: пока котёл не выдохся, это не считается.": "Coal is scarce, so every joule counts. Hold the goal for twenty seconds: a full boiler alone doesn't count."
+ "Угля мало, так что каждый джоуль на счету. Продержи цель двадцать секунд: пока котёл не выдохся, это не считается.": "Coal is scarce, so every joule counts. Hold the goal for twenty seconds: a full boiler alone doesn't count.",
+ "Кассандра расскажет о детали": "Cassandra will explain this part"
 };
 
 export const TEMPLATES = [

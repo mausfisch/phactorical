@@ -9,7 +9,7 @@ sub { font: 600 9.5px var(--font-ui); color: var(--t3); margin-left: 1px; vertic
 
 /* ── инспектор ── */
 #inspector { width: 320px !important; padding: 14px 14px 12px !important; border-radius: 26px !important; }
-#inspector .insp-head { display: grid; grid-template-columns: 56px 1fr auto auto; gap: 12px; align-items: center; margin: 0 0 12px; }
+#inspector .insp-head { display: grid; grid-template-columns: 56px 1fr auto auto auto; gap: 12px; align-items: center; margin: 0 0 12px; }
 #inspector .insp-name { font: 700 16px / 1.2 var(--font-display) !important; color: #fff; letter-spacing: -0.02em; }
 .insp-btn {
   width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; border: 0 !important;

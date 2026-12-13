@@ -7,7 +7,7 @@ import { MASCOT } from '../levels/dialogues.js';
 import { icon } from './icons.js';
 import { focusCell } from '../render/camera.js';
 import { READY } from '../assets/mascot/index.js';
-import { tr } from '../i18n.js';
+import { tr, getLang } from '../i18n.js';
 
 const CPS = 45; // знаков в секунду
 
@@ -116,7 +116,7 @@ export function updateMascot(state, visible) {
   }
   const line = d.lines[d.i];
   if (!line) return;
-  if (!line.shown) line.shown = tr(line.say); // перевод до печати, чтобы не мигал русский
+  if (!line.shown) line.shown = getLang() === 'en' && line.en ? line.en : tr(line.say); // перевод до печати
   d.typed = Math.min(line.say.length, d.typed + dt * CPS);
   const txt = line.shown.slice(0, Math.floor((d.typed / line.say.length) * line.shown.length));
   if (txt !== shown) {

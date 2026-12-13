@@ -3,7 +3,7 @@
 // встроенный обработчик установки — priority 0 (A2 ставит свои выше).
 import { escapeChain } from '../ui/ui.js';
 import { toggleKeysHelp } from '../ui/keysHelp.js';
-import { dialogNext } from '../ui/tutorial.js';
+import { dialogNext, talkAbout } from '../ui/tutorial.js';
 import { toGrid } from '../render/iso.js';
 import { togglePerf } from '../ui/perfOverlay.js';
 import { panBy, zoomAt, clampCamera, fitCamera, rubberClamp, stepCamera } from '../render/camera.js';
@@ -128,6 +128,7 @@ const builtin = {
     if (getTile(state, hit.gx, hit.gy)) {
       state.selected = { x: hit.gx, y: hit.gy };
       state.events.push({ type: 'selected', x: hit.gx, y: hit.gy });
+      talkAbout(state, hit.gx, hit.gy, true); // 13.12: в главах Кассандра один раз рассказывает о детали
     } else {
       state.selected = null;
       // Якоб/Постел (TZ-A10): тянуть пустое место левой кнопкой — двигать карту, как в любых картах
