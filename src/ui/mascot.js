@@ -6,7 +6,7 @@ import { syncSteps, pickReaction, unread, openDialog, closeDialog, dialogNext, m
 import { MASCOT } from '../levels/dialogues.js';
 import { icon } from './icons.js';
 import { focusCell } from '../render/camera.js';
-import { READY } from '../assets/mascot/index.js';
+import { READY, PIXEL } from '../assets/mascot/index.js';
 import { tr, getLang } from '../i18n.js';
 
 const CPS = 45; // знаков в секунду
@@ -44,6 +44,7 @@ let btn = null;
 let root = null;
 let els = null;
 let shown = '';
+let spriteFrames = 0;
 let lastT = 0;
 
 function sprite() {
@@ -91,8 +92,16 @@ function setPortrait(frame) {
   const key = `${src ? 's' : 'p'}${frame}`;
   if (key === portraitKey) return;
   portraitKey = key;
+  if (src && !spriteFrames) {
+    // число кадров — по пропорциям картинки (кадр 3:4); один кадр — статичный портрет
+    const im = new Image();
+    im.onload = () => { spriteFrames = Math.max(1, Math.round(im.width / (im.height * 0.75))); portraitKey = ''; };
+    im.src = src;
+  }
+  const n = spriteFrames || 1;
+  const f = Math.min(frame, n - 1);
   els.portrait.innerHTML = src
-    ? `<span class="cs-sprite" style="background-image:url(${src});background-position:${frame * 50}% 0"></span>`
+    ? `<span class="cs-sprite${PIXEL ? ' pixel' : ''}" style="background-image:url(${src});background-size:auto 100%;background-position:${n > 1 ? (f * 100) / (n - 1) : 50}% 100%"></span>`
     : placeholderSvg(frame);
 }
 
