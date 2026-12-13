@@ -735,7 +735,8 @@ export const DICT = {
  "запомнить / вернуть вид": "save / recall view",
  "Shift+1…4 / Alt+1…4": "Shift+1…4 / Alt+1…4",
  "Миникарта [N]": "Minimap [N]",
- "миникарта": "minimap"
+ "миникарта": "minimap",
+ "что выдаёт каждая машина": "what each machine outputs"
 };
 
 export const TEMPLATES = [

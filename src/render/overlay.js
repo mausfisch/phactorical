@@ -9,7 +9,7 @@ import { addPointerHandler } from '../input/input.js';
 import { getTile, key } from '../state.js';
 import { defaultParams, COMPONENTS, itemPorts } from '../components.js';
 import { statusInfo, glyphImage, itemIcon, icon as uiIcon } from '../ui/icons.js';
-import { rateText } from '../ui/plate.js';
+import { rateText, flowFor } from '../ui/plate.js';
 import { fmt, fmtPerMin } from '../fmt.js';
 import { C } from '../physics.js';
 import { DIRS } from '../dirs.js';
@@ -167,6 +167,23 @@ function storageCounters(ctx, state, view, O) {
     const img = glyphImage(itemIcon(item, 32), `item:${item}`);
     const top = scr(view, getAnchors(tile, x, y, res, animOf(state, key(x, y))).top);
     pill(ctx, top.sx, top.sy - 18, text, O, img);
+  });
+}
+
+/**
+ * Режим Alt (TZ-A16 T2): пока зажат Alt, над каждой машиной — что она выдаёт: значок предмета и поток в минуту.
+ * При мелком зуме подписи слиплись бы — тогда остаются только сигналы «не так» (statusMarks).
+ */
+function altLabels(ctx, state, view, O) {
+  if (!(state.ui && state.ui.altView) || (state.camera && state.camera.zoom < 0.7)) return;
+  forEachTile(state, (tile, x, y, res) => {
+    if (BELTS.has(tile.type) || tile.type === 'storage' || tile.type === 'shaft') return;
+    let out = null;
+    try { out = flowFor(tile, res, state, x, y).outs.find((o) => o.item); } catch { out = null; }
+    if (!out) return;
+    const img = glyphImage(itemIcon(out.item, 32), `item:${out.item}`);
+    const top = scr(view, getAnchors(tile, x, y, res, animOf(state, key(x, y))).top);
+    pill(ctx, top.sx, top.sy - 18, out.text, O, img);
   });
 }
 
@@ -398,6 +415,7 @@ export function draw(ctx, state, view) {
   if (state.physicsView) physicsLayer(ctx, state, view, O);
   storageCounters(ctx, state, view, O);
   itemPortMarks(ctx, state, view);
+  altLabels(ctx, state, view, O);
   statusMarks(ctx, state, view, (typeof performance !== 'undefined' ? performance.now() : 0) / 1000);
   if (state.physicsView) hoverLabel(ctx, state, view, O);
   const sel = state.selected;

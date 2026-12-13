@@ -230,6 +230,11 @@ function onKeyDown(ev) {
     ev.preventDefault();
     return;
   }
+  if (ev.key === 'Alt' && S && S.ui && S.scene === 'level') {
+    S.ui.altView = true; // режим Alt (TZ-A16 T2): что выдаёт каждая машина
+    ev.preventDefault(); // иначе браузер уводит фокус в меню окна
+    return;
+  }
   if (S && S.ui && S.ui.workshop) {
     if (ev.code === 'Escape' || ev.code === 'KeyE') closeWorkshop(S);
     return;
@@ -503,7 +508,11 @@ export function initInput(canvas, state) {
     clampCamera(stateRef.camera, stateRef.grid);
   }, { passive: false });
   window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', (ev) => held.delete(ev.code));
+  window.addEventListener('keyup', (ev) => {
+    held.delete(ev.code);
+    if (ev.key === 'Alt' && stateRef && stateRef.ui) stateRef.ui.altView = false; // режим Alt — пока зажат (TZ-A16)
+  });
+  window.addEventListener('blur', () => { if (stateRef && stateRef.ui) stateRef.ui.altView = false; });
   window.addEventListener('blur', () => held.clear());
 }
 
