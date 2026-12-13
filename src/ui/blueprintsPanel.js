@@ -1,7 +1,7 @@
 // Панель «Чертежи» (клавиша B, TZ-A8 T4): сохранённые машины игрока, строка для обмена.
 import { isPanelOpen, togglePanel } from './panels.js';
 import { makeSide, showSide, el } from './sidePanel.js';
-import { toBlueprint, clipOf, encodeBlueprint, decodeBlueprint, loadBlueprints, saveBlueprints, PRESET_BLUEPRINTS } from '../edit/blueprints.js';
+import { toBlueprint, clipOf, encodeBlueprint, decodeBlueprint, loadBlueprints, saveBlueprints } from '../edit/blueprints.js';
 import { drawTile } from '../render/drawComponents.js';
 import { themeVersion } from '../render/theme.js';
 import { icon as uiIcon } from './icons.js';
@@ -108,9 +108,14 @@ function build(state) {
     body.append(form);
     setTimeout(() => name.select(), 0);
   }
-  // образцы узлов завода (TZ-B9): ставить можно, удалять — нет
+  // только чертежи игрока: игра сама за игрока не строит (решение человека 13.12, образцы убраны)
   const grid = el('div', 'bp-grid');
-  for (const bp of PRESET_BLUEPRINTS) grid.append(card(state, bp, bp.note));
+  if (!list.length) {
+    const empty = el('div', 'bp-empty');
+    empty.innerHTML = uiIcon('layers', 28);
+    empty.dataset.tip = 'Выдели машину Shift и мышью, потом нажми Ctrl+S.';
+    grid.append(empty);
+  }
   list.forEach((bp, i) => {
     const copy = iconBtn('copy', 'Скопировать строку чертежа', () => {
       const str = encodeBlueprint(bp);
