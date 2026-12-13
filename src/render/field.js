@@ -120,6 +120,9 @@ uniform float uMode;       // 0 — изометрия пола, 1 — экра�
 uniform float uCell;       // режим 1: размер «клетки» в px
 uniform vec2 uFam;         // какие семейства линий рисовать (x, y)
 uniform float uMax;        // предел смещения, клетки
+uniform sampler2D uMask;   // клетки, где линий поля нет (вода): R > 0,5
+uniform vec2 uGrid;        // размер поля в клетках (0 — маски нет)
+uniform float uPool;       // сила световых пятен на полу (0 — нет)
 out vec4 o;
 const float TW = ${(TILE_W / 2).toFixed(1)};
 const float TH = ${(TILE_H / 2).toFixed(1)};
@@ -155,6 +158,12 @@ void main() {
   vec2 dsp = g * amp;
   float m = length(dsp);
   if (m > uMax) dsp *= uMax / m;
+  // на воде свои линии течения — линии поля там дали бы муар
+  bool water = false;
+  if (uGrid.x > 0.0) {
+    vec2 c = floor(w);
+    water = c.x >= 0.0 && c.y >= 0.0 && c.x < uGrid.x && c.y < uGrid.y && texelFetch(uMask, ivec2(c), 0).r > 0.5;
+  }
   vec2 q = (w + dsp) * uSub;
   vec2 dist = abs(fract(q) - 0.5);
   dist = 0.5 - dist;                       // расстояние до ближайшей линии, в долях шага
@@ -162,13 +171,19 @@ void main() {
   vec2 dpx = dist / fw;                    // то же в пикселях
   float hw = 0.45 + 0.25 * smoothstep(0.8, 2.0, f);
   vec2 cov = (1.0 - smoothstep(hw - 0.5, hw + 0.6, dpx)) * uFam;
-  float line = max(cov.x, cov.y);
-  if (line <= 0.0) { o = vec4(0.0); return; }
+  // линии ближе 4 px друг к другу сливаются в шум — гасим их (сжатие при изгибе и мелкий зум)
+  cov *= smoothstep(vec2(3.5), vec2(7.0), 1.0 / fw);
+  float line = water ? 0.0 : max(cov.x, cov.y);
   // три ступени цвета, яркость — плавная
   float st = f < 0.55 ? 0.0 : (f < 1.25 ? 1.0 : 2.0);
   vec3 c = a.g > a.r ? uPink[int(st)] : uRamp[int(st) * 2];
   float al = smoothstep(0.03, 0.35, f) * (0.16 + 0.3 * smoothstep(0.2, 1.8, f)) * line * uAlpha;
-  o = vec4(c * al, al);
+  // свет от работающих деталей на полу: три ступени (0,35 / 0,9 / 1,6) с мягкой кромкой, очень слабо
+  float pool = uPool * (0.035 * smoothstep(0.3, 0.4, f) + 0.03 * smoothstep(0.85, 0.95, f) + 0.03 * smoothstep(1.55, 1.65, f));
+  vec3 pc = a.g > a.r ? uPink[1] : uRamp[int(st) * 2 + 1];
+  vec3 rgb = c * al + pc * pool * (1.0 - al);
+  float A = al + pool * (1.0 - al);
+  o = vec4(rgb, A);
 }`;
 
 let gl = null;
@@ -248,6 +263,27 @@ function init() {
     if (typeof console !== 'undefined') console.warn('Поле энергии выключено:', e && e.message);
     return false;
   }
+}
+
+/** Маска воды (R8, клетка = тексель). Пересобирается, только если сменилось поле. */
+function maskTexture(grid) {
+  if (!P.mask) P.mask = gl.createTexture();
+  if (!grid || !grid.terrain) {
+    P.maskKey = null;
+    return null;
+  }
+  if (P.maskKey !== grid.terrain || P.maskW !== grid.w) {
+    const data = new Uint8Array(grid.w * grid.h);
+    for (let i = 0; i < data.length; i++) data[i] = grid.terrain[i] === 'river' ? 255 : 0;
+    gl.bindTexture(gl.TEXTURE_2D, P.mask);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, grid.w, grid.h, 0, gl.RED, gl.UNSIGNED_BYTE, data);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    P.maskKey = grid.terrain;
+    P.maskW = grid.w;
+  }
+  return [grid.w, grid.h];
 }
 
 /**
@@ -335,6 +371,13 @@ export function drawField(ctx, view, sources, colors, o = {}) {
   gl.uniform1f(gl.getUniformLocation(P.bands, 'uCell'), o.cell || 24);
   gl.uniform2fv(gl.getUniformLocation(P.bands, 'uFam'), o.fam || [1, 1]);
   gl.uniform1f(gl.getUniformLocation(P.bands, 'uMax'), o.max ?? 0.42);
+  gl.uniform1f(gl.getUniformLocation(P.bands, 'uPool'), o.pool ?? 0);
+  const mk = maskTexture(o.grid);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, P.mask);
+  gl.uniform1i(gl.getUniformLocation(P.bands, 'uMask'), 1);
+  gl.uniform2f(gl.getUniformLocation(P.bands, 'uGrid'), mk ? mk[0] : 0, mk ? mk[1] : 0);
+  gl.activeTexture(gl.TEXTURE0);
   gl.bindVertexArray(P.vaoFull);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   gl.bindVertexArray(null);

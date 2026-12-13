@@ -93,7 +93,7 @@ function glowMaterial() {
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace(
       '#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\n#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )\n totalEmissiveRadiance = vColor.rgb * 0.72;\n#endif',
+      '#include <emissivemap_fragment>\n#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )\n totalEmissiveRadiance = vColor.rgb * 0.55;\n#endif',
     );
   };
   return m;
@@ -131,6 +131,14 @@ function init() {
     hemi.position.set(0, 0, 1);
     world.add(hemi);
 
+    // огоньки работающих деталей: 6 точечных источников цвета энергии (самые мощные детали кадра)
+    const points = [];
+    for (let i = 0; i < 6; i++) {
+      const L = new T.PointLight('#6ee7d8', 0, 3.2, 2);
+      world.add(L);
+      points.push(L);
+    }
+
     // ловушка теней: прозрачный пол, на котором видны только тени
     const catcher = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShadowMaterial({ color: '#05040a', opacity: 0.55 }));
     catcher.receiveShadow = true;
@@ -156,7 +164,7 @@ function init() {
         clearcoat: 1, iridescence: 0.6, envMapIntensity: 1.6,
       }),
     };
-    S = { canvas, renderer, scene, world, camera, key, rim, catcher, geos, mats, pools: new Map(), colors: new Map(), board: '' };
+    S = { canvas, renderer, scene, world, camera, key, rim, catcher, points, geos, mats, pools: new Map(), colors: new Map(), board: '' };
   } catch (e) {
     failed = true;
     S = null;
@@ -197,7 +205,7 @@ function grow(p, cap) {
 
 // Тёмные тона «фигуры» в 2D почти чёрные; в 3D им нужны полутона, иначе не видно ни света, ни перелива.
 // Три ступени тела (тень, полутон, свет) → три фиолетовых тона той же ступенчатой гаммы.
-const BODY3D = { '#0b0912': '#262049', '#161229': '#342c66', '#221c40': '#463c88' };
+const BODY3D = { '#0b0912': '#28233f', '#161229': '#37305c', '#221c40': '#4a4180' };
 function rgb(hex, cls) {
   const k = `${hex}|${cls}`;
   let c = S.colors.get(k);
@@ -301,7 +309,10 @@ function syncBoard(state) {
  * Нарисовать детали. fill(sink, resolve) раскладывает детали: для каждой — primsToInstances.
  * @returns HTMLCanvasElement | null
  */
-export function render(state, W, H, fill, level = 0) {
+/**
+ * @param lights [{ x, y, s, pink }] — источники поля (field.fieldSources); берутся 6 сильнейших
+ */
+export function render(state, W, H, fill, level = 0, lights = []) {
   if (!S) return null;
   // адаптивное качество (TZ-A9): «Среднее» — пиксель 1:1, «Низкое» — ещё и без теней
   const dpr = level >= 1 ? 1 : Math.min(2, (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1);
@@ -330,6 +341,18 @@ export function render(state, W, H, fill, level = 0) {
   // в пространстве three цель — (y, x, 0) из-за зеркала мира
   c.position.set(cam.y + 100, cam.x + 100, 100);
   c.lookAt(cam.y, cam.x, 0);
+  const top = lights.length > 6 ? [...lights].sort((a, b) => b.s * b.r - a.s * a.r).slice(0, 6) : lights;
+  S.points.forEach((L, i) => {
+    const q = top[i];
+    if (!q) {
+      L.intensity = 0;
+      return;
+    }
+    L.position.set(q.x, q.y, 0.7);
+    L.color.set(q.pink ? '#ff5c8a' : '#7fe8dc');
+    L.intensity = 1.6 * q.s;
+    L.distance = 1.2 + q.r * 1.1;
+  });
   for (const p of S.pools.values()) p.n = 0;
   fill(sink);
   for (const p of S.pools.values()) {
@@ -338,6 +361,30 @@ export function render(state, W, H, fill, level = 0) {
     p.mesh.instanceColor.needsUpdate = true;
   }
   S.renderer.render(S.scene, c);
+  return S.canvas;
+}
+
+/** three.js (после загрузки) — для других 3D-картинок (ракета). */
+export function three() {
+  return S ? T : null;
+}
+
+/**
+ * Нарисовать чужую сцену тем же рендерером (окружение студии подставляется) в холст w×h css-пикселей.
+ * Следующий кадр уровня сам вернёт свой размер.
+ */
+export function renderScene(scene, camera, w, h) {
+  if (!S) return null;
+  const dpr = Math.min(2, (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1);
+  if (S.W !== w || S.H !== h || S.dpr !== dpr) {
+    S.renderer.setPixelRatio(dpr);
+    S.renderer.setSize(w, h, false);
+    S.W = w;
+    S.H = h;
+    S.dpr = dpr;
+  }
+  if (!scene.environment) scene.environment = S.scene.environment;
+  S.renderer.render(scene, camera);
   return S.canvas;
 }
 
@@ -373,6 +420,7 @@ export function renderIcon(ctx, size, fill) {
   cam.updateProjectionMatrix();
   cam.position.set(0.5 + 100, 0.5 + 100, 100);
   cam.lookAt(0.5, 0.5, 0);
+  for (const L of S.points) L.intensity = 0;
   const catcher = S.catcher.visible;
   S.catcher.visible = false;
   r.setScissorTest(true);

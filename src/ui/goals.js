@@ -30,11 +30,15 @@ function build(state) {
     if (text != null) e.textContent = text;
     return e;
   };
-  const t = mk('div', 'goal-chapter', lv.sandbox ? 'Свободный режим' : `Глава ${lv.index} · ${lv.title}`);
+  const t = mk('div', 'goal-chapter', lv.sandbox ? 'Свободный режим' : `Глава ${lv.index}. ${lv.title}`);
   const text = mk('div', 'goal-text', lv.sandbox ? 'Песочница' : (lv.goal && lv.goal.text) || '');
   if (lv.sandbox) {
     // целей нет — вместо прогресса подсказка по инструментам
-    root.append(t, text, mk('div', 'goal-held', 'Ctrl+Z — отменить, Shift и мышь — выделить, Ctrl+C и Ctrl+V — копировать, B — чертежи, T — статистика'));
+    const keys = mk('div', 'goal-keys');
+    for (const [k, what] of [['Ctrl Z', 'отменить'], ['Shift + мышь', 'выделить'], ['Ctrl C, Ctrl V', 'копировать'], ['B', 'чертежи'], ['T', 'статистика']]) {
+      keys.append(mk('kbd', null, k), mk('span', null, what));
+    }
+    root.append(t, text, keys);
     els = null;
     builtFor = lv;
     return;

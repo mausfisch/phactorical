@@ -8,6 +8,8 @@ import { markCompleted } from '../save.js';
 import { showEnding, hideAll } from '../ui/modals.js';
 import { getTheme } from '../render/theme.js';
 import { syncTheme } from '../render/renderer.js';
+import { renderRocket } from '../render3d/rocket3d.js';
+import * as post from '../render/post.js';
 import * as audio from '../audio/audio.js';
 
 export const LOSSES = 1500; // м/с: гравитация и сопротивление — константа
@@ -162,7 +164,7 @@ function build(state) {
     state.events.push({ type: 'ui_click' });
     launch(state);
   });
-  const menu = el('button', 'rk-menu', '← В меню');
+  const menu = el('button', 'rk-menu', 'В меню');
   menu.addEventListener('click', () => {
     state.events.push({ type: 'ui_click' });
     setScene(state, 'menu');
@@ -191,7 +193,7 @@ function render(state) {
     const calc = plan.stages[i];
     const card = el('div', `rk-stage rk-${st.engine}`);
     const top = el('div', 'rk-stage-head');
-    top.append(el('span', 'rk-stage-name', `Ступень ${i + 1}${i === 0 ? ' — нижняя' : i === S.stages.length - 1 ? ' — верхняя' : ''}`));
+    top.append(el('span', 'rk-stage-name', `${i === 0 ? 'Нижняя ступень' : i === S.stages.length - 1 ? 'Верхняя ступень' : `Ступень ${i + 1}`}`));
     if (S.stages.length > 1) {
       const rm = el('button', 'rk-remove', '× убрать');
       rm.disabled = flying;
@@ -203,7 +205,7 @@ function render(state) {
     for (const id of ENGINE_IDS) {
       const e = C.ROCKET.ENGINES[id];
       const b = el('button', `rk-eng${st.engine === id ? ' on' : ''}`);
-      b.append(el('span', 'rk-eng-name', e.name), el('span', 'rk-eng-meta', `vₑ ${int(e.ve)} м/с · баки ${pct(e.s)}`));
+      b.append(el('span', 'rk-eng-name', e.name), el('span', 'rk-eng-meta', `vₑ ${int(e.ve)} м/с, баки ${pct(e.s)}`));
       b.disabled = flying;
       b.setAttribute('aria-pressed', String(st.engine === id));
       b.addEventListener('click', click(state, () => { st.engine = id; }));
@@ -546,21 +548,24 @@ export function draw(ctx, state) {
   // стартовая башня — ферма из волосяных линий
   ctx.strokeStyle = LAV;
   ctx.lineWidth = 1;
-  const tx = cx + 36;
+  const tx = cx + 48;
   ctx.beginPath();
+  const TH = 300;
   ctx.moveTo(tx, padY);
-  ctx.lineTo(tx, padY - 180);
-  ctx.moveTo(tx + 12, padY);
-  ctx.lineTo(tx + 12, padY - 180);
-  for (let y = padY; y > padY - 180; y -= 14) {
+  ctx.lineTo(tx, padY - TH);
+  ctx.moveTo(tx + 14, padY);
+  ctx.lineTo(tx + 14, padY - TH);
+  for (let y = padY; y > padY - TH; y -= 16) {
     ctx.moveTo(tx, y);
-    ctx.lineTo(tx + 12, y - 14);
+    ctx.lineTo(tx + 14, y - 16);
   }
-  ctx.moveTo(tx, padY - 70);
-  ctx.lineTo(cx + 13, padY - 70);
+  ctx.moveTo(tx, padY - 110);
+  ctx.lineTo(cx + 22, padY - 110);
+  ctx.moveTo(tx, padY - 200);
+  ctx.lineTo(cx + 20, padY - 200);
   ctx.stroke();
   ctx.fillStyle = CORAL;
-  ctx.fillRect(tx + 4, padY - 186, 4, 4);
+  ctx.fillRect(tx + 5, padY - TH - 6, 4, 4);
   ctx.strokeStyle = LAV;
   ctx.beginPath();
   ctx.moveTo(cx - 48, padY + 0.5);
@@ -593,12 +598,29 @@ export function draw(ctx, state) {
     if (F && st.phase === 'burn') {
       // пламя: три ступени — белое ядро, мята, коралл (жёсткие края)
       const fl = 1 + 0.15 * Math.sin(S.time * 40);
-      const glow = [[IRIS[1], 0.35, 12, 52], [IRIS[0], 0.8, 8, 32], ['#ffffff', 1, 4, 16]];
+      // факел: три ступени (лаванда → коралл → белое ядро) и ударные «ромбы» по оси
+      const glow = [[IRIS[1], 0.3, 15, 120], [IRIS[0], 0.75, 9, 74], ['#ffffff', 1, 4.5, 34]];
       for (const [c, a, w, h] of glow) {
         ctx.globalAlpha = a;
         ctx.fillStyle = c;
         ctx.beginPath();
-        ctx.ellipse(0, (h * fl) / 2 + 6, w, (h * fl) / 2, 0, 0, Math.PI * 2);
+        ctx.moveTo(-w * 0.75, 4);
+        ctx.quadraticCurveTo(-w * 1.05, 4 + h * fl * 0.35, 0, 4 + h * fl);
+        ctx.quadraticCurveTo(w * 1.05, 4 + h * fl * 0.35, w * 0.75, 4);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = '#ffffff';
+      for (let k = 0; k < 3; k++) {
+        const yy = 22 + k * 17 * fl;
+        const r = 3.2 - k * 0.8;
+        ctx.beginPath();
+        ctx.moveTo(0, yy - r * 1.8);
+        ctx.lineTo(r, yy);
+        ctx.lineTo(0, yy + r * 1.8);
+        ctx.lineTo(-r, yy);
+        ctx.closePath();
         ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -609,7 +631,10 @@ export function draw(ctx, state) {
       }
       ctx.globalAlpha = 1;
     }
-    drawStack(ctx, th, stages, 0, 0, from);
+    // TZ-A12: 3D-ракета (лак с переливом, полосы двигателей); пока three.js не загружен — чертёж
+    const img = renderRocket(stages, from, S.time);
+    if (img) ctx.drawImage(img.canvas, -img.ax, -img.ay, img.w, img.h);
+    else drawStack(ctx, th, stages, 0, 0, from);
     ctx.restore();
   } else {
     // вспышка падения: три кольца — коралл, лаванда, мята
@@ -701,6 +726,8 @@ export function draw(ctx, state) {
     ctx.fillText(label, W - 72, 154);
     ctx.restore();
   }
+  // шейдер света: свечение пламени и звёзд, виньетка
+  post.apply(ctx, { strength: 0.55, threshold: 0.72, vignette: 0.3, ca: 0.004 });
 }
 
 /** Для тестов и отладки: текущее состояние сцены. */

@@ -108,8 +108,8 @@ function storageCounters(ctx, state, view, O) {
     const r = I.rates || {};
     const t = I.totals || {};
     const text = parts
-      ? `${fmtPerMin((r.parts || 0) / k, 'дет/мин')} · ${fmt((t.parts || 0) / k, 'шт', 3)}`
-      : `${fmt(r.ore || 0, 'кг/с')} · ${fmt(t.ore || 0, 'кг')}`; // без эмодзи-значков (TZ-A10)
+      ? `${fmtPerMin((r.parts || 0) / k, 'дет/мин')}, всего ${fmt((t.parts || 0) / k, 'шт', 3)}`
+      : `${fmt(r.ore || 0, 'кг/с')}, всего ${fmt(t.ore || 0, 'кг')}`; // без эмодзи-значков (TZ-A10)
     const top = scr(view, getAnchors(tile, x, y, res, animOf(state, key(x, y))).top);
     pill(ctx, top.sx, top.sy - 18, text, O);
   });
@@ -287,7 +287,7 @@ function hoverLabel(ctx, state, view, O) {
     const isSel = state.selected && state.selected.x === p.x && state.selected.y === p.y;
     if (isSel && (tile.type === 'crank' || tile.type === 'hoist')) continue; // там своя вставка
     const top = scr(view, getAnchors(tile, p.x, p.y, res, animOf(state, k)).top);
-    pill(ctx, top.sx, top.sy - 40, `ω ${fmt(res.omega, 'рад/с')} · P ${fmt(res.power, 'Вт')}`, O);
+    pill(ctx, top.sx, top.sy - 40, `ω ${fmt(res.omega, 'рад/с')}   P ${fmt(res.power, 'Вт')}`, O);
   }
 }
 

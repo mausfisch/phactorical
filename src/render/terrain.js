@@ -214,7 +214,7 @@ export function riverOffset(X, Y, time, obstacles) {
     const a = Math.abs(side);
     if (a > 1 || Math.abs(dy) > 1.6) continue;
     const k = Math.exp(-(dy * dy) / 0.32) * (1 - a);
-    u += (side >= 0 ? 1 : -1) * 0.42 * k;
+    u += (side >= 0 ? 1 : -1) * 0.3 * k;
   }
   return u;
 }
@@ -226,11 +226,13 @@ function drawOpartRiver(ctx, view, state, th, time) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (isRiver(x, y) && tiles && tiles[y * w + x]) obstacles.push({ x: x + 0.5, y: y + 0.5 });
   const paths = [new Path2D(), new Path2D(), new Path2D()];
   const SEG = 5;
+  // на мелком зуме линии ближе 5 px сливаются — вдвое реже
+  const lines = view.scale < 0.7 ? RIVER_LINES / 2 : RIVER_LINES;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       if (!isRiver(x, y)) continue;
-      for (let i = 0; i < RIVER_LINES; i++) {
-        const X = x + (i + 0.5) / RIVER_LINES;
+      for (let i = 0; i < lines; i++) {
+        const X = x + (i + 0.5) / lines;
         for (let k = 0; k < SEG; k++) {
           const y0 = y + k / SEG;
           const y1 = y + (k + 1) / SEG;

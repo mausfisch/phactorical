@@ -4,6 +4,7 @@ import { toScreen } from './iso.js';
 import { drawTerrain, drawRock, cellPath } from './terrain.js';
 import { drawTile, tileModel } from './drawComponents.js';
 import * as scene3d from '../render3d/scene3d.js';
+import * as post from './post.js';
 import { advanceAnim, animOf, ghosts } from './anim.js';
 import { getTheme, setTheme, themeVersion, applyCssVars, setGrainSource } from './theme.js';
 
@@ -146,7 +147,10 @@ export function draw(ctx, state) {
   }
   // «Оп-арт»: свечение по яркости и зерно поверх сцены (подписи overlay остаются чёткими)
   mark('render.glow');
-  if (glowMode && q.level < 2 && !(state.settings && state.settings.lighting === false)) renderGlow(ctx, th.light.glow);
+  if (glowMode && q.level < 2 && !(state.settings && state.settings.lighting === false)) {
+    // TZ-A12: шейдер света (свечение, виньетка, расхождение к краям); без WebGL2 — 2D-свечение
+    if (!post.apply(ctx, { strength: th.light.glow * 1.1, threshold: 0.62, vignette: 0.3, ca: 0.006 })) renderGlow(ctx, th.light.glow);
+  }
   if (th.grain && q.level < 2) paintGrain(ctx, W, H, th.grain);
   measure('render.glow');
 
@@ -169,7 +173,7 @@ function drawWorld(ctx, view, state, withUi) {
     const E = th.energy;
     drawField(ctx, view, fieldSources(state, (t) => (COMPONENTS[t] ? COMPONENTS[t].category : 'transmission')),
       { ramp: [E[1], E[2], E[3], E[4], E[5], E[6]], pink: ['#5a1038', th.accent || '#f30655', '#ff8fb8'] },
-      { time: realTime, res: [0.5, 0.4, 0.3][(state.ui.quality && state.ui.quality.level) || 0], camera: state.camera, sub: 2, amp: 0.3 });
+      { time: realTime, res: [0.5, 0.4, 0.3][(state.ui.quality && state.ui.quality.level) || 0], camera: state.camera, sub: 2, amp: 0.3, grid: state.grid, pool: 1 });
     measure('render.field');
   }
   if (withUi) drawHighlights(ctx, view, state);
@@ -260,7 +264,7 @@ function draw3d(ctx, view, state, list) {
       const a = sx / (64 * view.scale);
       if (m) scene3d.primsToInstances(sx ? scene3d.offsetSink(sink, a, -a) : sink, m.frame, m.prims(), scene3d.ghostResolver(okPlace && !sx ? '#9ff2e6' : '#ff7a86'), { lod: view.lod });
     }
-  }, (state.ui.quality && state.ui.quality.level) || 0);
+  }, (state.ui.quality && state.ui.quality.level) || 0, fieldSources(state, (t) => (COMPONENTS[t] ? COMPONENTS[t].category : 'transmission')));
   if (cv) ctx.drawImage(cv, 0, 0, view.W, view.H);
   for (let i = 0; i < late.length; i += 3) {
     const k = late[i + 2];

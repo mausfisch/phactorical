@@ -88,10 +88,10 @@ export function rowsFor(tile, res, state) {
       const r = I.rates || {};
       const t = I.totals || {};
       const k = C.ORE_PER_PART || 2;
-      return [['Руда', `${num(r.ore, 'кг/с')} · ${num(t.ore, 'кг')}`], ['Уголь', `${num(r.coal, 'кг/с')} · ${num(t.coal, 'кг')}`],
-        ['Детали', `${perMin((r.parts || 0) / k, 'дет/мин')} · ${num((t.parts || 0) / k, 'шт')}`],
+      return [['Руда', `${num(r.ore, 'кг/с')}, всего ${num(t.ore, 'кг')}`], ['Уголь', `${num(r.coal, 'кг/с')}, всего ${num(t.coal, 'кг')}`],
+        ['Детали', `${perMin((r.parts || 0) / k, 'дет/мин')}, всего ${num((t.parts || 0) / k, 'шт')}`],
         ...['plate', 'gear', 'bar'].filter((it) => (r[it] || 0) > 0 || (t[it] || 0) > 0)
-          .map((it) => [ITEM_NAMES[it], `${num(r[it], 'кг/с')} · ${num(t[it], 'кг')}`])];
+          .map((it) => [ITEM_NAMES[it], `${num(r[it], 'кг/с')}, всего ${num(t[it], 'кг')}`])];
     }
     case 'coaldock':
       return [['Поставка', num(res ? res.rate : C.COALDOCK_RATE, 'кг/с')]];
