@@ -202,3 +202,6 @@
 /* ── Песочница: клавиши — плашки, как подписи клавиатуры iOS ── */
 .goal-keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; margin-top: 10px; font: 500 12.5px var(--font-ui); color: var(--t2); }
 .goal-keys kbd { justify-self: start; font: 600 11.5px var(--font-ui); color: #fff; background: rgba(118, 118, 128, 0.28); border-radius: 6px; padding: 3px 7px; box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.35); }
+
+/* ── Чертежи: подзаголовки разделов (TZ-B9) ── */
+.bp-section { margin: 14px 2px 6px; font: 700 14px var(--font-display); letter-spacing: -0.02em; color: #fff; }

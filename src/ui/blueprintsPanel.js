@@ -1,7 +1,7 @@
 // Панель «Чертежи» (клавиша B, TZ-A8 T4): сохранённые машины игрока, строка для обмена.
 import { isPanelOpen, togglePanel } from './panels.js';
 import { makeSide, showSide, el } from './sidePanel.js';
-import { toBlueprint, clipOf, encodeBlueprint, decodeBlueprint, loadBlueprints, saveBlueprints } from '../edit/blueprints.js';
+import { toBlueprint, clipOf, encodeBlueprint, decodeBlueprint, loadBlueprints, saveBlueprints, PRESET_BLUEPRINTS } from '../edit/blueprints.js';
 import { drawTile } from '../render/drawComponents.js';
 import { themeVersion } from '../render/theme.js';
 
@@ -89,6 +89,25 @@ function build(state) {
   imp.append(field, add);
   body.append(imp);
   if (message) body.append(el('div', 'side-msg', message));
+  // образцы узлов завода (TZ-B9): ставить можно, удалять — нет
+  body.append(el('div', 'bp-section', 'Образцы'));
+  for (const bp of PRESET_BLUEPRINTS) {
+    const row = el('div', 'bp-row');
+    row.append(thumb(bp));
+    const info = el('div', 'bp-info');
+    info.append(el('div', 'bp-name', bp.name), el('div', 'side-hint', bp.note));
+    const acts = el('div', 'bp-acts');
+    const put = el('button', 'bp-btn on', 'Поставить');
+    put.addEventListener('click', () => {
+      state.tool = null;
+      state.paste = { clip: clipOf(bp) };
+    });
+    acts.append(put);
+    info.append(acts);
+    row.append(info);
+    body.append(row);
+  }
+  body.append(el('div', 'bp-section', 'Мои чертежи'));
   if (!list.length) body.append(el('div', 'side-hint', 'Пока пусто. Соберите машину, выделите её и нажмите Ctrl+S.'));
   list.forEach((bp, i) => {
     const row = el('div', 'bp-row');

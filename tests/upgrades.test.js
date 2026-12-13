@@ -76,3 +76,12 @@ test('upgrades: подшипники на валу поднимают КПД п�
   close(ea, 0.99, 1e-6);
   close(eb, 0.996, 1e-6);
 });
+
+import { PRESET_BLUEPRINTS, encodeBlueprint, decodeBlueprint } from '../src/edit/blueprints.js';
+
+test('образцы чертежей: проходят проверку разбора и умещаются в рамку', () => {
+  for (const bp of PRESET_BLUEPRINTS) {
+    const r = decodeBlueprint(encodeBlueprint(bp));
+    ok(r.ok, `${bp.name}: ${r.error}`);
+  }
+});

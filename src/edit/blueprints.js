@@ -71,3 +71,24 @@ export function saveBlueprints(list) {
     return false;
   }
 }
+
+// ── Образцы (TZ-B9): готовые узлы завода. Их нельзя удалить, но можно поставить и разобрать. ──
+const B = (dx, dy, type, rot = 0, params) => ({ dx, dy, type, rot, ...(params ? { params } : {}) });
+
+export const PRESET_BLUEPRINTS = [
+  {
+    v: 1, preset: true, name: 'ТЭЦ на угле', w: 6, h: 2,
+    note: 'Подъёмник — на угольный пласт. Котёл позади турбины, турбогенератор спереди, градирня сбоку.',
+    tiles: [B(0, 1, 'windmill'), B(1, 1, 'hoist'), B(2, 1, 'tpp_boiler'), B(3, 1, 'tpp_turbine'), B(4, 1, 'tpp_gen'), B(3, 0, 'tpp_tower'), B(5, 1, 'pole')],
+  },
+  {
+    v: 1, preset: true, name: 'Плавка железа', w: 4, h: 5,
+    note: 'Верхний подъёмник — на железную руду, нижний — на угольный пласт. Печь дует от ветряка слева.',
+    tiles: [B(2, 0, 'windmill', 1), B(2, 1, 'hoist', 1), B(1, 2, 'windmill'), B(2, 2, 'smelter'), B(2, 3, 'hoist', 3), B(2, 4, 'windmill', 3), B(3, 2, 'storage')],
+  },
+  {
+    v: 1, preset: true, name: 'Генератор и свет', w: 4, h: 2,
+    note: 'Ветряк крутит генератор; фонари горят, пока хватает тока.',
+    tiles: [B(0, 0, 'windmill'), B(1, 0, 'generator', 0, { M: 500 }), B(2, 0, 'lamp'), B(1, 1, 'lamp'), B(3, 0, 'pole')],
+  },
+];
