@@ -205,3 +205,10 @@
 .modal-actions .modal-btn { flex: 1; min-height: 50px; font: 600 16px var(--font-ui) !important; }
 .modal-btn:focus-visible, .menu-btn:focus-visible { outline: 2px solid var(--lav) !important; outline-offset: 3px; }
 .modal-btn.primary:focus:not(:focus-visible) { outline: none !important; }
+
+/* ── Космодром: полоса Δv — переливчатая, метка цели — коралловая, как линейки PHASE ── */
+.rk-track { height: 6px !important; background: rgba(255, 255, 255, 0.08) !important; border-radius: 3px !important; }
+.rk-fill { background: linear-gradient(90deg, #ff7a90 0 33.3%, #b28bff 33.3% 66.6%, #6ee7d8 66.6% 100%) !important; background-size: 300px 100% !important; border-radius: 3px !important; }
+.rk-fill.ok { box-shadow: 0 0 12px rgba(110, 231, 216, 0.6); }
+.rk-mark { background: #ff7a86 !important; width: 1.5px !important; }
+.rk-add { color: var(--lav) !important; }

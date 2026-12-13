@@ -127,7 +127,7 @@ function init() {
     world.add(key, key.target);
     const rim = new T.DirectionalLight('#9d8cff', 2.6);
     world.add(rim, rim.target);
-    const hemi = new T.HemisphereLight('#b9b0ff', '#0b0912', 0.55);
+    const hemi = new T.HemisphereLight('#b9b0ff', '#0b0912', 0.9);
     hemi.position.set(0, 0, 1);
     world.add(hemi);
 
@@ -197,7 +197,7 @@ function grow(p, cap) {
 
 // Тёмные тона «фигуры» в 2D почти чёрные; в 3D им нужны полутона, иначе не видно ни света, ни перелива.
 // Три ступени тела (тень, полутон, свет) → три фиолетовых тона той же ступенчатой гаммы.
-const BODY3D = { '#0b0912': '#1c1736', '#161229': '#29224f', '#221c40': '#3a3172' };
+const BODY3D = { '#0b0912': '#262049', '#161229': '#342c66', '#221c40': '#463c88' };
 function rgb(hex, cls) {
   const k = `${hex}|${cls}`;
   let c = S.colors.get(k);

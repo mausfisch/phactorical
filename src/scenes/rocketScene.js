@@ -386,54 +386,101 @@ function starField(W, H) {
   return list;
 }
 
-const ENGINE_STEP = { solid: 1, kerolox: 3, hydrolox: 5 }; // яркость = энергия: выше vₑ — светлее
+// Вид сцены (TZ-A12): язык постера PHASE, как в меню — лавандовые волосяные линии на чёрном,
+// коралловый акцент, переливчатые ступени (коралл → лаванда → мята), линейки с рисками.
+const LAV = '#a99bff';
+const LAV_DIM = 'rgba(169,155,255,0.45)';
+const CORAL = '#ff7a86';
+const IRIS = ['#ff7a90', '#b28bff', '#6ee7d8'];
+const INK = '#050407';
+const ENGINE_IRIS = { solid: 0, kerolox: 1, hydrolox: 2 }; // выше vₑ — холоднее цвет полосы
+const FONT = '-apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif';
 
-/** Ступени снизу вверх; (x, y) — низ ракеты. Возвращает верх ракеты. */
+/** Ступени снизу вверх; (x, y) — низ ракеты. Чертёж: тёмный корпус, лавандовый контур, полоса двигателя. */
 function drawStack(ctx, th, stages, x, y, from = 0) {
-  const E = th.energy;
-  const outline = 'rgba(232,244,242,0.85)';
   let top = y;
+  ctx.lineWidth = 1;
   for (let i = from; i < stages.length; i++) {
     const s = stages[i];
-    const h = 18 + 0.5 * s.fuel;
-    const w = 24 - (i - from) * 3;
+    const h = 22 + 0.55 * s.fuel;
+    const w = 26 - (i - from) * 3;
     top -= h;
     ctx.beginPath();
-    ctx.roundRect(x - w / 2, top, w, h, 5);
-    ctx.fillStyle = E[ENGINE_STEP[s.engine]];
+    ctx.roundRect(x - w / 2, top, w, h, 6);
+    ctx.fillStyle = INK;
     ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = outline;
+    ctx.strokeStyle = LAV;
     ctx.stroke();
-    // полоса двигателя и кольца-заклёпки
-    ctx.fillStyle = E[Math.min(6, ENGINE_STEP[s.engine] + 1)];
-    ctx.fillRect(x - w / 2 + 2, top + h - 6, w - 4, 3);
-    for (let k = 1; k < 4; k++) {
-      ctx.beginPath();
-      ctx.arc(x, top + (h * k) / 4, 1.3, 0, Math.PI * 2);
-      ctx.fillStyle = outline;
-      ctx.fill();
+    // полоса двигателя: три ступени цвета топлива (жёсткие края)
+    const c = ENGINE_IRIS[s.engine] ?? 1;
+    const bands = [IRIS[c], IRIS[(c + 1) % 3], IRIS[(c + 2) % 3]];
+    bands.forEach((col, k) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(x - w / 2 + 3, top + h - 9 + k * 2, w - 6, 2);
+    });
+    // штриховка баков: доля топлива — сколько полос
+    ctx.strokeStyle = LAV_DIM;
+    ctx.beginPath();
+    const n = Math.max(2, Math.round(h / 7));
+    for (let k = 1; k < n; k++) {
+      const yy = Math.round(top + 4 + ((h - 14) * k) / n) + 0.5;
+      ctx.moveTo(x - w / 2 + 5, yy);
+      ctx.lineTo(x + w / 2 - 5, yy);
     }
-    top -= 2;
+    ctx.stroke();
+    // сопло
+    ctx.beginPath();
+    ctx.moveTo(x - w * 0.22, top + h);
+    ctx.lineTo(x - w * 0.3, top + h + 5);
+    ctx.lineTo(x + w * 0.3, top + h + 5);
+    ctx.lineTo(x + w * 0.22, top + h);
+    ctx.strokeStyle = LAV;
+    ctx.stroke();
+    top -= 3;
   }
-  // конус нагрузки
-  const w = 24 - (stages.length - from) * 3 + 3;
+  // обтекатель нагрузки — коралловый
+  const w = 26 - (stages.length - from) * 3 + 3;
   ctx.beginPath();
   ctx.moveTo(x - w / 2, top);
-  ctx.quadraticCurveTo(x - w / 2, top - 14, x, top - 22);
-  ctx.quadraticCurveTo(x + w / 2, top - 14, x + w / 2, top);
+  ctx.quadraticCurveTo(x - w / 2, top - 16, x, top - 26);
+  ctx.quadraticCurveTo(x + w / 2, top - 16, x + w / 2, top);
   ctx.closePath();
-  ctx.fillStyle = th.accent || E[6];
+  ctx.fillStyle = CORAL;
   ctx.fill();
-  ctx.strokeStyle = outline;
+  return top - 26;
+}
+
+/** Каркасная сфера: контур, параллели, вращающиеся меридианы. */
+function wireSphere(ctx, x, y, r, t, alpha = 1) {
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.strokeStyle = LAV;
+  ctx.lineWidth = 1;
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
   ctx.stroke();
-  return top - 22;
+  ctx.globalAlpha *= 0.5;
+  for (let k = -3; k <= 3; k++) {
+    const yy = (r * k) / 4;
+    const hw = Math.sqrt(r * r - yy * yy);
+    ctx.beginPath();
+    ctx.ellipse(x, y + yy, hw, hw * 0.16, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  for (let k = 0; k < 6; k++) {
+    const q = ((k / 6) * Math.PI + t * 0.12) % Math.PI;
+    ctx.beginPath();
+    ctx.ellipse(x, y, Math.abs(Math.cos(q)) * r + 0.01, r, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 export function draw(ctx, state) {
   syncTheme(state);
   const th = getTheme();
-  const E = th.energy || ['#3b2862', '#613690', '#4955a0', '#2a76b5', '#229aac', '#70c4be', '#b3dcd8'];
   const scale = (ctx.getTransform && ctx.getTransform().a) || 1;
   const W = ctx.canvas.width / scale;
   const H = ctx.canvas.height / scale;
@@ -447,7 +494,7 @@ export function draw(ctx, state) {
   const zoom = ok && st.phase === 'orbit' ? clamp01((F.t - BURN_SHARE * FLIGHT_TIME) / (FLIGHT_TIME - BURN_SHARE * FLIGHT_TIME) + (F.endT || 0)) : 0;
   const zk = smooth(zoom);
 
-  ctx.fillStyle = th.bg;
+  ctx.fillStyle = INK;
   ctx.fillRect(0, 0, W, H);
 
   // мир: высота alt ∈ 0…1 → 2,4·H; камера держит ракету на 45 % высоты экрана
@@ -464,51 +511,61 @@ export function draw(ctx, state) {
   for (const s of starField(W, H)) {
     const y = ((s.y - camY * 0.3) % (H * 3)) - H * 2;
     if (y < 0 || y > H) continue;
-    ctx.globalAlpha = (1 - zk) * s.k;
-    ctx.fillStyle = E[6];
+    ctx.globalAlpha = (1 - zk) * s.k * 0.8;
+    ctx.fillStyle = s.r > 1 ? '#ffffff' : LAV;
     ctx.fillRect(s.x, y, s.r, s.r);
   }
   ctx.globalAlpha = 1 - zk;
   ctx.translate(-camX, -camY);
-  // планета: дуга с кольцами
+  // планета: огромная каркасная дуга, слои атмосферы — пунктиром
   const R = W * 2.2;
   const py = padY + R - 6;
   ctx.beginPath();
   ctx.arc(cx, py, R, 0, Math.PI * 2);
-  ctx.fillStyle = (th.ground && th.ground.top) || '#1b315e';
+  ctx.fillStyle = INK;
   ctx.fill();
-  for (let k = 0; k < 3; k++) {
+  ctx.strokeStyle = LAV;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.setLineDash([2, 5]);
+  for (let k = 1; k <= 3; k++) {
     ctx.beginPath();
-    ctx.arc(cx, py, R - 14 - k * 22, Math.PI * 1.2, Math.PI * 1.8);
-    ctx.strokeStyle = E[2 + k];
+    ctx.arc(cx, py, R + k * 26, Math.PI * 1.15, Math.PI * 1.85);
     ctx.globalAlpha = (1 - zk) * (0.5 - k * 0.12);
-    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // параллели планеты под горизонтом
+  ctx.globalAlpha = (1 - zk) * 0.28;
+  for (let k = 1; k <= 5; k++) {
+    ctx.beginPath();
+    ctx.ellipse(cx, padY + k * k * 9, W * 1.2, 30 + k * 18, 0, Math.PI, Math.PI * 2);
     ctx.stroke();
   }
   ctx.globalAlpha = 1 - zk;
-  ctx.beginPath();
-  ctx.arc(cx, py, R, Math.PI * 1.3, Math.PI * 1.7);
-  ctx.strokeStyle = E[4];
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  // стартовая башня — белые линии
-  ctx.strokeStyle = 'rgba(232,244,242,0.7)';
+  // стартовая башня — ферма из волосяных линий
+  ctx.strokeStyle = LAV;
   ctx.lineWidth = 1;
-  const tx = cx + 34;
+  const tx = cx + 36;
   ctx.beginPath();
   ctx.moveTo(tx, padY);
-  ctx.lineTo(tx, padY - 170);
-  ctx.moveTo(tx + 10, padY);
-  ctx.lineTo(tx + 10, padY - 170);
-  for (let y = padY; y > padY - 170; y -= 14) {
+  ctx.lineTo(tx, padY - 180);
+  ctx.moveTo(tx + 12, padY);
+  ctx.lineTo(tx + 12, padY - 180);
+  for (let y = padY; y > padY - 180; y -= 14) {
     ctx.moveTo(tx, y);
-    ctx.lineTo(tx + 10, y - 14);
+    ctx.lineTo(tx + 12, y - 14);
   }
-  ctx.moveTo(tx, padY - 60);
-  ctx.lineTo(cx + 12, padY - 60);
+  ctx.moveTo(tx, padY - 70);
+  ctx.lineTo(cx + 13, padY - 70);
   ctx.stroke();
-  ctx.fillStyle = E[1];
-  ctx.fillRect(cx - 40, padY, 90, 4);
+  ctx.fillStyle = CORAL;
+  ctx.fillRect(tx + 4, padY - 186, 4, 4);
+  ctx.strokeStyle = LAV;
+  ctx.beginPath();
+  ctx.moveTo(cx - 48, padY + 0.5);
+  ctx.lineTo(cx + 60, padY + 0.5);
+  ctx.stroke();
 
   // отработавшие ступени: падают и кувыркаются
   if (F) {
@@ -534,20 +591,20 @@ export function draw(ctx, state) {
     ctx.translate(rx, ry);
     ctx.rotate(st.phase === 'fall' ? Math.PI * 0.85 : Math.min(1.2, Math.max(-1.2, tilt)));
     if (F && st.phase === 'burn') {
-      // пламя: ступенчатое свечение (3 овала) + искры
+      // пламя: три ступени — белое ядро, мята, коралл (жёсткие края)
       const fl = 1 + 0.15 * Math.sin(S.time * 40);
-      const glow = [[E[6], 0.9, 7, 18], [th.accent || E[5], 0.55, 11, 30], [E[3], 0.25, 16, 46]];
+      const glow = [[IRIS[1], 0.35, 12, 52], [IRIS[0], 0.8, 8, 32], ['#ffffff', 1, 4, 16]];
       for (const [c, a, w, h] of glow) {
         ctx.globalAlpha = a;
         ctx.fillStyle = c;
         ctx.beginPath();
-        ctx.ellipse(0, (h * fl) / 2 + 2, w, (h * fl) / 2, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, (h * fl) / 2 + 6, w, (h * fl) / 2, 0, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
       for (const p of F.parts) {
         ctx.globalAlpha = clamp01(1 - p.t / p.life);
-        ctx.fillStyle = p.t < 0.2 ? E[6] : th.accent || E[5];
+        ctx.fillStyle = p.t < 0.2 ? '#ffffff' : CORAL;
         ctx.fillRect(p.x - 1, p.y, 2, 2);
       }
       ctx.globalAlpha = 1;
@@ -555,64 +612,93 @@ export function draw(ctx, state) {
     drawStack(ctx, th, stages, 0, 0, from);
     ctx.restore();
   } else {
-    // вспышка падения
+    // вспышка падения: три кольца — коралл, лаванда, мята
     const k = clamp01(F.t - FLIGHT_TIME);
     for (let i = 0; i < 3; i++) {
       ctx.beginPath();
       ctx.arc(rx, padY, (20 + 50 * k) * (1 + i * 0.6), 0, Math.PI * 2);
-      ctx.strokeStyle = i === 0 ? th.accent || '#f30655' : E[5 - i];
+      ctx.strokeStyle = IRIS[i];
       ctx.globalAlpha = clamp01(1 - k) * (1 - i * 0.25);
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.5;
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
   }
   ctx.restore();
 
-  // орбита: планета-круг, нагрузка на круговой орбите
+  // орбита: каркасная планета, пунктир орбиты, коралловая нагрузка
   if (zk > 0) {
     ctx.save();
     ctx.globalAlpha = zk;
     const ox = cx;
     const oy = H * 0.5;
     const pr = Math.min(W - panelW, H) * 0.22;
-    for (let k = 0; k < 6; k++) {
-      ctx.beginPath();
-      ctx.arc(ox, oy, pr * (1 - k * 0.14), 0, Math.PI * 2);
-      ctx.fillStyle = E[Math.max(0, 3 - k)];
-      ctx.globalAlpha = zk * (k === 0 ? 1 : 0.35);
-      ctx.fill();
-    }
-    ctx.globalAlpha = zk;
+    wireSphere(ctx, ox, oy, pr, S.time, 1);
     ctx.beginPath();
-    ctx.arc(ox, oy, pr * 1.45, 0, Math.PI * 2);
-    ctx.setLineDash([2, 6]);
-    ctx.strokeStyle = E[5];
+    ctx.ellipse(ox, oy, pr * 1.6, pr * 0.5, -0.25, 0, Math.PI * 2);
+    ctx.setLineDash([3, 6]);
+    ctx.strokeStyle = LAV;
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.setLineDash([]);
-    const a = -Math.PI / 2 + (S.time * 0.6) % (Math.PI * 2);
+    const a = (S.time * 0.6) % (Math.PI * 2);
+    const ex = Math.cos(a) * pr * 1.6;
+    const ey = Math.sin(a) * pr * 0.5;
     ctx.beginPath();
-    ctx.arc(ox + Math.cos(a) * pr * 1.45, oy + Math.sin(a) * pr * 1.45, 5, 0, Math.PI * 2);
-    ctx.fillStyle = th.accent || E[6];
+    ctx.arc(ox + ex * Math.cos(-0.25) - ey * Math.sin(-0.25), oy + ex * Math.sin(-0.25) + ey * Math.cos(-0.25), 5, 0, Math.PI * 2);
+    ctx.fillStyle = CORAL;
     ctx.fill();
     ctx.restore();
   }
 
-  // счётчики полёта
+  // линейка высоты справа (PHASE): риски каждые 10 км, коралловый ромб — ракета, крупные числа
+  const altKm = F ? (st.phase === 'orbit' ? 200 : st.alt * 200) : 0;
+  const rxL = W - 40;
+  const y0 = H * 0.84;
+  const y1 = H * 0.2;
+  ctx.save();
+  ctx.strokeStyle = LAV;
+  ctx.globalAlpha = 0.6;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(rxL + 0.5, y0);
+  ctx.lineTo(rxL + 0.5, y1);
+  for (let k = 0; k <= 20; k++) {
+    const y = Math.round(y0 + ((y1 - y0) * k) / 20) + 0.5;
+    const len = k % 5 === 0 ? 10 : 5;
+    ctx.moveTo(rxL - len, y);
+    ctx.lineTo(rxL, y);
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.font = `500 10.5px ${FONT}`;
+  ctx.fillStyle = 'rgba(169,155,255,0.8)';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let k = 0; k <= 20; k += 5) ctx.fillText(`${k * 10}`, rxL - 14, y0 + ((y1 - y0) * k) / 20);
+  const my = y0 + (y1 - y0) * clamp01(altKm / 200);
+  ctx.translate(rxL, my);
+  ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = CORAL;
+  ctx.fillRect(-4, -4, 8, 8);
+  ctx.restore();
+
   if (F) {
     ctx.save();
-    ctx.fillStyle = E[6];
-    ctx.font = '600 14px "Plex Sans", system-ui, sans-serif';
     ctx.textAlign = 'right';
-    ctx.textBaseline = 'top';
-    const altKm = st.phase === 'orbit' ? 200 : st.alt * 200;
-    ctx.fillText(`высота ${int(altKm)} км`, W - 24, 20);
-    ctx.fillText(`скорость ${int(st.v)} м/с`, W - 24, 40);
-    ctx.fillStyle = 'rgba(232,244,242,0.6)';
-    ctx.font = '12px "Plex Sans", system-ui, sans-serif';
+    ctx.textBaseline = 'alphabetic';
     const label = { burn: `ступень ${st.stage + 1} работает`, coast: 'по инерции', fall: 'падает', orbit: 'на орбите' }[st.phase];
-    ctx.fillText(label, W - 24, 62);
+    const big = `700 30px Unbounded, ${FONT}`;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = big;
+    ctx.fillText(`${int(altKm)}`, W - 72, 58);
+    ctx.fillText(`${int(st.v)}`, W - 72, 112);
+    ctx.font = `500 12px ${FONT}`;
+    ctx.fillStyle = 'rgba(235,235,245,0.6)';
+    ctx.fillText('высота, км', W - 72, 76);
+    ctx.fillText('скорость, м/с', W - 72, 130);
+    ctx.fillStyle = st.phase === 'fall' ? CORAL : LAV;
+    ctx.fillText(label, W - 72, 154);
     ctx.restore();
   }
 }
