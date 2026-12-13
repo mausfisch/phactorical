@@ -91,15 +91,12 @@ function statusRing(ctx, view, x, y, status, t) {
 }
 
 /**
- * Рисует компонент в клетке (x, y).
- * @param {object} view { toScreen, scale, pass?: 'color'|'normal', flat?, glows? }
- * @param {object|undefined} res TileResult решателя
- * @param {number|object} t фаза или состояние анимации
- * @param {object} [state] нужен лентам (соседи, потоки)
+ * Модель детали в клетке (TZ-A12): кадр, примитивы и опции — общие для 2D-художника и 3D-сцены.
+ * @returns {{ model, params, a, frame, mctx, opts, du, dv, prims: () => object[] } | null}
  */
-export function drawTile(ctx, view, tile, x, y, res, t, state) {
+export function tileModel(view, tile, x, y, res, t, state) {
   const def = COMPONENTS[tile.type];
-  if (!def) return;
+  if (!def) return null;
   const model = modelFor(tile.type);
   const params = tileParams(tile);
   const a = animState(t, tile);
@@ -114,12 +111,26 @@ export function drawTile(ctx, view, tile, x, y, res, t, state) {
   }
   const frame = makeFrame(x, y, a.angle, { scale: a.scale ?? 1, lift: a.lift ?? 0, du, dv });
   const mctx = { res, status, items: beltItems(res, state), ...beltFeed(tile, x, y, state) };
-  if ((view.pass || 'color') === 'color') statusRing(ctx, view, x, y, status, a.t || 0);
   const step = a.es != null ? a.es : targetStep(res);
   const opts = {
     pass: view.pass || 'color', flat: !!view.flat, dim, category: def.category, status, glows: view.glows,
     step, t: a.t || 0, fade: a.fade, load, lod: view.lod || 0, icon: !!view.icon,
   };
+  return { model, params, a, frame, mctx, opts, du, dv, prims: () => model.prims(params, a, mctx) };
+}
+
+/**
+ * Рисует компонент в клетке (x, y).
+ * @param {object} view { toScreen, scale, pass?: 'color'|'normal', flat?, glows? }
+ * @param {object|undefined} res TileResult решателя
+ * @param {number|object} t фаза или состояние анимации
+ * @param {object} [state] нужен лентам (соседи, потоки)
+ */
+export function drawTile(ctx, view, tile, x, y, res, t, state) {
+  const m = tileModel(view, tile, x, y, res, t, state);
+  if (!m) return;
+  const { model, params, a, frame, mctx, opts, du, dv } = m;
+  if ((view.pass || 'color') === 'color') statusRing(ctx, view, x, y, opts.status, a.t || 0);
   // кэш спрайтов (TZ-A9): одинаковые в этом кадре детали рисуются один раз
   if (view.sprites && cacheable(tile.type, a, opts, du, dv)) {
     try {
