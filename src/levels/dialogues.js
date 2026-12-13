@@ -63,12 +63,12 @@ export const REACTIONS = [
     say: 'Эта деталь сюда не встанет. Наведи на неё в панели, и будет видно, на какой клетке она должна стоять.',
     en: 'That part won\'t fit here. Hover over it in the panel to see which cell it needs.' },
   { on: 'level_complete', once: true,
-    say: 'Получилось! Завод держит поток. Мне нравится, как ты это собрал.',
-    en: 'You did it! The factory holds the flow. I like how you put it together.' },
+    say: 'Есть! Завод держит поток, глава пройдена.',
+    en: 'There it is! The factory holds the flow, chapter done.' },
 ];
 
 /** Если спросили, а сказать нечего. */
 export const IDLE_LINE = {
-  say: 'Всё работает как надо. Если хочешь, чтобы я рассказала о какой-нибудь детали, выбери её и нажми «i».',
-  en: 'Everything is running fine. If you want me to explain a part, select it and press "i".',
+  say: 'Пока всё в порядке. Если захочешь разобраться в какой-нибудь детали, выбери её и нажми «i», я расскажу.',
+  en: 'All good for now. If you want to figure out a part, select it and press "i", and I\'ll walk you through it.',
 };

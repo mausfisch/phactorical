@@ -802,7 +802,9 @@ export const DICT = {
  "Что делает резец: нарезает зубья или протачивает заготовку.": "What the cutter does: cut gear teeth or turn a blank.",
  "Какой металл плавить. Для каждого нужна своя руда.": "Which metal to smelt. Each needs its own ore.",
  "Какой металл осаждать током. Алюминию нужно в 50 раз больше энергии, чем меди.": "Which metal to deposit with current. Aluminium takes 50 times more energy than copper.",
- "Что собирать из готовых деталей.": "What to build from finished parts."
+ "Что собирать из готовых деталей.": "What to build from finished parts.",
+ "Есть! Завод держит поток, глава пройдена.": "There it is! The factory holds the flow, chapter done.",
+ "Пока всё в порядке. Если захочешь разобраться в какой-нибудь детали, выбери её и нажми «i», я расскажу.": "All good for now. If you want to figure out a part, select it and press \"i\", and I'll walk you through it."
 };
 
 export const TEMPLATES = [
