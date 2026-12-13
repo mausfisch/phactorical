@@ -6,6 +6,7 @@ import { initInspector, updateInspector } from './inspector.js';
 import { initToasts, updateToasts } from './toasts.js';
 import { initEvents, updateEvents } from './events.js';
 import { initMascot, updateMascot } from './mascot.js';
+import { initMinimap, updateMinimap } from './minimap.js';
 import { closeDialog, dialogNext } from './tutorial.js';
 import { initKeysHelp, updateKeysHelp } from './keysHelp.js';
 import { initSettings, updateSettings, openSettings } from './settings.js';
@@ -87,6 +88,7 @@ export function initUI(state) {
   initToasts(state);
   initEvents(state, (x, y) => focusCell(state.camera, x, y));
   initMascot(state);
+  initMinimap(state);
   initKeysHelp(state);
   initOverlay(state);
   initPvDiagram();
@@ -110,6 +112,7 @@ export function update(state) {
   }
   updateSettings(state);
   updateKeysHelp(state);
+  updateMinimap(state);
   if (!show) {
     if (workshopOpen(state)) closeWorkshop(state);
     state.ui.menuOpen = false;

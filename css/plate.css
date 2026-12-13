@@ -366,3 +366,7 @@ sub { font: 600 9.5px var(--font-ui); color: var(--t3); margin-left: 1px; vertic
 .ws-up-what { font: 600 13px var(--font-ui); color: var(--mint, #8fe3c0); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ws-up-cost.craft { display: flex; flex-direction: column; gap: 2px; align-items: flex-end; color: var(--t2); }
 .ws-up-ci { display: inline-flex; align-items: center; gap: 4px; font: 700 12px var(--font-ui); }
+/* миникарта (TZ-A18 T3): левый низ, стекло как у остальных островов */
+.mm { position: fixed; left: 16px; bottom: 16px; z-index: 20; padding: 6px; border-radius: 16px;
+  background: rgba(16, 14, 28, 0.72); backdrop-filter: blur(12px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+.mm canvas { display: block; cursor: pointer; }

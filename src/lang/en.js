@@ -733,7 +733,9 @@ export const DICT = {
  "Настройки применены.": "Settings pasted.",
  "к складу": "to storage",
  "запомнить / вернуть вид": "save / recall view",
- "Shift+1…4 / Alt+1…4": "Shift+1…4 / Alt+1…4"
+ "Shift+1…4 / Alt+1…4": "Shift+1…4 / Alt+1…4",
+ "Миникарта [N]": "Minimap [N]",
+ "миникарта": "minimap"
 };
 
 export const TEMPLATES = [

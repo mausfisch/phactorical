@@ -3,6 +3,7 @@
 // встроенный обработчик установки — priority 0 (A2 ставит свои выше).
 import { escapeChain } from '../ui/ui.js';
 import { toggleKeysHelp } from '../ui/keysHelp.js';
+import { toggleMinimap } from '../ui/minimap.js';
 import { dialogNext, talkAbout } from '../ui/tutorial.js';
 import { toGrid } from '../render/iso.js';
 import { togglePerf } from '../ui/perfOverlay.js';
@@ -302,6 +303,9 @@ function onKeyDown(ev) {
     case 'KeyM':
       toggleMute();
       s.settings.muted = !s.settings.muted; // как кнопка в HUD: флаг для иконки
+      break;
+    case 'KeyN':
+      toggleMinimap(s);
       break;
     case 'KeyH':
       goHome(s); // к складу главы или к центру поля
