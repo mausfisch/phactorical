@@ -10,7 +10,7 @@ import { UPGRADES, SLOTS, upgradesFor, modsOf, toggleMod } from '../upgrades.js'
 import { tileModel } from '../render/drawComponents.js';
 import { animOf } from '../render/anim.js';
 import * as scene3d from '../render3d/scene3d.js';
-import { buildParams, machineOf, statusText } from './inspector.js';
+import { buildParams, machineOf, machineRows, statusText } from './inspector.js';
 import { touch } from '../edit/history.js';
 
 let root = null;
@@ -89,7 +89,8 @@ function build(state) {
   const back = el('button', 'ws-back', 'Готово');
   back.addEventListener('click', () => closeWorkshop(state));
   const m = machineOf(state, key(ws.x, ws.y));
-  head.append(back, el('h1', 'ws-title', m && m.headTile ? `Станок: ${COMPONENTS[m.headTile.type].name.toLowerCase()}` : def.name), el('p', 'ws-desc', def.desc || ''));
+  const n = m && m.tiles ? new Set([...m.tiles, m.conv].filter(Boolean)).size : 1;
+  head.append(back, el('h1', 'ws-title', n > 1 ? `${def.name}: станок из ${n} модулей` : def.name), el('p', 'ws-desc', def.desc || ''));
   root.append(head);
   root.append(el('div', 'ws-hint', 'Тяни, чтобы повернуть. Колесо — ближе или дальше.'));
   const dial = el('div', 'ws-dial');
@@ -102,7 +103,10 @@ function build(state) {
   sheet.append(el('h2', 'ws-h', 'Сейчас'));
   const status = el('div', 'ws-status');
   const stats = el('div', 'ws-stats');
+  const mach = el('div', 'ws-stats');
+  const machLimit = el('p', 'ws-msg');
   sheet.append(status, stats);
+  if (m) sheet.append(el('h2', 'ws-h', 'Станок'), mach, machLimit);
   // улучшения
   const ups = upgradesFor(tile.type);
   const slots = el('div', 'ws-slots');
@@ -187,7 +191,7 @@ function build(state) {
     ws.zoom = Math.max(0.55, Math.min(1.8, ws.zoom * Math.exp(e.deltaY * 0.0012)));
   }, { passive: false });
 
-  els = { canvas, status, stats, dialVal, controls, tile, refreshSlots, lastNum: 0 };
+  els = { canvas, status, stats, mach, machLimit, dialVal, controls, tile, refreshSlots, lastNum: 0 };
 }
 
 function statRows(state, cells) {
@@ -230,6 +234,17 @@ export function updateWorkshop(state) {
     const cell = el('div', 'ws-stat');
     cell.append(el('div', 'ws-stat-v', b), el('div', 'ws-stat-k', a));
     els.stats.append(cell);
+  }
+  const m = machineOf(state, key(ws.x, ws.y));
+  if (m) {
+    els.mach.innerHTML = '';
+    for (const [a, b] of machineRows(m)) {
+      const cell = el('div', 'ws-stat');
+      cell.append(el('div', 'ws-stat-v', b), el('div', 'ws-stat-k', a));
+      els.mach.append(cell);
+    }
+    const rec = m.recipes && m.recipes[0];
+    els.machLimit.textContent = rec && !rec.ok ? rec.limit : '';
   }
   const deg = Math.round(((((-ws.yaw * 180) / Math.PI) % 360) + 360) % 360);
   els.dialVal.textContent = `${deg}°`;
