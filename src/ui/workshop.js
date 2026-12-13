@@ -3,7 +3,7 @@
 // Открывается кнопкой «Мастерская» в инспекторе, клавишей E или двойным щелчком по детали.
 // Пока она открыта, мир за ней не рисуется (экономия кадра), но симуляция идёт.
 
-import { COMPONENTS } from '../components.js';
+import { COMPONENTS, outSides } from '../components.js';
 import { key, parseKey } from '../state.js';
 import { fmt } from '../fmt.js';
 import { upgradesFor, modsOf, toggleMod } from '../upgrades.js';
@@ -154,7 +154,7 @@ function build(state) {
   }
   // параметры
   let controls = [];
-  if (!tile.locked && Object.keys(def.params || {}).length) {
+  if (!tile.locked && (Object.keys(def.params || {}).length || outSides(tile.type).length > 1)) {
     sheet.append(el('div', 'ws-rule'));
     const box = el('div', 'ws-params');
     controls = buildParams(box, tile, state, ws.x, ws.y);

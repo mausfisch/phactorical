@@ -335,9 +335,24 @@ export function mechPorts(tile) {
  * Предметные порты тайла.
  * @returns {{in:number[], out:number|null}}
  */
+/** Стороны, куда игрок может развернуть выход станка (13.12: «нельзя настроить, куда выходят продукты»). */
+export function outSides(type) {
+  const def = COMPONENTS[type];
+  if (!def || !def.items || !def.items.out || NO_OUT_CHOICE.has(type)) return [];
+  const mech = def.mech ? Object.keys(def.mech.ports || {}) : [];
+  return ['F', 'L', 'R', 'B'].filter((s) => !mech.includes(s));
+}
+const NO_OUT_CHOICE = new Set(['belt', 'beltdrive', 'bridge']);
+
 export function itemPorts(tile) {
   const def = COMPONENTS[tile.type];
   if (!def || !def.items) return { in: [], out: null };
+  const want = tile.params && tile.params.out;
+  if (want && def.items.out && want !== def.items.out && outSides(tile.type).includes(want)) {
+    // выход повёрнут: эта сторона больше не вход, а прежний выход становится входом
+    const ins = [...new Set([...def.items.in, def.items.out])].filter((s) => s !== want);
+    return { in: ins.map((s) => sideToDir(s, tile.rot)), out: sideToDir(want, tile.rot) };
+  }
   return {
     in: def.items.in.map((s) => sideToDir(s, tile.rot)),
     out: def.items.out ? sideToDir(def.items.out, tile.rot) : null,

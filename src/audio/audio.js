@@ -53,8 +53,9 @@ export function humTarget(state) {
   const w = nets.reduce((s, n) => s + n.omega, 0) / nets.length;
   const P = nets.reduce((s, n) => s + (n.Psource || 0), 0);
   const freq = Math.min(160, Math.max(40, 40 + 8 * w));
-  const gain = 0.02 + 0.08 * Math.min(1, Math.max(0, Math.log10(1 + P) / 4));
-  return { freq, gain };
+  // гул убран по просьбе человека (13.12: «бьёт по ушам»); частота остаётся для тестов и будущего
+  void P;
+  return { freq, gain: 0 };
 }
 
 // ───────────────────────── WebAudio ─────────────────────────

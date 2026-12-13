@@ -1,7 +1,7 @@
 // Инспектор выбранного компонента: статус, параметры, числа, кастомные блоки, формулы.
 // Владелец — TZ-A2. Чистые помощники (statusText, unlockHint, rowsFor) покрыты tests/ui.test.js.
 import { touch } from '../edit/history.js';
-import { COMPONENTS, defaultParams } from '../components.js';
+import { COMPONENTS, defaultParams, outSides } from '../components.js';
 import { C } from '../physics.js';
 import { fmt, fmtPct, fmtPerMin } from '../fmt.js';
 import { getTile, key } from '../state.js';
@@ -279,6 +279,37 @@ export function buildParams(container, tile, state, x, y) {
     }
     container.append(row);
   }
+  // выход станка: куда отдавать готовое (13.12). Стороны — относительно поворота детали.
+  const sides = tile.locked ? [] : outSides(tile.type);
+  if (sides.length > 1) {
+    const row = el('div', 'insp-param');
+    const head = el('div', 'insp-param-head');
+    head.append(el('span', 'insp-param-label', 'Выход'));
+    row.append(head);
+    const seg = el('div', 'insp-seg icons');
+    const ICO = { F: 'arrow-up', L: 'corner-up-left', R: 'corner-up-right', B: 'arrow-down' };
+    const TIP = { F: 'Выход вперёд', L: 'Выход влево', R: 'Выход вправо', B: 'Выход назад' };
+    const def0 = (COMPONENTS[tile.type].items || {}).out;
+    const btns = sides.map((sd) => {
+      const b = el('button', 'insp-seg-btn');
+      b.innerHTML = uiIcon(ICO[sd], 18);
+      b.dataset.tip = TIP[sd];
+      b.addEventListener('click', () => {
+        touch(state, x, y, `param:${x},${y}:out`);
+        tile.params = { ...(tile.params || {}), out: sd === def0 ? undefined : sd };
+        state.events.push({ type: 'param_changed', x, y, key: 'out', value: sd });
+        state.events.push({ type: 'ui_click' });
+      });
+      seg.append(b);
+      return b;
+    });
+    row.append(seg);
+    container.append(row);
+    controls.push(() => {
+      const cur = (tile.params && tile.params.out) || def0;
+      btns.forEach((b, i) => b.classList.toggle('on', sides[i] === cur));
+    });
+  }
   return controls;
 }
 
@@ -317,7 +348,7 @@ function build(state, x, y, tile) {
   root.append(els.stats);
 
   els.controls = [];
-  if (!tile.locked && Object.keys(def.params || {}).length) {
+  if (!tile.locked && (Object.keys(def.params || {}).length || outSides(tile.type).length > 1)) {
     const box = el('div', 'insp-params');
     els.controls = buildParams(box, tile, state, x, y);
     root.append(box);

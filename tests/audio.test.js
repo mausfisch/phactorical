@@ -34,11 +34,11 @@ test('звук: один звук не чаще раза в 150 мс (TZ-A23)', 
   ok(allow(last, 'place', 1.151));
 });
 
-test('звук: гул — частота от ω, громкость от мощности, пауза и меню — тишина', () => {
+test('звук: гул убран — всегда тишина, частота по-прежнему от ω', () => {
   const sim = { networks: [{ status: 'ok', omega: 5, Psource: 1000 }, { status: 'stalled', omega: 0, Psource: 0 }] };
   const h = humTarget({ scene: 'level', paused: false, sim });
   close(h.freq, 80);
-  close(h.gain, 0.02 + 0.08 * Math.log10(1001) / 4);
+  eq(h.gain, 0); // гул убран 13.12 по просьбе человека
   eq(humTarget({ scene: 'level', paused: true, sim }).gain, 0);
   eq(humTarget({ scene: 'menu', paused: false, sim }).gain, 0);
   eq(humTarget({ scene: 'level', paused: false, sim: { networks: [] } }).gain, 0);

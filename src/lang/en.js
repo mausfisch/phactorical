@@ -693,7 +693,12 @@ export const DICT = {
  "/4 при": "/4 at",
  "Язык": "Language",
  "Русский": "Русский",
- "Значки: Lucide, Game-icons.net (CC BY 3.0). 3D: three.js.": "Icons: Lucide, Game-icons.net (CC BY 3.0). 3D: three.js."
+ "Значки: Lucide, Game-icons.net (CC BY 3.0). 3D: three.js.": "Icons: Lucide, Game-icons.net (CC BY 3.0). 3D: three.js.",
+ "Выход": "Output",
+ "Выход вперёд": "Output forward",
+ "Выход влево": "Output left",
+ "Выход вправо": "Output right",
+ "Выход назад": "Output back"
 };
 
 export const TEMPLATES = [

@@ -13,7 +13,7 @@ import json, sys, os
 LUCIDE = '''zap zap-off rotate-cw gauge thermometer flame droplet wind x plus lock sigma maximize-2 timer hourglass
 triangle-alert circle-x flag package package-x settings menu volume-2 volume-x sun activity wrench pause play fan waves
 hammer cog factory truck cable arrow-right heater snowflake ban repeat clock weight percent chevron-down octagon-x
-puzzle layers unplug plug-zap circle-slash rotate-ccw expand route hand copy pencil trash-2 clipboard-paste check bar-chart-3'''.split()
+puzzle layers unplug plug-zap circle-slash rotate-ccw expand route hand arrow-up arrow-down corner-up-left corner-up-right coins info copy pencil trash-2 clipboard-paste check bar-chart-3'''.split()
 GAME = '''stone-pile coal-pile hexagonal-nut metal-plate metal-disc cog wood-beam rock stone-block metal-bar wire-coil
 turbine i-beam manual-water-pump anvil'''.split()
 

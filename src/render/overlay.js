@@ -7,7 +7,7 @@ import { getAnchors } from './drawComponents.js';
 import { animOf } from './anim.js';
 import { addPointerHandler } from '../input/input.js';
 import { getTile, key } from '../state.js';
-import { defaultParams, COMPONENTS } from '../components.js';
+import { defaultParams, COMPONENTS, itemPorts } from '../components.js';
 import { statusInfo, glyphImage, itemIcon, icon as uiIcon } from '../ui/icons.js';
 import { rateText } from '../ui/plate.js';
 import { fmt, fmtPerMin } from '../fmt.js';
@@ -356,6 +356,31 @@ function forEachTile(state, fn) {
   }
 }
 
+/** Порты выбранной детали или инструмента (13.12): мятная стрелка — куда выходит готовое, лавандовые — откуда принимает. */
+function itemPortMarks(ctx, state, view) {
+  const pts = [];
+  const sel = state.selected && getTile(state, state.selected.x, state.selected.y);
+  if (sel) pts.push([sel, state.selected.x, state.selected.y]);
+  if (state.tool && state.hover && COMPONENTS[state.tool.type]) pts.push([{ type: state.tool.type, rot: state.tool.rot || 0, params: state.tool.params || {} }, state.hover.x, state.hover.y]);
+  for (const [t, x, y] of pts) {
+    const p = itemPorts(t);
+    if (p.out == null && !p.in.length) continue;
+    const c = view.toScreen(x + 0.5, y + 0.5, 0.15);
+    const at = (d, k) => view.toScreen(x + 0.5 + DIRS[d].dx * k, y + 0.5 + DIRS[d].dy * k, 0.15);
+    ctx.save();
+    for (const d of p.in) {
+      const a = at(d, 0.95);
+      const b = at(d, 0.6);
+      arrow(ctx, a.sx, a.sy, b.sx, b.sy, 'rgba(157,140,255,0.85)', 2, 6);
+    }
+    if (p.out != null) {
+      const b = at(p.out, 1.05);
+      arrow(ctx, c.sx, c.sy, b.sx, b.sy, '#6ee7d8', 3.2, 10);
+    }
+    ctx.restore();
+  }
+}
+
 /** Рисуется рендером поверх мира (без освещения). */
 export function draw(ctx, state, view) {
   lever = null;
@@ -363,6 +388,7 @@ export function draw(ctx, state, view) {
   const O = getTheme().overlay;
   if (state.physicsView) physicsLayer(ctx, state, view, O);
   storageCounters(ctx, state, view, O);
+  itemPortMarks(ctx, state, view);
   statusMarks(ctx, state, view, (typeof performance !== 'undefined' ? performance.now() : 0) / 1000);
   if (state.physicsView) hoverLabel(ctx, state, view, O);
   const sel = state.selected;
