@@ -498,7 +498,7 @@ export function renderScene(scene, camera, w, h) {
  * Значок детали size×size в ctx: та же сцена, своя камера на клетку (0, 0), кадр — в углу холста.
  * Раскладка значка (центр клетки на высоте 0,72·size) — как у 2D drawIcon.
  */
-export function renderIcon(ctx, size, fill) {
+export function renderIcon(ctx, size, fill, height = 1.5) {
   if (!S) return false;
   const r = S.renderer;
   if (!S.W) {
@@ -510,13 +510,15 @@ export function renderIcon(ctx, size, fill) {
     S.dpr = dpr;
   }
   fillWorld(S.main, fill);
-  const z = size / 84;
+  // кадр по высоте модели: ромб клетки 64·z px в ширину, модель (32 + 16·h)·z в высоту — вписать в 88 %
+  const z = (0.88 * size) / Math.max(64, 32 + 16 * height);
+  const ay = 0.5 + (8 * height * z) / size; // центр земли ниже середины на половину высоты модели
   const cam = S.iconCam || (S.iconCam = new T.OrthographicCamera(-1, 1, 1, -1, 1, 400));
   cam.up.set(0, 0, 1);
   cam.left = -size / (2 * KX * z);
   cam.right = size / (2 * KX * z);
-  cam.top = (0.72 * size) / (KY * z);
-  cam.bottom = -(0.28 * size) / (KY * z);
+  cam.top = (ay * size) / (KY * z);
+  cam.bottom = -((1 - ay) * size) / (KY * z);
   cam.updateProjectionMatrix();
   cam.position.set(0.5 + 100, 0.5 + 100, 100);
   cam.lookAt(0.5, 0.5, 0);

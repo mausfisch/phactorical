@@ -214,7 +214,7 @@ function drawIcon3d(ctx, type, size) {
   const m = tileModel({ pass: 'color', scale: size / 84, icon: true }, { type, rot: 0, params: defaultParams(type) }, 0, 0, { status: 'ok', omega: 0, info: {} }, { ...ICON_ANIM }, null);
   if (!m) return false;
   const res = scene3d.materialResolver(m.opts);
-  return scene3d.renderIcon(ctx, size, (sink) => scene3d.primsToInstances(sink, m.frame, m.prims(), res, {}));
+  return scene3d.renderIcon(ctx, size, (sink) => scene3d.primsToInstances(sink, m.frame, m.prims(), res, {}), m.model.height || COMPONENTS[type].height || 1.5);
 }
 
 const pendingIcons = [];

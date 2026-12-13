@@ -83,3 +83,6 @@
   .ws-sheet { top: auto; left: 10px; right: 10px; width: auto; height: 44%; }
 }
 @media (prefers-reduced-motion: reduce) { #workshop { animation: none; } }
+.ws-status[data-s='blocked']::before, .ws-status[data-s='starved']::before, .ws-status[data-s='overloaded']::before,
+.ws-status[data-s='low_power']::before, .ws-status[data-s='tpp_incomplete']::before, .ws-status[data-s='coal_limited']::before { background: #f5c26b; }
+.ws-status[data-s='no_power']::before { background: #ff5c8a; }
