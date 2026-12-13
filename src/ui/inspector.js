@@ -15,6 +15,7 @@ import { openWorkshop } from './workshop.js';
 import { icon as uiIcon, statusInfo, itemIcon } from './icons.js';
 import { talkAbout } from './tutorial.js';
 import { hasTalk } from '../levels/partTalk.js';
+import { PARAM_TIPS } from '../levels/paramTips.js';
 import { flowFor, statTiles, renderFlow, renderStats, renderBadge, renderInventory, renderSlots } from './plate.js';
 
 const STATUS = {
@@ -233,6 +234,7 @@ export function buildParams(container, tile, state, x, y) {
     const row = el('div', 'insp-param');
     const head = el('div', 'insp-param-head');
     head.append(el('span', 'insp-param-label', pd.label));
+    if (PARAM_TIPS[`${tile.type}.${k}`]) row.dataset.tip = PARAM_TIPS[`${tile.type}.${k}`]; // что делает ползунок
     const val = el('span', 'insp-param-val');
     head.append(val);
     row.append(head);

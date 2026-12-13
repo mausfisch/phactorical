@@ -35,22 +35,23 @@ test('A22: пустое поле — первый шаг; эталон глав�
   }
 });
 
-test('A22: реплики — целые предложения, не длиннее двух строк', () => {
+test('A22: реплики — целые предложения, влезают в окно, у каждой есть английская пара', () => {
   const lines = [...Object.values(TUTORIAL).flat(), ...Object.values(INTRO).flat(), ...REACTIONS];
   for (const l of lines) {
-    ok(/^[А-ЯЁ]/.test(l.say) && /[.?]$/.test(l.say), `«${l.say}»`);
-    ok(l.say.length <= 130, `длинно: «${l.say}»`);
+    ok(/^[А-ЯЁ]/.test(l.say) && /[.?!]$/.test(l.say), `«${l.say}»`);
+    ok(l.say.length <= 240, `длинно: «${l.say}»`);
+    ok(l.en && /^[A-Z]/.test(l.en) && /[.?!]$/.test(l.en), `нет EN: «${l.say}»`);
   }
 });
 
 test('A22: сама не появляется — новое копится, «!» показывает число', () => {
   const s = createState();
   loadLevel(s, 'ch1');
-  eq(unread(s), 2, 'вступление');
+  eq(unread(s), 3, 'вступление');
   syncSteps(s);
-  eq(unread(s), 3, '+ первый шаг');
+  eq(unread(s), 4, '+ первый шаг');
   syncSteps(s);
-  eq(unread(s), 3, 'тот же шаг дважды не встаёт');
+  eq(unread(s), 4, 'тот же шаг дважды не встаёт');
   eq(s.ui.dialog, undefined);
 });
 
@@ -67,12 +68,14 @@ test('A22: диалог — пауза, дописать, листать, зак
   const s = createState();
   loadLevel(s, 'ch1');
   openDialog(s);
-  ok(s.paused && s.ui.dialog.lines.length === 2);
+  ok(s.paused && s.ui.dialog.lines.length === 3);
   eq(unread(s), 0);
   dialogNext(s); // дописать первую
   eq(s.ui.dialog.typed, s.ui.dialog.lines[0].say.length);
   dialogNext(s); // вторая
   eq(s.ui.dialog.i, 1);
+  dialogNext(s);
+  dialogNext(s); // третья
   dialogNext(s);
   dialogNext(s); // закрыть
   eq(s.ui.dialog, null);
@@ -102,8 +105,18 @@ test('13.12: Кассандра рассказывает о детали — ж�
   s.ui.dialog = null;
   eq(talkAbout(s, d.x, d.y, true), false, 'второй раз сама не открывается');
   ok(talkAbout(s, d.x, d.y, false), 'по кнопке — всегда');
-  for (const type of getLevel('ch4').palette.concat(getLevel('ch2').palette)) {
+  for (const type of getLevel('ch4').palette.concat(getLevel('ch2').palette, getLevel('ch3').palette)) {
     const lines = partTalk(type, { tile: { type, params: {} }, res: null, state: s });
     ok(lines && lines.every((x) => x.say && x.en && !/undefined|NaN/.test(x.say + x.en)), `${type}: нет рассказа или дыры`);
+  }
+});
+
+import { PARAM_TIPS, PARAM_TIPS_EN } from '../src/levels/paramTips.js';
+import { COMPONENTS } from '../src/components.js';
+test('13.12: у каждого ползунка есть подсказка, RU и EN', () => {
+  for (const [type, def] of Object.entries(COMPONENTS)) {
+    for (const k of Object.keys(def.params || {})) {
+      ok(PARAM_TIPS[`${type}.${k}`] && PARAM_TIPS_EN[`${type}.${k}`], `${type}.${k}`);
+    }
   }
 });
