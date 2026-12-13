@@ -58,7 +58,9 @@ export function initMascot(state) {
   btn = document.createElement('button');
   btn.className = 'hud-btn cs-call';
   btn.dataset.tip = MASCOT.name;
-  btn.innerHTML = `<span class="cs-face">${placeholderSvg(0)}</span><b class="cs-bang">!</b>`;
+  btn.innerHTML = sprite()
+    ? `<span class="cs-face" style="background:#1d1830 url(${sprite()}) 55% 52% / auto 290% no-repeat"></span><b class="cs-bang">!</b>`
+    : `<span class="cs-face">${placeholderSvg(0)}</span><b class="cs-bang">!</b>`;
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     if (state.ui.dialog) closeDialog(state);
