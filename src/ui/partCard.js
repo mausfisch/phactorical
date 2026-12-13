@@ -39,7 +39,16 @@ export function cardModel(type, state) {
   if (type === 'drill' || type === 'hoist') {
     const cell = state.hover;
     const terrain = cell && state.grid ? getTerrain(state, cell.x, cell.y) : null;
-    outs.push(DEPOSITS[terrain] || 'ore');
+    const deposit = DEPOSITS[terrain];
+    if (deposit) outs.push(deposit);
+    else if (state.grid?.terrain) {
+      const deposits = new Set();
+      for (const cellTerrain of state.grid.terrain) {
+        if (DEPOSITS[cellTerrain]) deposits.add(DEPOSITS[cellTerrain]);
+      }
+      outs.push(...deposits);
+    }
+    if (!outs.length) outs.push('ore');
   }
   const formula = FORMULAS.find((f) => f.appliesTo.length === 1 && f.appliesTo[0] === type)
     || FORMULAS.find((f) => f.appliesTo.includes(type)) || null;

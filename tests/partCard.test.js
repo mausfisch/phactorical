@@ -13,7 +13,8 @@ test('A25: бур потребляет мощность, а продукт за�
   state.hover.x = 1;
   eq(items(cardModel('drill', state).outs), 'cu_ore');
   state.hover = null;
-  eq(items(cardModel('drill', state).outs), 'ore');
+  eq(items(cardModel('drill', state).outs), 'ore,cu_ore');
+  eq(items(cardModel('drill', {}).outs), 'ore');
 });
 
 test('A25: у молота руда и вал на входе, детали на выходе, цена и формула темпа удара', () => {
