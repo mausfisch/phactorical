@@ -13,6 +13,7 @@ import { initInput } from './input/input.js';
 import { initUI } from './ui/ui.js';
 import { initAudio } from './audio/audio.js';
 import { startMusic } from './audio/music.js';
+import { initLang, installTranslator } from './i18n.js';
 
 function boot() {
   const canvas = document.getElementById('game');
@@ -35,6 +36,9 @@ function boot() {
   state.progress = loadProgress();
   if (typeof state.progress.volume === 'number') state.settings.volume = state.progress.volume;
   applySettings(state, state.progress.settings); // TZ-A14: настройки игрока
+  const qLang = new URLSearchParams(location.search).get('lang'); // ?lang=en — для проверки
+  state.settings.lang = initLang(qLang || state.settings.lang); // TZ-A24: RU / EN
+  installTranslator();
   window.__state = state;
 
   registerScene('menu', menuScene);

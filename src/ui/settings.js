@@ -20,8 +20,15 @@ function persist(state) {
   const s = state.settings;
   state.progress = state.progress || { completed: [] };
   state.progress.volume = s.volume;
-  state.progress.settings = { hints: s.hints, minimap: s.minimap, uiScale: s.uiScale, quality: s.quality || 'auto', music: s.music ?? 0.7 };
+  state.progress.settings = { hints: s.hints, minimap: s.minimap, uiScale: s.uiScale, quality: s.quality || 'auto', music: s.music ?? 0.7, lang: s.lang || 'ru' };
   saveProgress(state.progress);
+}
+
+/** Сменить язык из любого места (меню): сохранить и перезапустить страницу. */
+export function switchLang(state, l) {
+  state.settings.lang = l;
+  persist(state);
+  setTimeout(() => location.reload(), 60);
 }
 
 export function openSettings(state) {
@@ -107,6 +114,12 @@ function build(state) {
     }
     return g;
   };
+  row('Язык', seg([['ru', 'Русский'], ['en', 'English']], s.lang || 'ru', (v) => {
+    if (v === (s.lang || 'ru')) return;
+    s.lang = v;
+    persist(state);
+    setTimeout(() => location.reload(), 60); // перевод накладывается при запуске
+  }));
   row('Размер интерфейса', seg([[0.9, '90 %'], [1, '100 %'], [1.15, '115 %']], s.uiScale, (v) => { s.uiScale = v; }));
   row('Графика', seg([['auto', 'Авто'], ['high', 'Высокая'], ['medium', 'Средняя'], ['low', 'Низкая']], s.quality || 'auto', (v) => {
     if (v === 'auto') delete s.quality;

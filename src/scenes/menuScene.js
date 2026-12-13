@@ -1,6 +1,7 @@
 // Титульный экран и выбор глав (TZ-A4 T2). Владелец — TZ-A4.
 // Фон — шестерни в зацеплении (скорости по z₁/z₂), планета с орбитой и линии тока потенциального
 // обтекания вокруг них (TZ-A11, постер PHASE): меню тоже «по физике».
+import { switchLang } from '../ui/settings.js';
 import { TRACKS } from '../assets/music/index.js';
 import { streamSegments, gearOutline } from '../render/menuArt.js';
 import * as post from '../render/post.js';
@@ -101,7 +102,8 @@ function build(state) {
     ];
     const table = el('div', 'menu-keys');
     for (const [a, b] of keys) table.append(el('div', 'menu-key-a', a), el('div', 'menu-key-b', b));
-    const credits = el('p', 'menu-credits', `Музыка (Pixabay): ${TRACKS.map((t) => `${t.author} — «${t.title}»`).join(', ')}. Значки: Lucide, Game-icons.net (CC BY 3.0). 3D: three.js.`);
+    const credits = el('div', 'menu-credits');
+    credits.append(el('p', null, `Музыка (Pixabay): ${TRACKS.map((t) => `${t.author} — «${t.title}»`).join(', ')}`), el('p', null, 'Значки: Lucide, Game-icons.net (CC BY 3.0). 3D: three.js.'));
     about.append(table, el('p', 'menu-authors', 'Команда: ____'), credits);
     wrap.append(about);
   }
@@ -120,6 +122,12 @@ function build(state) {
     saveProgress(state.progress);
   });
   vol.append(r);
+  // TZ-A24: язык — сразу в меню, без похода в настройки
+  const lg = el('button', 'menu-lang', (state.settings.lang || 'ru') === 'en' ? 'Русский' : 'English');
+  lg.setAttribute('translate', 'no');
+  lg.dataset.raw = '1';
+  lg.addEventListener('click', () => switchLang(state, (state.settings.lang || 'ru') === 'en' ? 'ru' : 'en'));
+  vol.append(lg);
   wrap.append(vol);
   root.append(wrap);
 }

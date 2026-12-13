@@ -1,6 +1,8 @@
 // Форматирование чисел для интерфейса. Десятичная запятая, неразрывные пробелы.
 // Разделитель число–единица: U+00A0; разряды: U+202F; минус: U+2212.
 
+import { getLang, UNITS } from './i18n.js';
+
 const NBSP = ' ';
 const NNBSP = ' ';
 const MINUS = '−';
@@ -31,6 +33,11 @@ export function fmt(value, unit = '', digits = 3) {
     let [int, frac] = s.split('.');
     if (int.length > 3) int = int.replace(/\B(?=(\d{3})+(?!\d))/g, NNBSP);
     s = (neg ? MINUS : '') + int + (frac ? ',' + frac : '');
+  }
+  if (getLang() === 'en') {
+    // TZ-A24: 1,234.5 kg/min
+    s = s.replace(',', '.').replace(new RegExp(NNBSP, 'g'), ',');
+    return unit ? s + NBSP + (UNITS[unit] || unit) : s;
   }
   return unit ? s + NBSP + unit : s;
 }
