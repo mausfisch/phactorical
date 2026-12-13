@@ -42,8 +42,12 @@ export function soundForEvent(ev) {
 }
 
 /** Лимит повторов: true — можно играть name в момент t (с), и t запоминается. */
+// тревожные звуки — не чаще раза в 3 с на весь завод (TZ-A21 T1): десять вставших машин — один сигнал
+export const EVENT_GAP = { stall: 3, jam: 3, warn: 3, hiss: 3, grind: 3 };
+
 export function allow(last, name, t) {
-  if (last[name] != null && t - last[name] < MIN_GAP - 1e-9) return false;
+  const gap = EVENT_GAP[name] || MIN_GAP;
+  if (last[name] != null && t - last[name] < gap - 1e-9) return false;
   last[name] = t;
   return true;
 }

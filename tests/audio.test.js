@@ -73,3 +73,14 @@ test('A23: в эффектах нет пилы и квадрата (мягкий
   const synth = src.slice(src.indexOf('const SYNTH = {'), src.indexOf('};', src.indexOf('const SYNTH = {')));
   ok(!/'square'|'sawtooth'/.test(synth), 'остались резкие волны');
 });
+
+test('звук: 20 установок за секунду — не больше 7; «встал» — раз в 3 с на весь завод', () => {
+  const last = {};
+  let n = 0;
+  for (let i = 0; i < 20; i++) if (allow(last, 'place', i * 0.05)) n++;
+  ok(n <= 7, `прозвучало ${n}`);
+  const l2 = {};
+  let m = 0;
+  for (let i = 0; i < 60; i++) if (allow(l2, 'stall', i * 0.1)) m++;
+  eq(m, 2); // 0 с и 3 с
+});
