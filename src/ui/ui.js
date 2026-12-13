@@ -34,9 +34,12 @@ export function update(state) {
   const dt = lastNow ? Math.min(0.1, (now - lastNow) / 1000) : 0;
   lastNow = now;
   const show = state.scene === 'level' && !!state.level;
+  const lab = show && state.level.lab;
   for (const id of IDS) {
     const e = document.getElementById(id);
-    if (e && id !== 'inspector') e.style.display = show ? '' : 'none';
+    if (!e) continue;
+    if (lab && id !== 'hud') e.style.display = 'none';
+    else if (id !== 'inspector') e.style.display = show ? '' : 'none';
   }
   if (!show) {
     if (workshopOpen(state)) closeWorkshop(state);
@@ -45,6 +48,7 @@ export function update(state) {
     return;
   }
   updateHud(state);
+  if (lab) return;
   updateGoals(state);
   updateInspector(state);
   updateToasts(state);

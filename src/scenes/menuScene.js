@@ -28,6 +28,7 @@ const unlockAll = () => params().get('unlockall') === '1';
 
 /** Проверенный идентификатор уровня из ссылки, либо null для меню. */
 export function linkedLevel(query) {
+  if (query.get('demo') === '1') return 'lab-mine';
   const id = query.get('level');
   return id === 'rocket' || getLevel(id) ? id : null;
 }
@@ -75,7 +76,8 @@ function build(state) {
     acts.append(b);
     return b;
   };
-  btn('Играть', 'primary', () => go(state, nextChapter(state, order)));
+  btn('Физическая лаборатория', 'primary', () => go(state, 'lab-mine'));
+  btn('Играть', '', () => go(state, nextChapter(state, order)));
   btn('Главы', view === 'chapters' ? 'on' : '', () => { view = view === 'chapters' ? 'main' : 'chapters'; build(state); });
   const sb = btn('Песочница', '', () => setScene(state, 'level', 'sandbox'));
   if (!isUnlocked(state.progress, 'sandbox', order, unlockAll())) {

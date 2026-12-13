@@ -11,20 +11,26 @@ import { hideAll, showIntro, showWin } from '../ui/modals.js';
 import { markCompleted } from '../save.js';
 import { setScene } from './sceneManager.js';
 import { formatGoal } from '../ui/goals.js';
+import { enterLab, exitLab } from '../ui/lab.js';
 
 let winShown = false;
 
 export function enter(state, levelId) {
   winShown = false;
   loadLevel(state, levelId);
+  if (state.level.lab) {
+    enterLab(state);
+    return;
+  }
   state.paused = true;
   showIntro(state.level, () => {
     state.paused = false;
   });
 }
 
-export function exit() {
+export function exit(state) {
   hideAll();
+  if (state.level?.lab) exitLab(state);
 }
 
 export function update(state, dt) {

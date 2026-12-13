@@ -1,0 +1,70 @@
+/* Лаборатория NIS Jam. Палитра, шрифты и материал из основной игры. */
+#lab {
+  position: fixed;
+  inset: 68px 18px 18px auto;
+  width: min(402px, calc(100vw - 36px));
+  pointer-events: none;
+}
+.lab-panel {
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 21px 24px;
+  border: 1px solid var(--lav-line);
+  border-radius: 16px 16px 16px 36px;
+  background: #14111eeb;
+  box-shadow: var(--rim), var(--lift);
+  backdrop-filter: blur(18px);
+  pointer-events: auto;
+}
+.lab-header { border-bottom: 1px solid var(--sep); padding-bottom: 13px; }
+.lab-header h1 { margin: 5px 0 8px; font: 650 clamp(18px, 2vw, 25px)/1.23 var(--font-display); }
+.lab-kicker, .lab-objective, .lab-prompt, .lab-score { margin: 0; }
+.lab-kicker { color: #baadff; font-weight: 650; }
+.lab-objective, .lab-score { color: var(--muted); }
+.lab-content h2 { margin: 13px 0 7px; font: 650 15px/1.35 var(--font-display); }
+.lab-content h2:focus { outline: none; }
+.lab-prompt { line-height: 1.5; }
+.lab-choices, .lab-actions { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0 4px; }
+.lab-btn {
+  min-height: 38px;
+  padding: 7px 13px;
+  border: 1px solid #b8a7ff5c;
+  border-radius: 10px;
+  background: #b8a7ff19;
+  color: var(--text);
+  cursor: pointer;
+  font: 650 13px/1.25 var(--font-ui);
+}
+.lab-btn:hover:enabled { border-color: #b8a7ff; }
+.lab-btn.primary { background: #a9eee3; border-color: #a9eee3; color: #12201f; }
+.lab-btn:disabled { opacity: 0.42; cursor: default; }
+.lab-btn:focus-visible, .lab-control :focus-visible { outline: 2px solid var(--lav); outline-offset: 3px; }
+.lab-readings { margin: 12px 0; }
+.lab-readings h3 { margin: 0; color: #baadff; font: 600 12px/1.4 var(--font-ui); }
+.lab-table { width: 100%; border-collapse: collapse; }
+.lab-table :is(th, td) {
+  padding: 3px 0 3px 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--sep);
+  font-variant-numeric: tabular-nums;
+}
+.lab-table tr > :first-child { text-align: left; padding-left: 0; }
+.lab-table th { font-weight: 500; color: var(--muted); }
+.lab-table :is(th, td):last-child { color: var(--text); white-space: nowrap; }
+.lab-control { display: grid; gap: 6px; margin-top: 12px; padding: 8px 11px; border-radius: 9px; background: var(--fill-2); }
+.lab-control-title { display: flex; justify-content: space-between; gap: 8px; font-weight: 650; }
+.lab-control output { color: #a9eee3; }
+.lab-control :is(input, select) { width: 100%; margin: 0; min-height: 30px; accent-color: #a9eee3; }
+.lab-control select { background: #272537; color: var(--text); border-radius: 6px; padding-inline: 7px; }
+.lab-active :is(#blueprints, #stats) { display: none !important; }
+
+@media (max-width: 760px) {
+  #lab { inset: auto 8px 8px; width: auto; max-height: min(64dvh, calc(100dvh - 66px)); display: flex; }
+  #lab:empty { display: none; }
+  .lab-panel { width: 100%; padding: 13px 17px; border-radius: 15px 15px 15px 26px; }
+  .lab-header { padding-bottom: 7px; }
+  .lab-active #game { translate: 0 -20dvh; }
+  .lab-content h2 { margin-top: 9px; }
+  .lab-readings { margin: 9px 0; }
+}

@@ -4,6 +4,7 @@ import ch2 from './ch2.js';
 import ch3 from './ch3.js';
 import ch4 from './ch4.js';
 import sandbox from './sandbox.js';
+import { LAB_LEVELS } from './labs.js';
 import { resetLevelState, emptySim, setTile } from '../state.js';
 import { makeTile } from '../components.js';
 import { onLevelLoaded } from './progression.js';
@@ -15,7 +16,7 @@ const TERRAIN = { '.': 'ground', '~': 'river', o: 'ore', '#': 'rock', D: 'dock',
 const PREPLACED = { S: 'storage', C: 'coaldock' };
 
 /** Уровни вне цепочки глав (TZ-A8): песочница. */
-export const EXTRA = [sandbox];
+export const EXTRA = [sandbox, ...LAB_LEVELS];
 
 /** @param {string} id */
 export function getLevel(id) {

@@ -115,10 +115,11 @@ function unlock(state, id) {
   state.events.push({ type: 'formula_unlocked', id });
 }
 
-export function enter(state) {
+export function enter(state, { demo = false } = {}) {
   S.stages = DEFAULT_STAGES();
   S.flight = null;
   S.time = 0;
+  S.demo = demo;
   unlock(state, 'tsiolkovsky');
   if (typeof document === 'undefined') return;
   hideAll();
@@ -314,7 +315,7 @@ function finishFlight(state) {
   const { plan } = F;
   if (plan.ok) {
     state.events.push({ type: 'orbit' });
-    markCompleted(state, 'rocket');
+    if (!S.demo) markCompleted(state, 'rocket');
     if (S.els) S.els.result.textContent = `Орбита! Запас Δv ${int(plan.dv - C.ROCKET.DV_TARGET)} м/с.`;
   } else {
     state.events.push({ type: 'crash' });

@@ -33,7 +33,7 @@ export function initOverlay(state) {
   addPointerHandler({
     priority: 10,
     down(ev, st, hit) {
-      if (ev.button !== 0 || !lever) return false;
+      if (ev.button !== 0 || !lever || st.level.lab) return false;
       if (Math.hypot(hit.sx - lever.tipX, hit.sy - lever.tipY) > 13) return false;
       dragging = { x: lever.x, y: lever.y };
       return true;

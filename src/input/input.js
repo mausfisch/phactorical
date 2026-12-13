@@ -15,6 +15,7 @@ import { openWorkshop, closeWorkshop } from '../ui/workshop.js';
 import { isModalOpen } from '../ui/modals.js';
 
 const LINE_TYPES = new Set(['shaft', 'belt']);
+const LAB_KEYS = new Set(['KeyF', 'KeyL', 'KeyM', 'KeyP', 'Space']);
 const PAN_SPEED = 600; // px/с
 const PAN_KEYS = {
   KeyW: [0, 1], ArrowUp: [0, 1],
@@ -54,7 +55,7 @@ function hitOf(ev) {
 }
 
 function active() {
-  return !!(stateRef && stateRef.scene === 'level' && stateRef.level);
+  return !!(stateRef && stateRef.scene === 'level' && stateRef.level && !isModalOpen());
 }
 
 /** Начать перетаскивание карты. */
@@ -79,6 +80,10 @@ function releasePan(state) {
 const builtin = {
   priority: 0,
   down(ev, state, hit) {
+    if (state.level.lab) {
+      if (ev.button === 0 || ev.button === 1) startPan(state, ev);
+      return true;
+    }
     if (ev.button === 1) {
       startPan(state, ev);
       return true;
@@ -193,7 +198,7 @@ function onKeyDown(ev) {
     if (ev.code === 'Escape' || ev.code === 'KeyE') closeWorkshop(S);
     return;
   }
-  if (ev.code === 'KeyE' && active() && S && S.selected && !(ev.target && /INPUT|TEXTAREA/.test(ev.target.tagName))) {
+  if (ev.code === 'KeyE' && active() && S.selected && !S.level.lab && !(ev.target && /INPUT|TEXTAREA/.test(ev.target.tagName))) {
     openWorkshop(S, S.selected.x, S.selected.y);
     return;
   }
@@ -201,6 +206,7 @@ function onKeyDown(ev) {
   const tag = ev.target && ev.target.tagName;
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
   const s = stateRef;
+  if (s.level.lab && !PAN_KEYS[ev.code] && !LAB_KEYS.has(ev.code)) return;
   if ((ev.ctrlKey || ev.metaKey) && editKey(ev, s)) {
     ev.preventDefault();
     return;
@@ -317,13 +323,14 @@ export function initInput(canvas, state) {
     if (canvas.releasePointerCapture) canvas.releasePointerCapture(ev.pointerId);
     dispatch('up', ev);
   });
+  canvas.addEventListener('pointercancel', (ev) => dispatch('up', ev));
   canvas.addEventListener('pointerleave', () => {
     if (stateRef) stateRef.hover = null;
   });
   canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
   canvas.addEventListener('dblclick', () => {
     const s = stateRef;
-    if (s && s.scene === 'level' && s.selected && !s.tool && getTile(s, s.selected.x, s.selected.y)) openWorkshop(s, s.selected.x, s.selected.y);
+    if (active() && !s.level.lab && s.selected && !s.tool && getTile(s, s.selected.x, s.selected.y)) openWorkshop(s, s.selected.x, s.selected.y);
   });
   canvas.addEventListener('wheel', (ev) => {
     if (!active()) return;

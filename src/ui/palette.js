@@ -179,7 +179,7 @@ function build(state) {
 
 export function updatePalette(state) {
   if (!root) return;
-  const show = state.scene === 'level' && !!state.level;
+  const show = state.scene === 'level' && !!state.level && !state.level.lab;
   root.style.display = show ? '' : 'none';
   if (!show) return;
   if (builtFor !== state.level || builtTheme !== themeVersion()) {
