@@ -72,7 +72,7 @@ function build(state) {
   const order = levelOrder(LEVELS);
   root.innerHTML = '';
   const wrap = el('div', 'menu-wrap');
-  wrap.append(el('h1', 'menu-title', 'Phactorical'), el('div', 'menu-sub', 'от рычага до орбиты'));
+  wrap.append(el('h1', 'menu-title', 'Phactorical'));
   const acts = el('div', 'menu-actions');
   const btn = (label, cls, fn) => {
     const b = el('button', `menu-btn ${cls || ''}`, label);

@@ -106,3 +106,17 @@ html body #ui input[type=range],body #workshop input[type=range]{filter:grayscal
 input[type=range]::-webkit-slider-runnable-track {background:var(--metal)!important;border-radius:0!important;box-shadow:none!important}
 input[type=range]::-webkit-slider-thumb {border-radius:0!important;box-shadow:none!important}
 #ui .insp-iconbox::before {background:none!important;border:none!important}
+
+/* Простые индикаторы без вращающихся рамок и декоративного свечения. */
+#ui :is(.insp-iconbox,.goal-ring,.rq-ring)::before,
+#ui .goal-ring::after { display:none!important; }
+#ui :is(.goal-ring,.rq-ring) { border:var(--line)!important; background:var(--track)!important; border-radius:0!important; }
+#ui :is(.goal-runner-dot,.pl-badge,.pal-btn,.pl-bar i),
+#workshop :is(.pl-badge,.pl-bar i) { animation:none!important; box-shadow:none!important; }
+#ui .goal-runner-dot { rotate:0deg; background:var(--metal)!important; }
+#ui :is(.pl-flow,.pl-stats,.insp-head,.formula-card,.menu-card,.hud-group) :is(.i,.ico,.pl-q) { color:var(--metal)!important; }
+#ui :is(.goal-ring,.rq-ring,.insp-iconbox)::before,
+#ui :is(.goal-ring,.rq-ring)::after { box-shadow:none!important; background-image:none!important; }
+
+/* Отдельная панель инспектора убрана. */
+html body #ui #inspector { display:none!important; }
