@@ -93,5 +93,14 @@ input.switch::after { border-radius: 1px !important; }
 .lab-btn, .lab-control, .lab-control select, .jam-model, .jam-tile-tools button { border-radius: 2px !important; }
 
 /* «Об игре» с авторами длиннее экрана — прокрутка, чтобы не наезжать на ленту глав (14.12) */
-.menu-about { max-height: calc(100vh - 560px); min-height: 140px; overflow-y: auto; padding-right: 10px; }
+.menu-about { max-height: calc(100vh - 600px); min-height: 140px; overflow-y: auto; padding-right: 10px; }
+.menu-actions { flex-wrap: nowrap !important; } /* пять кнопок в одну строку */
 .menu-authors { margin: 18px 0 6px !important; font: 600 13px var(--font-ui); color: var(--lav, #9d8cff); }
+.menu-credits { display: flex; flex-direction: column; gap: 10px; }
+.mc-group { display: flex; gap: 16px; }
+.mc-group .mc-head { flex: 0 0 150px; margin: 0; }
+.mc-rows { min-width: 0; flex: 1; }
+.menu-actions button { white-space: nowrap; }
+.mc-row { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-head { font: 600 12px var(--font-ui); color: var(--t2, #b9b5cc); margin-bottom: 4px; }
+.mc-row { font: 400 12.5px var(--font-ui); color: var(--t3, #8a86a0); line-height: 1.45; }

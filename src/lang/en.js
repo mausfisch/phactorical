@@ -954,7 +954,9 @@ export const DICT = {
  "Кассандра, рисунок": "Cassandra art",
  "Модель кошки": "Cat model",
  "Значки": "Icons",
- "Шрифты": "Fonts"
+ "Шрифты": "Fonts",
+ "Музыка (Pixabay)": "Music (Pixabay)",
+ "Значки, шрифты, 3D": "Icons, fonts, 3D"
 };
 
 export const TEMPLATES = [

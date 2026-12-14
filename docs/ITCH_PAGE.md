@@ -36,7 +36,6 @@ Phactorical — фабрика, в которой станки и передач
 
 ## Авторы
 - Команда: MissMadina
-- Кассандра, рисунок: Skav
 - Модель кошки: — (впиши автора; то же поле в `src/credits.js`)
 - Музыка (Pixabay, Pixabay Content License):
   - Musinova — Hyper Garden (Jungle Breakbeat Drum and Bass Loop Edit)

@@ -2,7 +2,7 @@
 // Фон — шестерни в зацеплении (скорости по z₁/z₂), планета с орбитой и линии тока потенциального
 // обтекания вокруг них (TZ-A11, постер PHASE): меню тоже «по физике».
 import { switchLang } from '../ui/settings.js';
-import { creditLines } from '../credits.js';
+import { creditGroups } from '../credits.js';
 import { streamSegments, gearOutline } from '../render/menuArt.js';
 import * as post from '../render/post.js';
 import { setScene } from './sceneManager.js';
@@ -81,11 +81,7 @@ function build(state) {
   btn('Играть', 'primary', () => go(state, nextChapter(state, order)));
   btn('Лаборатория', '', () => go(state, 'lab-mine')); // опыты Codex: ворот и редуктор
   btn('Главы', view === 'chapters' ? 'on' : '', () => { view = view === 'chapters' ? 'main' : 'chapters'; build(state); });
-  const sb = btn('Песочница', '', () => setScene(state, 'level', 'sandbox'));
-  if (!isUnlocked(state.progress, 'sandbox', order, unlockAll())) {
-    sb.disabled = true;
-    sb.title = 'Откроется после главы 1';
-  }
+  btn('Песочница', '', () => setScene(state, 'level', 'sandbox')); // 14.12: открыта сразу
   btn('Об игре', view === 'about' ? 'on' : '', () => { view = view === 'about' ? 'main' : 'about'; build(state); });
   wrap.append(acts);
 
@@ -110,8 +106,15 @@ function build(state) {
     ];
     const table = el('div', 'menu-keys');
     for (const [a, b] of keys) table.append(el('div', 'menu-key-a', a), el('div', 'menu-key-b', b));
-    const credits = el('div', 'menu-keys menu-credits'); // авторы — отдельной таблицей
-    for (const [a, b] of creditLines()) credits.append(el('div', 'menu-key-a', a), el('div', 'menu-key-b', b));
+    // авторы: группа — заголовок, под ним строки (14.12: без тесной таблицы)
+    const credits = el('div', 'menu-credits');
+    for (const [head, rows] of creditGroups()) {
+      const g = el('div', 'mc-group');
+      const list = el('div', 'mc-rows');
+      for (const r of rows) list.append(el('div', 'mc-row', r));
+      g.append(el('div', 'mc-head', head), list);
+      credits.append(g);
+    }
     about.append(table, el('p', 'menu-authors', 'Авторы'), credits);
     wrap.append(about);
   }
