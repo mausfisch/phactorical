@@ -13,7 +13,7 @@ const L = (say, en) => ({ say, en });
 
 /** Строки про деталь. ctx = { tile, res, state }. Нет записи — null. */
 export function partTalk(type, ctx) {
-  const key = type.startsWith('tpp_') ? 'tpp' : type;
+  const key = TALK[type] ? type : type.startsWith('tpp_') ? 'tpp' : type;
   const f = TALK[key];
   if (!f) return null;
   const res = ctx.res || {};
@@ -21,8 +21,54 @@ export function partTalk(type, ctx) {
   let p = ctx.tile.params || {};
   try { p = { ...defaultParams(type), ...p }; } catch { /* у детали нет параметров */ }
   const v = { w: g(res.omega, 'рад/с'), M: g(Math.abs(res.torque || 0), 'Н·м'), P: g(Math.abs(res.power || 0), 'Вт'), I, p, res, state: ctx.state };
-  return f(v);
+  const lines = f(v);
+  // 14.12 (просьба Skav): что происходит внутри детали — вставляем второй-третьей репликой
+  const inside = INSIDE[type];
+  if (inside) lines.splice(1, 0, ...inside(v));
+  return lines;
 }
+
+/** Что происходит внутри детали: процесс, а не только формула. */
+const INSIDE = {
+  crank: () => [L('Внутри ничего хитрого. Ручка на рычаге поворачивает вал, и всё, что ты прикладываешь рукой, уходит в вал за вычетом трения в опоре.',
+    'Nothing clever inside. The handle on its arm turns the shaft, and everything your hand puts in goes into the shaft minus friction in the bearing.')],
+  hoist: () => [L('Вал вращает барабан, трос наматывается, и бадья идёт вверх по стволу шахты. Наверху её опрокидывают, руда высыпается на выход, а пустая бадья опускается обратно.',
+    'The shaft turns the drum, the rope winds up, and the bucket climbs the mine shaft. At the top it tips over, the ore drops onto the output, and the empty bucket goes back down.')],
+  gearbox: () => [L('Внутри две шестерни. Зубья одной давят на зубья другой, и сила в точке касания у обеих одинаковая. У большой шестерни эта сила приложена дальше от оси, поэтому момент на ней больше, а оборотов меньше.',
+    'Inside are two gears. The teeth of one push on the teeth of the other, and the force at the contact point is the same for both. On the big gear that force acts farther from the axle, so it has more torque and fewer turns.')],
+  waterwheel: () => [L('Вода бьёт в лопатки и отдаёт им часть своей скорости. Чем медленнее крутится колесо, тем сильнее разница скоростей воды и лопатки, и тем сильнее толчок.',
+    'Water hits the paddles and gives them part of its speed. The slower the wheel turns, the bigger the difference between water and paddle speed, and the harder the push.')],
+  windmill: () => [L('Ветер обтекает лопасть, и с одной стороны давление становится меньше, чем с другой. Эта разница поворачивает лопасти. Воздух за ветряком выходит медленнее, чем входил, и разница его энергии уходит в вал.',
+    'Wind flows around the blade, and the pressure on one side drops below the other. That difference turns the blades. The air leaves slower than it came, and the energy difference goes into the shaft.')],
+  drill: () => [L('Коронка с зубьями вращается и прижимается к породе. Каждый зуб скалывает тонкую стружку, порода крошится, и шнек поднимает крошку наверх уже как руду.',
+    'The crown with teeth spins and presses into the rock. Each tooth chips off a thin layer, the rock crumbles, and an auger carries the crumbs up as ore.')],
+  press: () => [L('Вал через кривошип поднимает тяжёлый боёк и роняет его на заготовку. При ударе вся энергия бойка уходит в металл, и из куска руды получается деталь.',
+    'Through a crank, the shaft lifts a heavy head and drops it onto the workpiece. On impact all the head\'s energy goes into the metal, and a lump of ore becomes a part.')],
+  beltdrive: () => [L('Вал крутит шкив, а лента прижата к нему и держится трением. Шкив тянет ленту, и она едет по всей линии вместе с грузом.',
+    'The shaft turns a pulley, and the belt is pressed against it and held by friction. The pulley pulls the belt, and it moves along the whole line with its cargo.')],
+  steam: () => [L('В топке горит уголь и кипятит воду в котле. Пар под давлением впускают в цилиндр, он толкает поршень, а шатун превращает движение поршня во вращение вала. Отработанный пар выпускают, и цикл повторяется.',
+    'Coal burns in the firebox and boils water in the boiler. Steam under pressure goes into the cylinder and pushes the piston, and a connecting rod turns the piston\'s motion into shaft rotation. The spent steam is let out and the cycle repeats.')],
+  tpp_boiler: () => [L('Котёл сжигает уголь и греет воду в трубах до перегретого пара, примерно 540 °C. Около двенадцати процентов тепла уходит с дымом, остальное получает пар.',
+    'The boiler burns coal and heats water in its tubes into superheated steam, about 540 °C. Around twelve percent of the heat goes up the chimney, and the steam gets the rest.')],
+  tpp_turbine: () => [L('Пар из котла проходит через ряды лопаток турбины. Он расширяется, остывает, теряет давление и раскручивает ротор. Чем сильнее пар остынет внутри, тем больше работы он отдаст.',
+    'Steam from the boiler passes through rows of turbine blades. It expands, cools, loses pressure and spins the rotor. The more the steam cools inside, the more work it gives.')],
+  tpp_gen: () => [L('На валу турбины вращается магнит, а вокруг него неподвижные медные обмотки. Меняющееся магнитное поле наводит в обмотках ток. Так вращение превращается в электричество, с КПД около 92 процентов.',
+    'A magnet spins on the turbine shaft, with fixed copper windings around it. The changing magnetic field induces current in the windings. That\'s how rotation becomes electricity, at about 92 percent efficiency.')],
+  tpp_tower: () => [L('После турбины пар идёт в конденсатор, где его охлаждает вода из градирни. Пар снова становится водой и возвращается в котёл. Вода из конденсатора нагревается и остывает в градирне, отдавая тепло воздуху. Отсюда облака над ней.',
+    'After the turbine, steam goes into a condenser where water from the cooling tower cools it. The steam turns back into water and returns to the boiler. The condenser water warms up and cools down in the tower, giving its heat to the air. That\'s where the clouds above it come from.')],
+  pole: () => [L('Настоящие ЛЭП передают ток под высоким напряжением: при том же токе мощность больше, а потери в проводах, I²R, меньше. В игре провода без потерь, но вся связанная сеть делит одну и ту же мощность.',
+    'Real power lines carry current at high voltage: the same current carries more power, and wire losses, I²R, are smaller. In the game the wires have no losses, but the whole connected grid shares the same power.')],
+  generator: () => [L('Внутри генератора вал вращает ротор с магнитами. Поле проходит через обмотки и наводит в них ток. Чем больше ток забирает сеть, тем сильнее обмотки тормозят ротор, поэтому генератор и ощущается как нагрузка.',
+    'Inside the generator, the shaft spins a rotor with magnets. The field passes through the windings and induces current. The more current the grid draws, the harder the windings brake the rotor, which is why a generator feels like a load.')],
+  electrolyzer: () => [L('В ванне расплав руды, в него опущены два электрода. Ток разрывает связи между металлом и кислородом: ионы металла идут к катоду и оседают на нём, кислород уходит к аноду. Для алюминия это делают при 960 °C, отсюда огромный расход энергии.',
+    'The bath holds molten ore with two electrodes in it. The current breaks the bonds between metal and oxygen: metal ions go to the cathode and settle there, oxygen goes to the anode. For aluminium this happens at 960 °C, hence the huge energy use.')],
+  smelter: () => [L('В печи уголь горит и забирает у руды кислород. Вал качает воздух в топку, без него жара не хватит. Из руды остаётся жидкий металл, его разливают в слитки.',
+    'In the furnace, burning coal takes oxygen away from the ore. The shaft pumps air into the firebox, and without it there\'s not enough heat. What\'s left is liquid metal, poured into ingots.')],
+  flywheel: () => [L('Маховик устроен просто, это тяжёлый диск на валу. Когда нагрузка падает, он разгоняется и копит энергию. Когда нагрузка резко растёт, он замедляется и отдаёт её обратно.',
+    'A flywheel is a heavy disc on the shaft. When the load drops, it speeds up and stores energy. When the load jumps, it slows down and gives the energy back.')],
+  clutch: () => [L('Две половины муфты прижаты друг к другу пружиной. Пока момент меньше силы трения между ними, они крутятся вместе. Больше — начинают скользить.',
+    'The two halves of the clutch are pressed together by a spring. While the torque is below the friction between them, they turn together. Above that, they start to slip.')],
+};
 
 /** Строка про передаточное число: во сколько раз выход быстрее или медленнее входа. */
 function gearRatio(z1, z2) {
@@ -157,12 +203,14 @@ const TALK = {
   tpp: (v) => {
     const T = v.I.tpp || {};
     return [
-      L('ТЭЦ собирается из четырёх блоков. Котёл стоит за турбиной, турбогенератор перед ней, градирня сбоку.',
-        'The power plant is built from four blocks. The boiler stands behind the turbine, the turbo-generator in front of it, and the cooling tower at the side.'),
+      L('Это часть ТЭЦ. Станция работает, только когда все четыре блока стоят вместе: котёл за турбиной, турбогенератор перед ней, градирня сбоку.',
+        'This is part of the power plant. It only runs when all four blocks stand together: the boiler behind the turbine, the turbo-generator in front, the cooling tower at the side.'),
       L(`В котёл сейчас идёт ${g(T.coal, 'кг/с')} угля, в сеть уходит ${g(T.Pe, 'Вт')}. Килограмм угля даёт около двадцати девяти мегаджоулей тепла.`,
         `${g(T.coal, 'кг/с')} of coal is going into the boiler, and ${g(T.Pe, 'Вт')} goes out to the grid. A kilogram of coal gives about twenty-nine megajoules of heat.`),
       L('Всё тепло в ток превратить нельзя. Максимальный КПД задаёт цикл Карно, η ≤ 1 − T_х/T_г, и для него нужна холодная сторона. Её даёт градирня.',
         'Not all of the heat can become current. The Carnot cycle sets the best possible efficiency, η ≤ 1 − T_c/T_h, and it needs a cold side. The cooling tower provides it.'),
+      L('С горячей стороной 540 °C и холодной 40 °C предел Карно около 61 процента. Настоящий паровой цикл берёт примерно шесть десятых от него, так что от угля до тока доходит около трети энергии.',
+        'With a hot side of 540 °C and a cold side of 40 °C, the Carnot limit is about 61 percent. A real steam cycle gets about six tenths of that, so roughly a third of the coal\'s energy ends up as current.'),
     ];
   },
   pole: (v) => [

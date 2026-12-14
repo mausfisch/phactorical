@@ -100,8 +100,8 @@ test('13.12: Кассандра рассказывает о детали — ж�
   const d = getLevel('ch2').solution.find((t) => t.type === 'waterwheel');
   ok(talkAbout(s, d.x, d.y, true));
   ok(s.paused && s.ui.dialog.lines.length >= 2);
-  const l = s.ui.dialog.lines[1];
-  ok(/рад\/с/.test(l.say) && /\d/.test(l.say) && l.en && /ω/.test(l.en), l.say);
+  const l = s.ui.dialog.lines.find((x) => /рад\/с/.test(x.say)); // строка с живыми числами
+  ok(l && /\d/.test(l.say) && l.en && /ω/.test(l.en), JSON.stringify(s.ui.dialog.lines.map((x) => x.say)));
   s.ui.dialog = null;
   eq(talkAbout(s, d.x, d.y, true), false, 'второй раз сама не открывается');
   ok(talkAbout(s, d.x, d.y, false), 'по кнопке — всегда');
