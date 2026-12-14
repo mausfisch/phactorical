@@ -118,5 +118,34 @@ input[type=range]::-webkit-slider-thumb {border-radius:0!important;box-shadow:no
 #ui :is(.goal-ring,.rq-ring,.insp-iconbox)::before,
 #ui :is(.goal-ring,.rq-ring)::after { box-shadow:none!important; background-image:none!important; }
 
-/* Отдельная панель инспектора убрана. */
-html body #ui #inspector { display:none!important; }
+/* Инспектор: пристыкованные вкладки и плотные строки параметров. */
+html body #ui #inspector { width:min(308px,calc(var(--vw) - 12px))!important; border-radius:4px!important; padding:8px!important; }
+html body #ui #inspector .inspect-tabs { margin:-8px -8px 8px; gap:0; border-bottom:var(--line)!important; }
+html body #ui #inspector .inspect-tabs label { border-right:var(--line)!important; }
+html body #ui #inspector .inspect-tabs label:last-child { border-right:0!important; }
+html body #ui #inspector .inspect-tabs span { padding:7px 8px; font-size:12px; }
+html body #ui #inspector .inspect-tabs input:checked+span { background:#1a1d1c; color:var(--ink); }
+html body #ui #inspector .insp-head { grid-template-columns:36px minmax(0,1fr) repeat(3,24px); gap:5px; margin-bottom:8px; }
+html body #ui #inspector .insp-name { font-size:14px!important; letter-spacing:0; }
+html body #ui #inspector .insp-iconbox { width:36px; height:36px; background:var(--track)!important; border:var(--line)!important; }
+html body #ui #inspector .insp-icon { width:32px!important; height:32px!important; padding:0; }
+html body #ui #inspector .insp-btn { width:24px; height:24px; }
+html body #ui #inspector :is(.pl-stats,.insp-params) { gap:0 10px; margin:0 0 6px; }
+html body #ui #inspector :is(.pl-stat,.insp-param,.formula-card) { background:transparent!important; border:0!important; border-bottom:var(--line)!important; padding:6px 0!important; }
+html body #ui #inspector :is(.pl-v,.insp-param-val) { font-size:12px; font-weight:500; color:var(--ink)!important; }
+html body #ui #inspector :is(.insp-param-label,.formula-title) { font-size:11px!important; color:var(--caption)!important; }
+html body #ui #inspector .insp-range { margin:5px 0 2px; height:14px; }
+html body #ui #inspector .insp-param { margin:0; }
+html body #ui #inspector .insp-param-head { margin-bottom:2px; }
+html body #ui #inspector .insp-range::-webkit-slider-thumb { width:10px; height:14px; margin-top:-5px; background:var(--metal); }
+html body #ui #inspector .insp-range::-moz-range-thumb { width:10px; height:14px; border:0; border-radius:0; background:var(--metal); }
+html body #ui #inspector :is(.pl-slot,.pl-inv-cell,.pl-up) { border:1px solid #8a908d!important; background:var(--track)!important; }
+html body #ui #inspector .pl-up.on { border-color:var(--ink)!important; color:var(--ink)!important; }
+html body #ui #inspector .pl-slot { width:30px; height:30px; }
+html body #ui #inspector .pl-cell { min-width:32px; }
+html body #ui #inspector .pl-flow { gap:6px; margin-bottom:6px; }
+html body #ui #inspector .pl-bar { background:#141615!important; height:6px; }
+html body #ui #inspector .pl-bar i { background:#b8bcb9!important; }
+html body #ui #inspector .formula-html { font-size:16px; }
+html body #ui #inspector :is(.formula-values,.sym,.pl-badge) { color:var(--metal)!important; }
+html body #ui #inspector .pl-badge { right:-2px; top:-2px; width:13px; height:13px; background:var(--cell)!important; border:var(--line)!important; }
