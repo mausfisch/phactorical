@@ -9,10 +9,11 @@ const COOLDOWN = 20; // с между реакциями
 
 /** Состояние наставницы в state.ui; сбрасывается при смене уровня (вступление встаёт в очередь). */
 export function mascotState(state) {
-  const lv = state.level && state.level.id;
+  const lv = state.level?.id;
+  const intro = INTRO[lv === 'free' ? 'sandbox' : lv] || [];
   let m = state.ui.mascot;
   if (!m || m.level !== lv) {
-    m = state.ui.mascot = { level: lv, queue: [...(INTRO[lv] || []).map((l) => ({ ...l, kind: 'intro' }))], seenStep: -1, said: new Set(), lastReact: -1e9 };
+    m = state.ui.mascot = { level: lv, queue: [...intro.map((l) => ({ ...l, kind: 'intro' }))], seenStep: -1, said: new Set(), lastReact: -1e9 };
   }
   return m;
 }
@@ -38,7 +39,7 @@ export function syncSteps(state) {
   if (!cur || !cur.step || cur.index <= m.seenStep) return;
   m.seenStep = cur.index;
   m.queue = m.queue.filter((l) => l.kind !== 'step'); // устаревший шаг больше не нужен
-  m.queue.push({ say: cur.step.say, en: cur.step.en, kind: 'step', step: cur.index + 1, total: cur.total, focus: cur.step.focus });
+  m.queue.push({ say: cur.step.say, en: cur.step.en, kk: cur.step.kk, kind: 'step', step: cur.index + 1, total: cur.total, focus: cur.step.focus });
 }
 
 /** Реакция на события кадра — в очередь (или ничего). */
@@ -51,7 +52,7 @@ export function pickReaction(state, events, t) {
     if (!r || (r.once && m.said.has(r.on))) continue;
     m.said.add(r.on);
     m.lastReact = t;
-    const line = { say: r.say, en: r.en, kind: 'react' };
+    const line = { say: r.say, en: r.en, kk: r.kk, kind: 'react' };
     m.queue.push(line);
     return line;
   }
@@ -70,7 +71,7 @@ export function openDialog(state) {
   let lines = m.queue.splice(0);
   if (!lines.length) {
     const cur = currentStep(state);
-    lines = [cur && cur.step ? { say: cur.step.say, en: cur.step.en, kind: 'step', step: cur.index + 1, total: cur.total, focus: cur.step.focus } : { ...IDLE_LINE, kind: 'idle' }];
+    lines = [cur && cur.step ? { say: cur.step.say, en: cur.step.en, kk: cur.step.kk, kind: 'step', step: cur.index + 1, total: cur.total, focus: cur.step.focus } : { ...IDLE_LINE, kind: 'idle' }];
   }
   state.ui.dialog = { lines, i: 0, typed: 0, wasPaused: !!state.paused };
   state.paused = true;

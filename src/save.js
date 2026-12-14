@@ -1,6 +1,8 @@
 // Сохранение прогресса в localStorage (TZ-A4). Владелец — TZ-A4.
 // Любой доступ к хранилищу — в try/catch: itch.io в iframe и приватный режим могут его запрещать.
 
+import { supportedLang } from './i18n.js';
+
 const KEY = 'phactorical.progress';
 const DEFAULT = () => ({ completed: [], volume: 0.8, settings: {} });
 
@@ -11,7 +13,7 @@ const SETTINGS = {
   uiScale: (v) => [0.9, 1, 1.15].includes(v),
   quality: (v) => ['auto', 'high', 'medium', 'low'].includes(v),
   music: (v) => typeof v === 'number' && v >= 0 && v <= 1,
-  lang: (v) => v === 'ru' || v === 'en' || v === 'kk',
+  lang: supportedLang,
 };
 
 /** Чистит объект настроек: лишние ключи и плохие значения отбрасываются. */

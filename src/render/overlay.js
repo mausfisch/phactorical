@@ -15,6 +15,7 @@ import { C } from '../physics.js';
 import { ecoOn, ecoOf, plots, tokens, PLOT_W, PLOT_H } from '../sandboxEco.js';
 import { DIRS, opposite } from '../dirs.js';
 import { mark, measure } from '../perf.js';
+import { toWorld } from './iso.js';
 
 const TAU = Math.PI * 2;
 // Шрифт подписей на холсте — тот же, что у интерфейса (docs/DESIGN.md §2.4).
@@ -542,9 +543,14 @@ function liquidPaths(w, h, time) {
 }
 
 function edgeBubbles(ctx, state, view, t) {
+  const { w, h } = state.grid;
+  const corners = [[0, 0], [view.W, 0], [view.W, view.H], [0, view.H]];
+  if (corners.every(([x, y]) => {
+    const { wx, wy } = toWorld(x, y, state.camera, view.W, view.H);
+    return wx > 1 && wx < w - 1 && wy > 1 && wy < h - 1;
+  })) return;
   if (typeof Path2D === 'undefined') { edgeDots(ctx, state, view, t); return; }
   mark('render.edge');
-  const { w, h } = state.grid;
   const tick = Math.floor(t * 10);
   if (!edgeCache || edgeCache.w !== w || edgeCache.h !== h || edgeCache.tick !== tick) {
     edgeCache = { w, h, tick, ...liquidPaths(w, h, tick / 10) };
@@ -571,6 +577,8 @@ function plotLayer(ctx, state, view) {
   const all = plots(state);
   const g = state.grid;
   const corner = (x, y) => view.toScreen(x, y, 0);
+  const balance = tokens(state);
+  const largeMap = state.level.id === 'free';
   ctx.save();
   for (const p of all) {
     if (p.owned) continue;
@@ -579,11 +587,14 @@ function plotLayer(ctx, state, view) {
     const x1 = Math.min(g.w, x0 + PLOT_W);
     const y1 = Math.min(g.h, y0 + PLOT_H);
     const q = [corner(x0, y0), corner(x1, y0), corner(x1, y1), corner(x0, y1)];
+    if (q.every((point) => point.sx < -80) || q.every((point) => point.sx > view.W + 80) ||
+        q.every((point) => point.sy < -80) || q.every((point) => point.sy > view.H + 80)) continue;
     ctx.beginPath();
     ctx.moveTo(q[0].sx, q[0].sy);
     for (let i = 1; i < 4; i++) ctx.lineTo(q[i].sx, q[i].sy);
     ctx.closePath();
-    ctx.fillStyle = p.buyable ? 'rgba(6,5,12,0.62)' : 'rgba(6,5,12,0.82)';
+    const shade = largeMap ? (p.buyable ? 0.20 : 0.34) : (p.buyable ? 0.62 : 0.82);
+    ctx.fillStyle = `rgba(6,5,12,${shade})`;
     ctx.fill();
     ctx.setLineDash([4, 5]);
     ctx.strokeStyle = p.buyable ? 'rgba(255,211,110,0.55)' : 'rgba(157,140,255,0.18)';
@@ -592,7 +603,7 @@ function plotLayer(ctx, state, view) {
     ctx.setLineDash([]);
     if (p.buyable) {
       const c = view.toScreen((x0 + x1) / 2, (y0 + y1) / 2, 0);
-      const can = tokens(state) >= p.price;
+      const can = balance >= p.price;
       ctx.font = `700 13px ${FONT}`;
       const text = `${p.price}`;
       const w = ctx.measureText(text).width + 34;
@@ -618,7 +629,7 @@ function figurine(ctx, state, view) {
   if (!figImg) { figImg = new Image(); figImg.src = 'src/assets/figurine.png'; }
   if (!figImg.complete || !figImg.naturalWidth) return;
   const g = state.grid;
-  const i = g.tiles.findIndex((t) => t && t.type === 'storage');
+  const i = g.tiles.findIndex((t) => t?.locked && t.type === 'storage');
   if (i < 0) return;
   const x = (i % g.w) + 1.6;
   const y = Math.floor(i / g.w) - 0.4;
@@ -650,7 +661,9 @@ function depositLabel(ctx, state, view, O) {
   const p = view.toScreen(h.x + 0.5, h.y + 0.5, 0);
   const it = DEPOSIT_ITEM[ter];
   const img = it ? glyphImage(itemIcon(it, 32), `item:${it}`) : null;
-  pill(ctx, p.sx, p.sy + 22 * (view.scale || 1), DEPOSIT_NAME[ter], O, img);
+  const richness = g.richness?.[h.y * g.w + h.x];
+  const label = img && richness != null ? '×' + fmt(richness, '', 2) : DEPOSIT_NAME[ter];
+  pill(ctx, p.sx, p.sy + 22 * (view.scale || 1), label, O, img);
 }
 
 export function draw(ctx, state, view) {

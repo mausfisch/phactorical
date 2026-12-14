@@ -1,6 +1,8 @@
 // Титульный экран и выбор глав (TZ-A4 T2). Владелец — TZ-A4.
 // Фон — шестерни в зацеплении (скорости по z₁/z₂), планета с орбитой и линии тока потенциального
 // обтекания вокруг них (TZ-A11, постер PHASE): меню тоже «по физике».
+import { lastFreeSeed, parseSeed } from '../sandboxSave.js';
+import { LANGUAGES } from '../i18n.js';
 import { switchLang } from '../ui/settings.js';
 import { creditGroups } from '../credits.js';
 import { streamSegments, gearOutline } from '../render/menuArt.js';
@@ -81,7 +83,7 @@ function build(state) {
   btn('Играть', 'primary', () => go(state, nextChapter(state, order)));
   btn('Лаборатория', '', () => go(state, 'lab-mine')); // опыты Codex: ворот и редуктор
   btn('Главы', view === 'chapters' ? 'on' : '', () => { view = view === 'chapters' ? 'main' : 'chapters'; build(state); });
-  btn('Песочница', '', () => setScene(state, 'level', 'sandbox')); // 14.12: открыта сразу
+  btn('Песочница', view === 'sandbox' ? 'on' : '', () => { view = view === 'sandbox' ? 'main' : 'sandbox'; build(state); });
   btn('Об игре', view === 'about' ? 'on' : '', () => { view = view === 'about' ? 'main' : 'about'; build(state); });
   wrap.append(acts);
 
@@ -93,6 +95,19 @@ function build(state) {
     });
     grid.append(cardFor(state, order, 'rocket', 'Финал', 'Космодром', 'Уравнение Циолковского', true));
     wrap.append(grid);
+  } else if (view === 'sandbox') {
+    const worlds = el('div', 'menu-actions');
+    const world = (label, id, seed) => {
+      const button = el('button', 'menu-btn', label);
+      button.addEventListener('click', () => setScene(state, 'level', { id, seed }));
+      worlds.append(button);
+    };
+    const seed = lastFreeSeed();
+    world('Классическая карта', 'sandbox');
+    world(seed == null ? 'Свободная игра' : 'Продолжить', 'free', seed);
+    if (seed != null) world('Новая карта', 'free', (Math.random() * 0x100000000) >>> 0);
+    world('Полигон', 'polygon');
+    wrap.append(worlds);
   } else if (view === 'about') {
     const about = el('div', 'menu-about');
     about.append(
@@ -134,13 +149,15 @@ function build(state) {
   });
   vol.append(r);
   // TZ-A24: язык — сразу в меню, без похода в настройки
-  const NEXT = { ru: 'kk', kk: 'en', en: 'ru' }; // кнопка перебирает языки по кругу
-  const LABEL = { ru: 'Русский', kk: 'Қазақша', en: 'English' };
-  const lg = el('button', 'menu-lang', LABEL[NEXT[state.settings.lang || 'ru']]);
-  lg.setAttribute('translate', 'no');
-  lg.dataset.raw = '1';
-  lg.addEventListener('click', () => switchLang(state, NEXT[state.settings.lang || 'ru']));
-  vol.append(lg);
+  const languages = el('span', 'menu-languages');
+  for (const [id, label] of LANGUAGES) {
+    const button = el('button', 'menu-lang', label);
+    button.setAttribute('translate', 'no');
+    button.setAttribute('aria-pressed', String(state.settings.lang === id));
+    button.addEventListener('click', () => switchLang(state, id));
+    languages.append(button);
+  }
+  vol.append(languages);
   wrap.append(vol);
   root.append(wrap);
 }
@@ -150,7 +167,8 @@ export function enter(state) {
     urlHandled = true;
     const id = linkedLevel(params());
     if (id) {
-      go(state, id);
+      if (id === 'free') setScene(state, 'level', { id, seed: parseSeed(params().get('seed')) });
+      else go(state, id);
       return;
     }
   }

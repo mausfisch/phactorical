@@ -25,7 +25,7 @@ export const FIGURINE_PRICE = 600;
 /** Состояние экономики песочницы (создаётся при первом обращении, сбрасывается с уровнем). */
 export function ecoOf(state) {
   const lv = state.level && state.level.id;
-  if (!state.eco || state.eco.level !== lv) state.eco = { level: lv, sold: {}, earned: 0, spent: 0, plots: [START_PLOT], research: [], figurine: false };
+  if (!state.eco || state.eco.level !== lv) state.eco = { level: lv, sold: {}, earned: 0, spent: 0, plots: [state.level?.start ? plotKey(state.level.start.x, state.level.start.y) : START_PLOT], research: [], figurine: false };
   return state.eco;
 }
 
@@ -33,7 +33,7 @@ export const ecoOn = (state) => !!(state.level && state.level.sandbox && !state.
 
 export function tokens(state) {
   const e = ecoOf(state);
-  return Math.floor(e.earned - e.spent);
+  return Math.floor(Math.max(0, e.earned - e.spent + 1e-9));
 }
 
 export const plotKey = (x, y) => `${Math.floor(x / PLOT_W)},${Math.floor(y / PLOT_H)}`;
@@ -51,12 +51,14 @@ export function plots(state) {
   const cols = Math.ceil(g.w / PLOT_W);
   const rows = Math.ceil(g.h / PLOT_H);
   const price = plotPrice(state);
+  const ownedPlots = new Set(e.plots);
+  const neighbors = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const out = [];
   for (let py = 0; py < rows; py++) {
     for (let px = 0; px < cols; px++) {
       const key = `${px},${py}`;
-      const owned = e.plots.includes(key);
-      const buyable = !owned && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => e.plots.includes(`${px + dx},${py + dy}`));
+      const owned = ownedPlots.has(key);
+      const buyable = !owned && neighbors.some(([dx, dy]) => ownedPlots.has(`${px + dx},${py + dy}`));
       out.push({ key, px, py, owned, buyable, price });
     }
   }
@@ -104,19 +106,42 @@ export function buyFigurine(state) {
 }
 
 /** Сколько предмета можно продать (кг; детали — штуки): то, что есть на складе сверх нужного на постройки. */
-export function sellable(state, item) {
-  const kg = Math.max(0, (stock(state)[item] || 0));
-  return item === 'parts' ? Math.floor(kg / PART_KG) : Math.floor(kg * 10) / 10;
+export function sellable(state, item, available = stock(state)) {
+  return wholeTradeAmount(item, Math.max(0, available[item] || 0));
+}
+
+function wholeTradeAmount(item, kg) {
+  return item === 'parts' ? Math.floor(kg / PART_KG + 1e-9) : Math.floor(kg * 10 + 1e-9) / 10;
 }
 
 /** Продать n единиц (кг; детали — штуки). */
 export function sell(state, item, n) {
+  if (!ecoOn(state) || !Object.hasOwn(SELL, item)) return 0;
   const have = sellable(state, item);
-  const q = Math.min(have, n);
-  if (!(q > 0) || !SELL[item]) return 0;
+  const q = item === 'parts' ? Math.min(have, Math.floor(n)) : Math.floor(Math.min(have, n) * 10 + 1e-9) / 10;
+  if (!(q > 0)) return 0;
   const e = ecoOf(state);
   e.sold[item] = (e.sold[item] || 0) + (item === 'parts' ? q * PART_KG : q);
   e.earned += q * SELL[item];
   state.events.push({ type: 'sold', item, n: q });
   return q;
+}
+
+/** Количество ранее проданного, которое можно выкупить на текущий баланс. */
+export function buybackAmount(state, item) {
+  if (!ecoOn(state) || !Object.hasOwn(SELL, item)) return 0;
+  const e = ecoOf(state);
+  const kgPerUnit = item === 'parts' ? PART_KG : 1;
+  const availableKg = Math.max(0, e.earned - e.spent) * kgPerUnit / SELL[item];
+  return wholeTradeAmount(item, Math.min(e.sold[item] || 0, availableKg));
+}
+
+/** Вернуть проданные материалы по той же цене, списав жетоны. */
+export function buyback(state, item) {
+  const n = buybackAmount(state, item);
+  if (n <= 0) return 0;
+  const e = ecoOf(state);
+  e.sold[item] = Math.max(0, e.sold[item] - n * (item === 'parts' ? PART_KG : 1));
+  e.earned = Math.max(e.spent, e.earned - n * SELL[item]);
+  return n;
 }

@@ -485,3 +485,11 @@ sub { font: 600 9.5px var(--font-ui); color: var(--t3); margin-left: 1px; vertic
 #map-finder .finder-results button.on { background: color-mix(in srgb, var(--lav) 20%, transparent); }
 .finder-results canvas { width: 28px; height: 28px; }
 .finder-results b, #map-finder output { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Выбор одного из трёх языков в титульном меню */
+.menu-vol { width: min(100%, 470px); }
+.menu-vol input { min-width: 0; }
+.menu-languages { display: flex; flex-wrap: wrap; gap: 4px; }
+.menu-languages .menu-lang { margin-left: 0; }
+.menu-languages .menu-lang[aria-pressed="true"] { outline: 1px solid var(--edge-hi); }
+html[lang="kk"] { --font-ui: system-ui, sans-serif; --font-display: system-ui, sans-serif; }

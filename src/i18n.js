@@ -1,100 +1,96 @@
-// Языки RU / EN / KK (TZ-A24; казахский — 14.12). Игра пишется по-русски; перевод накладывается поверх:
+// Языки RU / EN / KK. Игра пишется по-русски; перевод накладывается поверх:
 //  • DOM — MutationObserver переводит текстовые узлы и атрибуты (data-tip, placeholder, aria-label, title);
 //  • холст — обёртка fillText/strokeText/measureText;
 //  • числа и единицы — fmt.js спрашивает getLang().
-// Словари — src/lang/en.js и src/lang/kk.js: точные строки и шаблоны с {n}. Нет строки в словаре — остаётся
-// русский текст (для KK это нормально: казахстанский игрок прочтёт). Без DOM на верхнем уровне модуля.
-import * as EN from './lang/en.js';
-import * as KK from './lang/kk.js';
+// Словари — src/lang/: точные строки и шаблоны с {n}.
+import * as en from './lang/en.js';
+import * as kk from './lang/kk.js';
 
-const LANGS = { en: EN, kk: KK };
-export const LANG_LIST = ['ru', 'kk', 'en'];
+export const LANGUAGES = [['ru', 'Русский'], ['kk', 'Қазақша'], ['en', 'English']];
+const LOCALES = { en, kk };
+
+export function supportedLang(value) {
+  return LANGUAGES.some(([id]) => id === value);
+}
 
 let lang = 'ru';
 const CYR = /[А-Яа-яЁё]/;
 
-const UNITS_EN = {
+export const UNITS = {
   'Н·м': 'N·m', 'рад/с': 'rad/s', 'рад/с²': 'rad/s²', 'Вт': 'W', 'кВт': 'kW', 'МВт': 'MW', 'кг/с': 'kg/s', 'кг/мин': 'kg/min',
   'г/мин': 'g/min', 'шт/мин': 'pcs/min', 'дет/мин': 'parts/min', 'м/с': 'm/s', 'м/с²': 'm/s²', 'кг': 'kg', 'г': 'g', 'т': 't',
   'шт': 'pcs', 'с': 's', 'мс': 'ms', 'мин': 'min', 'м': 'm', 'км': 'km', 'Н': 'N', 'кН': 'kN', 'МПа': 'MPa', 'бар': 'bar',
   'Дж': 'J', 'кДж': 'kJ', 'МДж': 'MJ', 'МДж/кг': 'MJ/kg', 'кг·м²': 'kg·m²', 'К': 'K', 'кг/м': 'kg/m', 'кг/рад': 'kg/rad', 'л': 'l',
   'в мин': 'per min', 'операций в минуту': 'ops/min',
 };
-export const UNITS = UNITS_EN; // fmt.js на EN
-const unitsOf = (l) => (l === 'en' ? UNITS_EN : (LANGS[l] && LANGS[l].UNITS) || {});
-const dictOf = () => LANGS[lang] || null;
 
 export function getLang() {
   return lang;
 }
 
-/** Язык при запуске: сохранённый, иначе язык браузера (русский и казахский — RU, остальное — EN). */
+/** Язык при запуске: сохранённый, иначе язык браузера. */
 export function initLang(saved) {
-  if (LANG_LIST.includes(saved)) lang = saved;
+  if (supportedLang(saved)) lang = saved;
   else {
     const nav = (typeof navigator !== 'undefined' && navigator.language) || 'ru';
-    lang = /^kk/i.test(nav) ? 'kk' : /^(ru|be|uk)/i.test(nav) ? 'ru' : 'en';
+    const primary = nav.toLowerCase().split('-')[0];
+    lang = supportedLang(primary) ? primary : /^(be|uk)$/.test(primary) ? 'ru' : 'en';
   }
   return lang;
 }
 
 export function setLang(l) {
-  lang = LANG_LIST.includes(l) ? l : 'ru';
-  compiled = null;
-  cache.clear();
+  lang = supportedLang(l) ? l : 'ru';
 }
 
 // ── шаблоны: «{0} из {1}» → регулярка; найденные части переводятся тоже ──
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-let compiled = null;
-function templates() {
-  if (compiled) return compiled;
+const compiled = new Map();
+function templates(locale) {
+  if (compiled.has(locale)) return compiled.get(locale);
   // сначала самые конкретные (больше постоянного текста), общие вроде «{0}: {1}» — последними
-  const list = ((dictOf() && dictOf().TEMPLATES) || []).map(([ru, en]) => [ru.trim(), en.trim()]);
+  const list = LOCALES[locale].TEMPLATES.map(([ru, local]) => [ru.trim(), local.trim()]);
   list.sort((a, b) => b[0].replace(/\{\d+\}/g, '').length - a[0].replace(/\{\d+\}/g, '').length);
-  compiled = list.map(([ru, en]) => {
+  const patterns = list.map(([ru, local]) => {
     const parts = ru.split(/\{\d+\}/);
     const idx = [...ru.matchAll(/\{(\d+)\}/g)].map((m) => Number(m[1]));
-    return { re: new RegExp(`^${parts.map(esc).join('(.+?)')}$`, 's'), idx, en };
+    return { re: new RegExp(`^${parts.map(esc).join('(.+?)')}$`, 's'), idx, local };
   });
-  return compiled;
+  compiled.set(locale, patterns);
+  return patterns;
 }
 
-const cache = new Map();
-const unitRe = new Map();
-function unitRegex() {
-  const U = unitsOf(lang);
-  if (!unitRe.has(lang)) unitRe.set(lang, Object.keys(U).length ? new RegExp(`^(.*?[\\d)%∞—])([\\u00a0 ]+)(${Object.keys(U).sort((a, b) => b.length - a.length).map(esc).join('|')})$`, 's') : null);
-  return unitRe.get(lang);
-}
+const cache = { en: new Map(), kk: new Map() };
+const unitSets = { en: UNITS, kk: kk.UNITS };
+const unitRegex = (units) => new RegExp(`^(.*?[\\d)%∞—])([\\u00a0 ]+)(${Object.keys(units).sort((a, b) => b.length - a.length).map(esc).join('|')})$`, 's');
+const unitPatterns = { en: unitRegex(UNITS), kk: unitRegex(kk.UNITS) };
 
-function core(s) {
-  const D = dictOf();
-  if (!D) return null;
-  if (D.DICT[s] !== undefined) return D.DICT[s];
-  for (const t of templates()) {
+function core(s, locale) {
+  const dict = LOCALES[locale].DICT;
+  if (Object.hasOwn(dict, s)) return dict[s];
+  for (const t of templates(locale)) {
     const m = t.re.exec(s);
     if (!m) continue;
-    return t.en.replace(/\{(\d+)\}/g, (_, n) => tr(m[t.idx.indexOf(Number(n)) + 1] ?? ''));
+    return t.local.replace(/\{(\d+)\}/g, (_, n) => tr(m[t.idx.indexOf(Number(n)) + 1] ?? '', locale));
   }
-  const U = unitsOf(lang);
-  const re = unitRegex();
-  const u = re && re.exec(s);
-  if (u) return `${u[1]}${u[2]}${U[u[3]]}`;
-  if (U[s]) return U[s];
+  const units = unitSets[locale];
+  const u = unitPatterns[locale].exec(s);
+  if (u) return `${u[1]}${u[2]}${units[u[3]]}`;
+  if (Object.hasOwn(units, s)) return units[s];
   return null;
 }
 
 /** Перевести строку на текущий язык (RU — как есть). Пробелы по краям сохраняются. */
-export function tr(s) {
-  if (lang === 'ru' || typeof s !== 'string' || !CYR.test(s)) return s;
-  const hit = cache.get(s);
+export function tr(s, locale = lang) {
+  if (!Object.hasOwn(LOCALES, locale) || typeof s !== 'string' || !CYR.test(s)) return s;
+  const memo = cache[locale];
+  const hit = memo.get(s);
   if (hit !== undefined) return hit;
   const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s);
-  const out = core(m[2]);
+  const out = core(m[2], locale);
   const res = out == null ? s : `${m[1]}${out}${m[3]}`;
-  if (cache.size > 6000) cache.clear();
-  cache.set(s, res);
+  if (memo.size > 6000) memo.clear();
+  memo.set(s, res);
   return res;
 }
 
@@ -103,6 +99,7 @@ const ATTRS = ['data-tip', 'placeholder', 'aria-label', 'title'];
 
 function translateNode(n) {
   if (n.nodeType === 3) {
+    if (n.parentElement?.closest('[translate="no"], [data-raw]')) return;
     const v = n.nodeValue;
     if (v && CYR.test(v)) {
       const t = tr(v);
@@ -110,7 +107,8 @@ function translateNode(n) {
     }
     return;
   }
-  if (n.nodeType !== 1 || n.tagName === 'SCRIPT' || n.tagName === 'STYLE') return;
+  if (n.nodeType !== 1 || n.tagName === 'SCRIPT' || n.tagName === 'STYLE' ||
+      n.closest('[translate="no"], [data-raw]')) return;
   for (const a of ATTRS) {
     const v = n.getAttribute(a);
     if (v && CYR.test(v)) {
@@ -121,10 +119,11 @@ function translateNode(n) {
   for (let c = n.firstChild; c; c = c.nextSibling) translateNode(c);
 }
 
-/** Включить перевод поверх игры (на EN и KK). */
+/** Перевод DOM и Canvas на выбранном языке. Вызывается при запуске. */
 export function installTranslator() {
-  if (lang === 'ru' || typeof document === 'undefined') return;
+  if (typeof document === 'undefined') return;
   document.documentElement.lang = lang;
+  if (lang === 'ru') return;
   translateNode(document.body);
   const obs = new MutationObserver((list) => {
     for (const m of list) {

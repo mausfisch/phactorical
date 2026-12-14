@@ -1,7 +1,7 @@
 // Форматирование чисел для интерфейса. Десятичная запятая, неразрывные пробелы.
 // Разделитель число–единица: U+00A0; разряды: U+202F; минус: U+2212.
 
-import { getLang, UNITS } from './i18n.js';
+import { getLang, tr, UNITS } from './i18n.js';
 
 const NBSP = ' ';
 const NNBSP = ' ';
@@ -39,7 +39,7 @@ export function fmt(value, unit = '', digits = 3) {
     s = s.replace(',', '.').replace(new RegExp(NNBSP, 'g'), ',');
     return unit ? s + NBSP + (UNITS[unit] || unit) : s;
   }
-  return unit ? s + NBSP + unit : s;
+  return unit ? s + NBSP + tr(unit) : s;
 }
 
 /** Доля → целые проценты: 0.78 → '78 %'. */

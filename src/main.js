@@ -3,6 +3,7 @@ import { applySettings } from './ui/settings.js';
 import { mark, measure, record } from './perf.js';
 import { updatePerfOverlay } from './ui/perfOverlay.js';
 import { createState } from './state.js';
+import { saveSandbox } from './sandboxSave.js';
 import { loadProgress } from './save.js';
 import { registerScene, setScene, currentScene } from './scenes/sceneManager.js';
 import * as menuScene from './scenes/menuScene.js';
@@ -40,6 +41,7 @@ function boot() {
   state.settings.lang = initLang(qLang || state.settings.lang); // TZ-A24: RU / EN
   installTranslator();
   window.__state = state;
+  window.addEventListener('pagehide', () => saveSandbox(state));
 
   registerScene('menu', menuScene);
   registerScene('level', levelScene);

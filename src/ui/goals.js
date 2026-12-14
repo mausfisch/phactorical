@@ -46,7 +46,7 @@ function build(state) {
   builtFor = lv;
   root.classList.toggle('sandbox', !!lv.sandbox);
   if (lv.sandbox || !lv.goal) {
-    root.append(mk('div', 'rq-line', `<span class="rq-name">${lv.sandbox ? 'Песочница' : lv.title}</span>`));
+    root.append(mk('div', 'rq-line', `<span class="rq-name">${lv.title}</span>`));
     els = null;
     return;
   }

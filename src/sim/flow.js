@@ -112,8 +112,9 @@ export function solveFlow(state, belts, omegaOf, machines = [], opts = {}) {
     const p = tileParams(t);
     // что добывать — по клетке: железная руда, медь, бокситы, угольный пласт (TZ-B9)
     const dep = t.type === 'hoist' || t.type === 'drill' ? DEPOSITS[state.grid.terrain[y * w + x]] || 'ore' : null;
-    if (t.type === 'hoist') { item = dep; potential = hoistRate(p.m, p.r, omegaOf(k), depth); }
-    else if (t.type === 'drill') { item = dep; potential = drillRate(omegaOf(k)) * drillFactor(t); }
+    const richness = state.grid.richness?.[y * w + x] ?? 1;
+    if (t.type === 'hoist') { item = dep; potential = hoistRate(p.m, p.r, omegaOf(k), depth) * richness; }
+    else if (t.type === 'drill') { item = dep; potential = drillRate(omegaOf(k)) * drillFactor(t) * richness; }
     else if (t.type === 'coaldock') { item = 'coal'; potential = C.COALDOCK_RATE; }
     if (!item) continue;
     const vec = zero();

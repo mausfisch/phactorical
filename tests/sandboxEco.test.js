@@ -2,8 +2,9 @@
 import { test, eq, ok } from './lib.js';
 import { createState } from '../src/state.js';
 import { loadLevel } from '../src/levels/levels.js';
-import { ecoOf, tokens, sell, sellable, plots, buyPlot, plotPrice, cellOwned, buyResearch, researched, buyFigurine } from '../src/sandboxEco.js';
-import { canPlace } from '../src/input/placement.js';
+import { ecoOf, tokens, sell, sellable, plots, buyPlot, plotPrice, cellOwned, buyResearch, researched, buyFigurine, buyback } from '../src/sandboxEco.js';
+import { flush, undo } from '../src/edit/history.js';
+import { canPlace, place, remove } from '../src/input/placement.js';
 import { stock } from '../src/economy.js';
 
 test('песочница: строить можно только на своём участке', () => {
@@ -47,4 +48,22 @@ test('песочница: улучшения закрыты до исследо�
   ok(!buyResearch(s, 'bearings'));
   ok(buyFigurine(s));
   ok(!buyFigurine(s));
+});
+
+test('Песочница: неудачные дробные продажи деталей не меняют запас и отмена не тратит уже проданное', () => {
+  const state = createState();
+  loadLevel(state, 'sandbox');
+  eq(sell(state, 'parts', 0.5), 0);
+  eq(stock(state).parts, 60);
+  ok(place(state, 'crank', 24, 14, 0));
+  flush(state);
+  ok(remove(state, 24, 14));
+  flush(state);
+  eq(sell(state, 'ore', Infinity), 60);
+  ok(!undo(state));
+  eq(stock(state).ore, 0);
+  eq(buyback(state, 'ore'), 60);
+  eq(tokens(state), 0);
+  ok(undo(state));
+  eq(stock(state).ore, 55);
 });

@@ -13,14 +13,19 @@ import { enterLab, exitLab } from '../ui/lab.js';
 import { closeWorkshop, isOpen as isWorkshopOpen } from '../ui/workshop.js';
 import { syncSteps, openDialog } from '../ui/tutorial.js';
 import { hideMinimap } from '../ui/minimap.js';
+import { lastFreeSeed, parseSeed, readSandbox, restoreSandbox, saveSandbox } from '../sandboxSave.js';
 import { markCompleted } from '../save.js';
 import { setScene } from './sceneManager.js';
 
 let winShown = false;
 
-export function enter(state, levelId) {
+export function enter(state, request) {
   winShown = false;
-  loadLevel(state, levelId);
+  const levelId = typeof request === 'string' ? request : request.id;
+  const explicit = parseSeed(typeof request === 'string' ? null : request.seed);
+  const seed = levelId === 'free' ? (explicit ?? lastFreeSeed() ?? ((Math.random() * 0x100000000) >>> 0)) : undefined;
+  loadLevel(state, levelId, { seed });
+  if (state.level.sandbox && restoreSandbox(state, readSandbox(levelId, seed))) return;
   if (state.level.lab) {
     enterLab(state);
     return;
@@ -29,7 +34,7 @@ export function enter(state, levelId) {
   showIntro(state.level, () => {
     state.paused = false;
     // 13.12: в начале главы Кассандра говорит сама — вступление и первый шаг; дальше только по щелчку
-    if (!(state.settings && state.settings.hints === false)) {
+    if (!state.level.freeBuild && state.settings.hints !== false) {
       syncSteps(state);
       openDialog(state);
     }
@@ -37,6 +42,7 @@ export function enter(state, levelId) {
 }
 
 export function exit(state) {
+  saveSandbox(state);
   hideMinimap(); // миникарта живёт в DOM — на космодроме и в меню её быть не должно
   hideAll();
   if (state.level && state.level.lab) exitLab(state); // лаборатория Codex
@@ -52,6 +58,13 @@ export function update(state, dt) {
   ui.update(state);
   effects.update(state, dt);
   audio.update(state, dt);
+  if (state.level.sandbox) {
+    state.ui.saveElapsed = (state.ui.saveElapsed || 0) + dt;
+    if (state.ui.saveElapsed >= 5) {
+      state.ui.saveElapsed = 0;
+      saveSandbox(state);
+    }
+  }
 
   if (!winShown && state.events.some((e) => e.type === 'level_complete')) {
     winShown = true;

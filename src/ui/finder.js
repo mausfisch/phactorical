@@ -5,12 +5,12 @@ import { flyTo } from '../render/camera.js';
 import { drawIcon } from '../render/drawComponents.js';
 import { key } from '../state.js';
 import { icon } from './icons.js';
+import { matchesPart } from './partSearch.js';
 
 const QUERY_LABEL = 'Найти деталь на карте';
 const STOPPED_LABEL = 'Показать только стоящие детали.';
 const CLOSE_LABEL = 'Закрыть.';
 const REFRESH_MS = 200;
-const normalize = (text) => text.trim().toLowerCase().replaceAll('ё', 'е');
 
 let active = null;
 
@@ -23,7 +23,7 @@ let active = null;
  */
 export function finderMatches(state, query = '', stoppedOnly = false) {
   const { w, tiles } = state.grid;
-  const q = normalize(query);
+  const q = query.trim();
   const groups = new Map();
   const names = new Map();
   for (let i = 0; i < tiles.length; i++) {
@@ -32,7 +32,7 @@ export function finderMatches(state, query = '', stoppedOnly = false) {
     if (!def) continue;
     if (!names.has(tile.type)) {
       const name = tr(def.name);
-      names.set(tile.type, [name, [normalize(name), normalize(def.name), tile.type].some((s) => s.includes(q))]);
+      names.set(tile.type, [name, matchesPart(tile.type, q)]);
     }
     const [name, matches] = names.get(tile.type);
     if (!matches) continue;

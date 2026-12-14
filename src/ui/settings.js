@@ -1,5 +1,7 @@
 // Окно настроек (TZ-A14 T5): открывается из меню ☰. Сохраняется через save.js (progress.settings).
 // Громкость по шинам (интерфейс / машины) — TZ-A21; здесь общая громкость.
+import { LANGUAGES, supportedLang } from '../i18n.js';
+import { saveSandbox } from '../sandboxSave.js';
 import { saveProgress } from '../save.js';
 import { setVolume } from '../audio/audio.js';
 
@@ -26,9 +28,22 @@ function persist(state) {
 
 /** Сменить язык из любого места (меню): сохранить и перезапустить страницу. */
 export function switchLang(state, l) {
+  if (!supportedLang(l) || l === state.settings.lang) return;
+  saveSandbox(state);
   state.settings.lang = l;
   persist(state);
-  setTimeout(() => location.reload(), 60);
+  const url = new URL(location.href);
+  if (url.searchParams.has('lang') || (state.scene === 'level' && state.level?.sandbox)) {
+    url.searchParams.set('lang', l);
+    if (state.scene === 'level' && state.level?.sandbox) {
+      url.searchParams.set('level', state.level.id);
+      if (state.level.seed != null) url.searchParams.set('seed', state.level.seed);
+      else url.searchParams.delete('seed');
+    }
+    location.assign(url);
+  } else {
+    location.reload();
+  }
 }
 
 export function openSettings(state) {
@@ -97,12 +112,13 @@ function build(state) {
   row('Подсказки обучения в углу', toggle('hints'));
   row('Миникарта', toggle('minimap'));
 
-  const seg = (opts, cur, set) => {
+  const seg = (opts, cur, set, raw = false) => {
     const g = document.createElement('div');
     g.className = 'settings-seg';
     for (const [v, label] of opts) {
       const b = document.createElement('button');
       b.textContent = label;
+      if (raw) b.setAttribute('translate', 'no');
       b.classList.toggle('on', v === cur);
       b.addEventListener('click', (e) => {
         e.preventDefault();
@@ -114,12 +130,7 @@ function build(state) {
     }
     return g;
   };
-  row('Язык', seg([['ru', 'Русский'], ['kk', 'Қазақша'], ['en', 'English']], s.lang || 'ru', (v) => {
-    if (v === (s.lang || 'ru')) return;
-    s.lang = v;
-    persist(state);
-    setTimeout(() => location.reload(), 60); // перевод накладывается при запуске
-  }));
+  row('Язык', seg(LANGUAGES, s.lang || 'ru', (v) => switchLang(state, v), true));
   row('Размер интерфейса', seg([[0.9, '90 %'], [1, '100 %'], [1.15, '115 %']], s.uiScale, (v) => { s.uiScale = v; }));
   row('Графика', seg([['auto', 'Авто'], ['high', 'Высокая'], ['medium', 'Средняя'], ['low', 'Низкая']], s.quality || 'auto', (v) => {
     if (v === 'auto') delete s.quality;

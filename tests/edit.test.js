@@ -144,7 +144,7 @@ test('edit: песочница грузится — 48×32, все детали,
   loadLevel(s, 'sandbox');
   eq([s.grid.w, s.grid.h], [48, 32]);
   eq(s.goals.length, 0);
-  eq(s.level.palette, Object.keys(COMPONENTS).filter((t) => COMPONENTS[t].placeable));
+  eq(s.level.palette, Object.keys(COMPONENTS).filter((t) => COMPONENTS[t].placeable || t === 'storage'));
   ok(s.grid.terrain.filter((t) => t === 'river').length > 60, 'мало реки');
   ok(s.grid.terrain.filter((t) => t === 'ore').length > 40, 'мало руды');
   ok(s.grid.tiles.some((t) => t && t.type === 'storage') && s.grid.tiles.some((t) => t && t.type === 'coaldock'));

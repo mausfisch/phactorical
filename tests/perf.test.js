@@ -95,3 +95,21 @@ test('A9: кэш спрайтов сам выключается при доле 
   ok(!worthIt(40, 60));
   ok(worthIt(5, 10)); // мало данных — не решаем
 });
+
+
+test('B14: 400 деталей на большой карте укладываются в регрессионный порог A9', () => {
+  const state = createState();
+  loadLevel(state, 'free', { seed: 427 });
+  const tiles = stressTiles(128, 96).slice(0, 400);
+  eq(tiles.length, 400);
+  applyTiles(state, tiles);
+  for (let i = 0; i < 60; i++) step(state, 1 / 60);
+  for (const [label, run] of [['solve', () => solve(state)], ['тик', () => step(state, 1 / 60)]]) {
+    const times = Array.from({ length: 31 }, () => {
+      const t = performance.now();
+      run();
+      return performance.now() - t;
+    }).sort((a, b) => a - b);
+    ok(times[15] < 20, `${label} ${times[15].toFixed(2)} мс`);
+  }
+});

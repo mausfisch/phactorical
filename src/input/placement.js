@@ -21,7 +21,7 @@ const whereList = (list) => {
 export function canPlace(state, type, x, y, rot) {
   const def = COMPONENTS[type];
   if (!inBounds(state, x, y)) return { ok: false, reason: 'За краем карты' };
-  if (!def || !def.placeable) return { ok: false, reason: 'Этот объект нельзя ставить' };
+  if (!def || (!def.placeable && !(type === 'storage' && state.level?.sandbox))) return { ok: false, reason: 'Этот объект нельзя ставить' };
   const palette = state.level && state.level.palette;
   if (!palette || !palette.includes(type)) return { ok: false, reason: 'Ещё не открыто' };
   if (getTile(state, x, y)) return { ok: false, reason: 'Клетка занята' };

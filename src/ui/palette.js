@@ -1,7 +1,8 @@
 // Нижняя палитра компонентов (TZ-A1, задача 6). initPalette зовёт initInput,
 // updatePalette — input.update, поэтому палитра работает и без интерфейса A2.
+import { matchesPart } from './partSearch.js';
 import { icon as uiIcon } from './icons.js';
-import { levelBudget, moneyLeft, costOf, craftMode, craftShort } from '../economy.js';
+import { levelBudget, moneyLeft, costOf, craftMode, craftShort, stock } from '../economy.js';
 import { bindPartCard, hidePartCard } from './partCard.js';
 import { COMPONENTS } from '../components.js';
 import { drawIcon } from '../render/drawComponents.js';
@@ -50,17 +51,18 @@ export const GROUPS = [
 ];
 const BIG = 9; // больше 9 деталей — палитра делится на группы
 
-/** Детали, видимые в палитре: малая — все; большая — группа или результаты поиска по названию. */
+/** Детали, видимые в палитре: поиск по всем инструментам или текущая категория. */
 export function groupTools(palette, group, query) {
+  if (query?.trim()) return palette.filter((type) => matchesPart(type, query));
   if (palette.length <= BIG) return palette;
-  const q = (query || '').trim().toLowerCase();
-  if (q) return palette.filter((t) => COMPONENTS[t] && COMPONENTS[t].name.toLowerCase().includes(q));
   return palette.filter((t) => COMPONENTS[t] && COMPONENTS[t].category === group);
 }
 
 let group = 'source';
 let query = '';
 let searchEl = null;
+let searchUi = null;
+let levelUi = null;
 
 /** То, на что указывают клавиши 1–9. */
 export function visibleTools(state) {
@@ -80,8 +82,12 @@ export function cycleGroup(state, dir = 1) {
   builtFor = null; // перестроить панель
 }
 
-/** Фокус в поиск палитры (клавиша /). */
-export function focusSearch() {
+/** Фокус в поиск палитры (клавиша /), в малой палитре открывает поле. */
+export function focusSearch(state) {
+  if (!searchEl && state?.level && root) {
+    searchUi = state.ui;
+    build(state);
+  }
   if (searchEl) searchEl.focus();
 }
 
@@ -144,13 +150,13 @@ function build(state) {
   buttons = [];
   const pal = state.level.palette;
   root.classList.toggle('big', pal.length > BIG);
-  if (pal.length > BIG) {
+  if (pal.length > BIG || searchUi === state.ui) {
     const bar = document.createElement('div');
     bar.className = 'pal-groups';
     const seg = document.createElement('div');
     seg.className = 'pal-seg'; // сегментный переключатель групп (Хик: выбор по частям)
     bar.append(seg);
-    for (const g of GROUPS) {
+    for (const g of pal.length > BIG ? GROUPS : []) {
       const n = pal.filter((t) => COMPONENTS[t] && COMPONENTS[t].category === g.id).length;
       if (!n) continue;
       const b = document.createElement('button');
@@ -181,9 +187,10 @@ function build(state) {
       if (e.key === 'Escape') {
         query = '';
         searchEl.blur();
+        if (pal.length <= BIG) searchUi = null;
         build(state);
       }
-      e.stopPropagation();
+      if (!(e.ctrlKey || e.metaKey) || e.code !== 'KeyF') e.stopPropagation();
     });
     bar.append(searchEl);
     root.append(bar);
@@ -224,6 +231,12 @@ export function updatePalette(state) {
     hidePartCard();
     return;
   }
+  if (levelUi !== state.ui) {
+    levelUi = state.ui;
+    query = '';
+    group = 'source';
+    builtFor = null;
+  }
   if (builtFor !== state.level || builtTheme !== themeVersion()) {
     build(state);
     builtFor = state.level;
@@ -231,11 +244,11 @@ export function updatePalette(state) {
   }
   const active = state.tool && state.tool.type;
   const left = moneyLeft(state);
-  const crafting = craftMode(state.level);
+  const materials = craftMode(state.level) ? stock(state) : null;
   for (const b of buttons) {
     const on = b.type === active;
     b.btn.classList.toggle('active', on);
-    b.btn.classList.toggle('poor', costOf(b.type) > left || (crafting && !!craftShort(state, b.type)));
+    b.btn.classList.toggle('poor', costOf(b.type) > left || (materials && !!craftShort(state, b.type, 1, materials)));
   }
   for (const button of actionButtons) button.disabled = !active;
 }

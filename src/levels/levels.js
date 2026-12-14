@@ -4,6 +4,7 @@ import ch2 from './ch2.js';
 import ch3 from './ch3.js';
 import ch4 from './ch4.js';
 import sandbox from './sandbox.js';
+import { free, polygon, freeLevel } from './free.js';
 import { LAB_LEVELS } from './labs.js';
 import { resetLevelState, emptySim, setTile } from '../state.js';
 import { makeTile } from '../components.js';
@@ -16,7 +17,7 @@ const TERRAIN = { '.': 'ground', '~': 'river', o: 'ore', '#': 'rock', D: 'dock',
 const PREPLACED = { S: 'storage', C: 'coaldock' };
 
 /** Уровни вне цепочки глав (TZ-A8): песочница. */
-export const EXTRA = [sandbox, ...LAB_LEVELS];
+export const EXTRA = [sandbox, free, polygon, ...LAB_LEVELS];
 
 /** @param {string} id */
 export function getLevel(id) {
@@ -44,8 +45,8 @@ export function parseMap(lines) {
 }
 
 /** Загружает уровень в state. */
-export function loadLevel(state, id) {
-  const level = getLevel(id);
+export function loadLevel(state, id, { seed = 0 } = {}) {
+  const level = id === 'free' ? freeLevel(seed) : getLevel(id);
   if (!level) throw new Error(`Нет уровня ${id}`);
   resetLevelState(state);
   const pm = parseMap(level.map);
@@ -54,6 +55,8 @@ export function loadLevel(state, id) {
     setTile(state, t.x, t.y, { ...makeTile(t.type, t.rot || 0, t.params || {}), locked: true });
   }
   state.level = level;
+  state.eco = null;
+  if (level.richness) state.grid.richness = level.richness;
   state.camera = { x: pm.w / 2, y: pm.h / 2, zoom: 1 };
   state.sim = emptySim();
   onLevelLoaded(state);

@@ -263,13 +263,16 @@ function onKeyDown(ev) {
   }
   if (!active()) return;
   const tag = ev.target && ev.target.tagName;
-  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+  const textInput = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || ev.target?.isContentEditable;
   const s = stateRef;
+  const mapSearch = ev.code === 'KeyF' && ev.target?.classList?.contains('pal-search');
+  if (textInput && !mapSearch) return;
   if (s.level.lab && !PAN_KEYS[ev.code] && !LAB_KEYS.has(ev.code)) return;
   if ((ev.ctrlKey || ev.metaKey) && editKey(ev, s)) {
     ev.preventDefault();
     return;
   }
+  if (textInput) return;
   if (PAN_KEYS[ev.code]) {
     held.add(ev.code);
     if (ev.code.startsWith('Arrow')) ev.preventDefault();
@@ -309,7 +312,7 @@ function onKeyDown(ev) {
         toggleKeysHelp(s);
         break;
       }
-      focusSearch();
+      focusSearch(s);
       ev.preventDefault();
       break;
     case 'KeyF':
@@ -356,9 +359,11 @@ function onKeyDown(ev) {
 /** H — домой: к складу главы (первому), иначе к центру поля. */
 export function goHome(s) {
   const g = s.grid;
-  let at = null;
-  for (let i = 0; i < g.tiles.length && !at; i++) if (g.tiles[i] && g.tiles[i].type === 'storage') at = { x: (i % g.w) + 0.5, y: Math.floor(i / g.w) + 0.5 };
-  if (!at) at = { x: g.w / 2, y: g.h / 2 };
+  const start = s.level?.start;
+  const firstLocked = g.tiles.findIndex((tile) => tile?.locked && tile.type === 'storage');
+  const i = firstLocked < 0 ? g.tiles.findIndex((tile) => tile?.type === 'storage') : firstLocked;
+  const at = start ? { x: start.x + 0.5, y: start.y + 0.5 }
+    : i < 0 ? { x: g.w / 2, y: g.h / 2 } : { x: i % g.w + 0.5, y: Math.floor(i / g.w) + 0.5 };
   flyTo(s.camera, at.x, at.y, Math.max(s.camera.zoom, 1));
 }
 
@@ -399,7 +404,8 @@ export function pipette(s, x, y) {
     return;
   }
   s.paste = null;
-  s.tool = { type: t.type, rot: t.rot || 0, params: t.params ? { ...t.params } : undefined };
+  const { mods, ...params } = t.params || {};
+  s.tool = { type: t.type, rot: t.rot || 0, params };
 }
 
 /** Shift+ПКМ: запомнить настройки детали (без улучшений: они стоят денег). */
@@ -546,7 +552,7 @@ export function initInput(canvas, state) {
   });
   window.addEventListener('blur', () => { if (stateRef && stateRef.ui) stateRef.ui.altView = false; });
   window.addEventListener('blur', () => held.clear());
-  window.addEventListener('resize', () => { fittedGrid = null; });
+  window.addEventListener('resize', () => { if (!stateRef?.level?.sandbox) fittedGrid = null; });
 }
 
 /** Каждый кадр: панорама с клавиш, вписывание нового уровня, палитра. */
@@ -559,7 +565,13 @@ export function update(state) {
   if (state.scene === 'level' && state.level && canvasRef) {
     const { W, H } = screenSize();
     if (fittedGrid !== state.grid) {
-      fitCamera(state.camera, state.grid, W, H);
+      if (state.ui.resumeCamera) {
+        Object.assign(state.camera, state.ui.resumeCamera);
+        clampCamera(state.camera, state.grid);
+        delete state.ui.resumeCamera;
+      } else if (state.level.start) {
+        Object.assign(state.camera, { x: state.level.start.x + 0.5, y: state.level.start.y + 0.5, zoom: 1 });
+      } else fitCamera(state.camera, state.grid, W, H);
       fittedGrid = state.grid;
     }
     let dx = 0;

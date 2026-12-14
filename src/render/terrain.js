@@ -3,6 +3,8 @@
 import { getTheme, shade } from './theme.js';
 import { normalColor } from './painter.js';
 import { drawBoundary, drawHorizon } from './horizon.js';
+import { TILE_W, TILE_H } from '../config.js';
+import { toWorld } from './iso.js';
 
 const UP = normalColor(0, 0, 1);
 const N_Y = normalColor(0, 1, 0);
@@ -118,6 +120,88 @@ function boardPath(ctx, view, w, h, R) {
   ctx.closePath();
 }
 
+const groundDotPaths = new WeakMap();
+const DOT_CHUNK = 16;
+
+function fillDots(ctx, paths, colors) {
+  for (let i = 0; i < paths.length; i++) {
+    ctx.fillStyle = colors[i];
+    ctx.fill(paths[i]);
+  }
+}
+
+function rasterDots(paths, colors, x0, y0, x1, y1) {
+  const x = (x0 - y1) * TILE_W / 2;
+  const y = (x0 + y0) * TILE_H / 2;
+  const w = (x1 - x0 + y1 - y0) * TILE_W / 2;
+  const h = (x1 - x0 + y1 - y0) * TILE_H / 2;
+  const bitmap = new OffscreenCanvas(w / 2, h / 2);
+  const ctx = bitmap.getContext('2d');
+  ctx.setTransform(0.5, 0, 0, 0.5, -x / 2, -y / 2);
+  fillDots(ctx, paths, colors);
+  return { bitmap, colors, x, y, w, h };
+}
+
+function drawGroundDots(ctx, view, grid, colors, bounds) {
+  const { w, h, terrain } = grid;
+  let chunks = groundDotPaths.get(grid);
+  if (!chunks) {
+    chunks = new Map();
+    groundDotPaths.set(grid, chunks);
+  }
+  const useRaster = w * h > 4096 && view.scale < 0.75 && typeof OffscreenCanvas !== 'undefined';
+  const o = view.toScreen(0, 0, 0);
+  ctx.save();
+  ctx.translate(o.sx, o.sy);
+  ctx.scale(view.scale, view.scale);
+  for (let y0 = Math.floor(bounds.top / DOT_CHUNK) * DOT_CHUNK; y0 < bounds.bottom; y0 += DOT_CHUNK) {
+    for (let x0 = Math.floor(bounds.left / DOT_CHUNK) * DOT_CHUNK; x0 < bounds.right; x0 += DOT_CHUNK) {
+      const index = y0 * w + x0;
+      const x1 = Math.min(w, x0 + DOT_CHUNK);
+      const y1 = Math.min(h, y0 + DOT_CHUNK);
+      let chunk = chunks.get(index);
+      if (!chunk) {
+        const paths = [new Path2D(), new Path2D()];
+        const sizes = [0.07, 0.11, 0.15, 0.11];
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+          if (terrain[y * w + x] !== 'ground') continue;
+          const distance = Math.hypot(x + 0.5 - w / 2, (y + 0.5 - h / 2) * 1.15);
+          const band = Math.floor(distance / 1.6) % sizes.length;
+          const r = sizes[band] * TILE_W * 0.72;
+          const sx = (x - y) * TILE_W / 2;
+          const sy = (x + y + 1) * TILE_H / 2;
+          const path = paths[band === 2 ? 1 : 0];
+          path.moveTo(sx + r, sy);
+          path.ellipse(sx, sy, r, r / 2, 0, 0, Math.PI * 2);
+        }
+        chunk = { paths };
+        chunks.set(index, chunk);
+      }
+      if (useRaster) {
+        if (chunk.raster?.colors !== colors) chunk.raster = rasterDots(chunk.paths, colors, x0, y0, x1, y1);
+        const { bitmap, x, y, w, h } = chunk.raster;
+        ctx.drawImage(bitmap, x, y, w, h);
+      } else {
+        fillDots(ctx, chunk.paths, colors);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function visibleTerrain(state, view) {
+  const { w, h } = state.grid;
+  if (!view.W || !view.H || !state.camera) return { left: 0, right: w, top: 0, bottom: h };
+  const corners = [[0, 0], [view.W, 0], [view.W, view.H], [0, view.H]]
+    .map(([x, y]) => toWorld(x, y, state.camera, view.W, view.H));
+  return {
+    left: Math.max(0, Math.floor(Math.min(...corners.map((p) => p.wx))) - 2),
+    right: Math.min(w, Math.ceil(Math.max(...corners.map((p) => p.wx))) + 2),
+    top: Math.max(0, Math.floor(Math.min(...corners.map((p) => p.wy))) - 2),
+    bottom: Math.min(h, Math.ceil(Math.max(...corners.map((p) => p.wy))) + 2),
+  };
+}
+
 /**
  * Поле «Оп-арта» (TZ-A7 §2.9): плоскость без боковых граней с волосяной кромкой, полутоновая
  * решётка дисков концентрическими ступенями, волосяная линия раз в 4 клетки, руда — решётка дисков.
@@ -129,27 +213,10 @@ function drawOpartTerrain(ctx, view, state, th) {
   boardPath(ctx, view, w, h, Math.min(0.6, th.ground.corner || 0.6));
   ctx.fillStyle = th.ground.top;
   ctx.fill();
-  // полутон: диск в центре каждой клетки; размер и тон идут концентрическими ступенями
-  // от центра поля — оп-арт ритм постера 2 и решётка дисков постера 3
-  const cx = w / 2;
-  const cy = h / 2;
-  const SIZES = [0.07, 0.11, 0.15, 0.11];
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const t = terrain[y * w + x];
-      if (t !== 'ground') continue;
-      const d = Math.hypot(x + 0.5 - cx, (y + 0.5 - cy) * 1.15);
-      const band = Math.floor(d / 1.6) % SIZES.length;
-      const r = SIZES[band] * view.scale * 64;
-      const p = s(x + 0.5, y + 0.5, 0);
-      ctx.fillStyle = th.ground.dots[band === 2 ? 1 : 0];
-      ctx.beginPath();
-      ctx.ellipse(p.sx, p.sy, r * 0.72, r * 0.36, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
+  const bounds = visibleTerrain(state, view);
+  drawGroundDots(ctx, view, state.grid, th.ground.dots, bounds);
+  for (let y = bounds.top; y < bounds.bottom; y++) {
+    for (let x = bounds.left; x < bounds.right; x++) {
       const t = terrain[y * w + x];
       if (t === 'river') {
         cellPath(ctx, view, x, y, 0);
@@ -165,7 +232,7 @@ function drawOpartTerrain(ctx, view, state, th) {
       }
     }
   }
-  drawOpartRiver(ctx, view, state, th, time);
+  drawOpartRiver(ctx, view, state, th, time, bounds);
   // волосяная сетка раз в 4 клетки
   ctx.strokeStyle = th.ground.line;
   ctx.globalAlpha = 0.35;
@@ -207,17 +274,17 @@ export function riverOffset(X, Y, time, obstacles) {
   return u;
 }
 
-function drawOpartRiver(ctx, view, state, th, time) {
+function drawOpartRiver(ctx, view, state, th, time, bounds) {
   const { w, h, terrain, tiles } = state.grid;
   const isRiver = (x, y) => x >= 0 && y >= 0 && x < w && y < h && terrain[y * w + x] === 'river';
   const obstacles = [];
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (isRiver(x, y) && tiles && tiles[y * w + x]) obstacles.push({ x: x + 0.5, y: y + 0.5 });
+  for (let y = bounds.top; y < bounds.bottom; y++) for (let x = bounds.left; x < bounds.right; x++) if (isRiver(x, y) && tiles && tiles[y * w + x]) obstacles.push({ x: x + 0.5, y: y + 0.5 });
   const paths = [new Path2D(), new Path2D(), new Path2D()];
   const SEG = 5;
   // на мелком зуме линии ближе 5 px сливаются — вдвое реже
   const lines = view.scale < 0.7 ? RIVER_LINES / 2 : RIVER_LINES;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
+  for (let y = bounds.top; y < bounds.bottom; y++) {
+    for (let x = bounds.left; x < bounds.right; x++) {
       if (!isRiver(x, y)) continue;
       for (let i = 0; i < lines; i++) {
         const X = x + (i + 0.5) / lines;
@@ -244,8 +311,8 @@ function drawOpartRiver(ctx, view, state, th, time) {
   });
   // кромка русла
   const edge = new Path2D();
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
+  for (let y = bounds.top; y < bounds.bottom; y++) {
+    for (let x = bounds.left; x < bounds.right; x++) {
       if (!isRiver(x, y)) continue;
       const seg = (u0, v0, u1, v1) => {
         const a = view.toScreen(u0, v0, 0.005);

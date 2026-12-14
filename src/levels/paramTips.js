@@ -1,3 +1,5 @@
+import { DICT as KK } from '../lang/kk.js';
+
 // Подсказки к ползункам (13.12, просьба Skav: «непонятно, что делают ползунки»). Одна целая фраза:
 // что меняет ползунок и чем за это платишь. Подробный рассказ с числами — у Кассандры по кнопке «i».
 export const PARAM_TIPS = {
@@ -53,3 +55,5 @@ export const PARAM_TIPS_EN = {
   'electrolyzer.recipe': 'Which metal to deposit with current. Aluminium takes 50 times more energy than copper.',
   'assembler.recipe': 'What to build from finished parts.',
 };
+
+export const PARAM_TIPS_KK = Object.fromEntries(Object.entries(PARAM_TIPS).map(([key, tip]) => [key, KK[tip]]));

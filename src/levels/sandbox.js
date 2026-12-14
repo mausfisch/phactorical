@@ -78,7 +78,7 @@ export default {
     'Детали строятся из того, что лежит на складе, на старте там 60 кг руды и 30 деталей. Лишнее продаётся на рынке за жетоны, а на жетоны покупаются новые участки, исследования и фигурка. Клавиша ? покажет все клавиши.',
   map: buildMap(),
   preplaced: [],
-  palette: Object.keys(COMPONENTS).filter((t) => COMPONENTS[t].placeable),
+  palette: Object.keys(COMPONENTS).filter((t) => COMPONENTS[t].placeable || t === 'storage'),
   formulasAtStart: [],
   goal: null,
   sandbox: true,

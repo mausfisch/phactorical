@@ -1,5 +1,7 @@
 // Выделение области, буфер, вставка с поворотом (TZ-A8 T3). Чистые функции над state.
-import { canAfford, costOfTiles, craftMode, stock, CRAFT } from '../economy.js';
+import { canAfford, costOfTiles, craftMode, stock, debitCraft } from '../economy.js';
+import { researched } from '../sandboxEco.js';
+import { modsOf } from '../upgrades.js';
 import { getTile, inBounds } from '../state.js';
 import { canPlace, place, remove } from '../input/placement.js';
 import { begin, commit } from './history.js';
@@ -54,7 +56,12 @@ export function canPaste(state, clip, x0, y0) {
   if (!bad.length && craftMode(state.level)) {
     // песочница: на всю вставку должно хватить предметов
     const st = stock(state);
-    for (const t of clip.tiles) for (const [k, n] of Object.entries(CRAFT[t.type] || {})) st[k] = (st[k] || 0) - (k === 'parts' ? n * 2 : n);
+    for (const t of clip.tiles) {
+      if (modsOf(t).some((id) => !researched(state, id))) {
+        bad.push({ x: x0 + t.dx, y: y0 + t.dy, reason: 'Сначала исследуй это улучшение на рынке' });
+      }
+      debitCraft(st, t);
+    }
     if (Object.values(st).some((v) => v < -1e-9)) bad.push({ x: x0, y: y0, reason: 'Не хватает материалов' });
   }
   return { ok: bad.length === 0 && clip.tiles.length > 0, bad };

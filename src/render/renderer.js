@@ -177,12 +177,14 @@ function drawWorld(ctx, view, state, withUi) {
   measure('render.terrain');
   // поле энергии (TZ-A11): ступенчатые сливающиеся полосы под работающими деталями
   const th = getTheme();
-  if (withUi && th.modelSet === 'opart' && state.settings.field !== false) {
+  const quality = state.ui.quality?.level || 0;
+  const showField = state.level.id !== 'free' || quality < 2;
+  if (withUi && th.modelSet === 'opart' && showField && state.settings.field !== false) {
     mark('render.field');
     const E = th.energy;
     drawField(ctx, view, fieldSources(state, (t) => (COMPONENTS[t] ? COMPONENTS[t].category : 'transmission')),
       { ramp: [E[1], E[2], E[3], E[4], E[5], E[6]], pink: ['#5a1038', th.accent || '#f30655', '#ff8fb8'] },
-      { time: realTime, res: [0.5, 0.4, 0.3][(state.ui.quality && state.ui.quality.level) || 0], camera: state.camera, sub: 2, amp: 0.3, grid: state.grid, pool: 1 });
+      { time: realTime, res: [0.5, 0.4, 0.3][quality], camera: state.camera, sub: 2, amp: 0.3, grid: state.grid, pool: 1 });
     measure('render.field');
   }
   if (withUi) drawLampPools(ctx, view, state);
@@ -198,7 +200,10 @@ function drawWorld(ctx, view, state, withUi) {
     for (let x = Math.max(0, s - h + 1); x <= Math.min(w - 1, s); x++) {
       const y = s - x;
       const i = y * w + x;
-      if (state.grid.terrain[i] === 'rock') drawRock(ctx, view, x, y);
+      if (state.grid.terrain[i] === 'rock') {
+        const c = view.toScreen(x + 0.5, y + 0.5, 0);
+        if (c.sx >= -padX && c.sx <= view.W + padX && c.sy >= -padY && c.sy <= view.H + padY) drawRock(ctx, view, x, y);
+      }
       const tile = state.grid.tiles[i];
       if (tile) {
         // отсечение по экрану (TZ-A9): деталь далеко за краем не рисуем; запас — 3 клетки на высокие модели

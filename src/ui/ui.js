@@ -46,6 +46,10 @@ export function escapeChain(state) {
     setMenuOpen(state, false);
     return 'close_menu';
   }
+  if (ui.marketOpen) {
+    ui.marketOpen = false;
+    return 'close_market';
+  }
   if (ui.storeOpen) {
     ui.storeOpen = false;
     return 'close_store';

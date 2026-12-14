@@ -87,18 +87,23 @@ export function craftMode(level) {
   return !!(level && level.sandbox && !level.freeBuild);
 }
 
+/** Вычесть цену конструкции и её улучшений из запасов в единицах симуляции. */
+export function debitCraft(out, tile) {
+  if (!tile || tile.locked) return;
+  for (const [item, value] of Object.entries(CRAFT[tile.type] || {})) out[item] = (out[item] || 0) - toKg(item, value);
+  const mods = String(tile.params?.mods || '').split(',').filter(Boolean);
+  for (const mod of mods) for (const [item, value] of Object.entries(UP_CRAFT[mod] || {})) {
+    out[item] = (out[item] || 0) - toKg(item, value);
+  }
+}
+
 /** Сколько предмета доступно для стройки (кг; детали — в кг). */
 export function stock(state) {
   const totals = (state.sim && state.sim.storage && state.sim.storage.totals) || {};
   const out = {};
   for (const [k, v] of Object.entries(START_KIT)) out[k] = toKg(k, v);
   for (const [k, v] of Object.entries(totals)) out[k] = (out[k] || 0) + v;
-  for (const t of (state.grid && state.grid.tiles) || []) {
-    if (!t || t.locked) continue;
-    for (const [k, n] of Object.entries(CRAFT[t.type] || {})) out[k] = (out[k] || 0) - toKg(k, n);
-    const mods = (t.params && t.params.mods) || '';
-    for (const m of String(mods).split(',')) for (const [k, n] of Object.entries(UP_CRAFT[m] || {})) out[k] = (out[k] || 0) - toKg(k, n);
-  }
+  for (const t of state.grid?.tiles || []) debitCraft(out, t);
   // проданное за жетоны (13.12) уходит со склада
   const sold = state.eco && state.level && state.eco.level === state.level.id ? state.eco.sold : null;
   if (sold) for (const [k, v] of Object.entries(sold)) out[k] = (out[k] || 0) - v;
@@ -106,9 +111,9 @@ export function stock(state) {
 }
 
 /** Чего не хватает на тип (null — хватает). */
-export function craftShort(state, type, count = 1) {
+export function craftShort(state, type, count = 1, available = null) {
   if (!craftMode(state.level)) return null;
-  const st = stock(state);
+  const st = available || stock(state);
   for (const [k, n] of Object.entries(CRAFT[type] || {})) if ((st[k] || 0) + 1e-9 < toKg(k, n) * count) return { item: k, need: n * count, have: k === 'parts' ? (st[k] || 0) / PART_KG : st[k] || 0 };
   return null;
 }

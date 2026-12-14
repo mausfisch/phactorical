@@ -1,6 +1,22 @@
 // Английский (TZ-A24). Ключ — русская строка как в коде; templates — строки с {n} (части из ${…}).
 // Сгенерировано из исходников (/tmp/i18n_*), правится руками. Нет перевода — остаётся русский.
 export const DICT = {
+ "С доступными двигателями и баками одной ступени не хватает Δv. Сбрось отработавшие баки по пути: добавь верхнюю ступень.": "A single stage cannot provide enough Δv with the available engines and tanks. Add an upper stage so you can drop empty tanks on the way.",
+ "Не хватает материалов": "Not enough supplies",
+ "Свободная игра": "Free play",
+ "Классическая карта": "Classic map",
+ "Новая карта": "New map",
+ "Большая карта с участками": "Large map with land plots",
+ "У старта есть руда и склад. Продавай излишки на рынке за жетоны, покупай соседние участки и исследуй улучшения. Игра сохраняется автоматически.": "You start near ore and a warehouse. Sell surplus goods for tokens, buy adjacent plots, and research upgrades. Your world saves automatically.",
+ "Полигон": "Test range",
+ "Испытание схем": "Test factory layouts",
+ "Все детали и участки доступны. Здесь можно проверять схемы без затрат материалов.": "All parts and land plots are available. Test layouts without spending materials.",
+ "Выкупить проданное": "Buy back supplies",
+ "Купить обратно.": "Buy back supplies.",
+ "Продать всё.": "Sell all available.",
+ "Закрыть рынок.": "Close the market.",
+
+ "найти деталь на карте": "find a part on the map",
  "Закрыть.": "Close.",
  "Найти деталь на карте": "Find a part on the map",
  "Показать только стоящие детали.": "Show stopped parts only.",

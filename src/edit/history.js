@@ -3,6 +3,8 @@
 // группы touch открывает неявную; flush() каждый кадр закрывает её — одно действие на кадр.
 // Протягивание линии и вставка открывают группу явно: begin() … commit().
 
+import { craftMode, stock } from '../economy.js';
+
 const LIMIT = 200;
 
 const clone = (t) => (t ? JSON.parse(JSON.stringify(t)) : null);
@@ -73,6 +75,18 @@ function apply(state, group, key) {
   if (state.selected && !state.grid.tiles[state.selected.y * w + state.selected.x]) state.selected = null;
 }
 
+function craftFits(state, group, side) {
+  if (!craftMode(state.level)) return true;
+  const { w, tiles } = state.grid;
+  const nextTiles = tiles.slice();
+  for (const cell of group.cells) nextTiles[cell.y * w + cell.x] = cell[side];
+  const projected = stock({ ...state, grid: { ...state.grid, tiles: nextTiles } });
+  if (Object.values(projected).every((n) => n >= -1e-9)) return true;
+  const { x, y } = group.cells[0];
+  state.events.push({ type: 'place_denied', x, y, reason: 'Не хватает материалов' });
+  return false;
+}
+
 export function canUndo(state) {
   return !!(state.history && state.history.undo.length);
 }
@@ -81,8 +95,9 @@ export function canUndo(state) {
 export function undo(state) {
   const h = hist(state);
   if (h.open) commit(state);
-  const g = h.undo.pop();
-  if (!g) return false;
+  const g = h.undo.at(-1);
+  if (!g || !craftFits(state, g, 'before')) return false;
+  h.undo.pop();
   apply(state, g, 'before');
   h.redo.push(g);
   state.events.push({ type: 'undo' });
@@ -92,8 +107,9 @@ export function undo(state) {
 /** Повторить отменённое. */
 export function redo(state) {
   const h = hist(state);
-  const g = h.redo.pop();
-  if (!g) return false;
+  const g = h.redo.at(-1);
+  if (!g || !craftFits(state, g, 'after')) return false;
+  h.redo.pop();
   apply(state, g, 'after');
   h.undo.push(g);
   state.events.push({ type: 'redo' });
