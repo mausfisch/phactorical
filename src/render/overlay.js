@@ -224,7 +224,7 @@ function leverInset(ctx, state, view, O, tile, x, y, res) {
   const len = 40;
   const tipX = hx + Math.cos(a) * len;
   const tipY = hy - Math.sin(a) * len;
-  ctx.setLineDash([3, 3]);
+  ctx.setLineDash([]);
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = O.force;
   ctx.globalAlpha = 0.7;
@@ -296,7 +296,7 @@ function physicsLayer(ctx, state, view, O) {
       const wdt = 1 + 1.5 * Math.log10(1 + res.power);
       ctx.save();
       ctx.globalAlpha = 0.85;
-      ctx.setLineDash([6, 6]);
+      ctx.setLineDash([]);
       ctx.lineDashOffset = -t * 30;
       for (const d of res.flowDirs) {
         const e = view.toScreen(x + 0.5 + DIRS[d].dx * 0.5, y + 0.5 + DIRS[d].dy * 0.5, 0.3);
@@ -596,8 +596,8 @@ function plotLayer(ctx, state, view) {
     const shade = largeMap ? (p.buyable ? 0.20 : 0.34) : (p.buyable ? 0.62 : 0.82);
     ctx.fillStyle = `rgba(6,5,12,${shade})`;
     ctx.fill();
-    ctx.setLineDash([4, 5]);
-    ctx.strokeStyle = p.buyable ? 'rgba(255,211,110,0.55)' : 'rgba(157,140,255,0.18)';
+    ctx.setLineDash([]);
+    ctx.strokeStyle = p.buyable ? 'rgba(184,188,185,0.55)' : 'rgba(110,118,115,0.25)';
     ctx.lineWidth = 1.2;
     ctx.stroke();
     ctx.setLineDash([]);

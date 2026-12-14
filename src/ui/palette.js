@@ -100,9 +100,20 @@ export function selectTool(state, type) {
   state.tool = { type, rot: state.tool ? state.tool.rot : 0 };
 }
 
+// Обычное колесо листает длинный горизонтальный ряд. Горизонтальный жест обрабатывает браузер.
+function onPaletteWheel(event) {
+  const row = event.target.closest('.pal-row, .pal-seg');
+  if (!row || event.ctrlKey || event.metaKey || event.shiftKey || event.deltaX ||
+      !event.deltaY || row.scrollWidth <= row.clientWidth) return;
+  const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? row.clientWidth : 1;
+  row.scrollLeft += event.deltaY * unit;
+  event.preventDefault();
+}
+
 export function initPalette(state) {
   if (typeof document === 'undefined') return;
   root = document.getElementById('palette');
+  root.addEventListener('wheel', onPaletteWheel, { passive: false });
   if (!document.getElementById('palette-style')) {
     const st = document.createElement('style');
     st.id = 'palette-style';
@@ -161,7 +172,7 @@ function build(state) {
       if (!n) continue;
       const b = document.createElement('button');
       b.className = `pal-group${g.id === group && !query ? ' on' : ''}`;
-      b.innerHTML = uiIcon(g.icon, 17);
+      b.innerHTML = uiIcon(g.icon, 17) + '<span>' + g.name + '</span>';
       b.dataset.tip = g.name;
       b.style.setProperty('--cat', `var(--${g.id})`);
       b.addEventListener('click', () => {

@@ -82,6 +82,7 @@ TZ-00 создаёт **все** файлы из списка (часть — з�
 | Файл(ы) | Владелец | Кто ещё читает |
 |---|---|---|
 | docs/AUDIT.md, docs/audit/* | **C1** | все |
+| css/sharp.css, ui/hud.js, ui/market.js, ui/palette.js, render/terrain.js, lang/en.js, lang/kk.js, tests/ui-frame.test.js (финальные исправления по запросу человека) | **A28** | A14, A15, A19 |
 | ui/ui.js, hud.js, goals.js, toasts.js, panels.js, ui/events.js, ui/settings.js, css/ui.css, css/ios.css | **A14** | все A |
 | ui/palette.js, input/*, input/drag.js | **A15** | A14 (одна строка Esc) |
 | ui/inspector.js, ui/statsPanel.js, ui/history.js, render/overlay.js | **A16** | B12 (режим «Ток» — одна функция) |

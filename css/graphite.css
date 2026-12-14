@@ -1,0 +1,108 @@
+/* Общая тема интерфейса. Диалог и портрет Кассандры используют исходный стиль. */
+:root {
+ --pane:rgba(26,29,28,.88); --line:1px solid rgba(110,118,115,.45);
+ --ink:#e2e5e3; --caption:#9ca39f; --cell:#303532; --selected:#525a55;
+ --track:#141615; --metal:#b8bcb9; --type:Roboto,Inter,Arial,sans-serif;
+ --unit:var(--ui-scale,1); --vw:calc(100vw / var(--unit)); --vh:calc(100dvh / var(--unit));
+}
+body :is(#ui,.side-panel,#settings,#keys-help,#workshop,#events,.tip,.mm,#map-finder,.part-card) {
+ --font-ui:var(--type); --font-display:var(--type); --font-math:var(--type);
+ --text:var(--ink); --muted:var(--caption); --t2:var(--metal); --t3:var(--caption);
+ --lav:var(--metal); --mint:var(--ink); --sun:#cec7ad; --coral:#d4ac9b;
+ --tint:var(--metal); --on-text:var(--track); --glass:var(--pane); --glass-strong:var(--pane);
+ --rim:none; --lift:none; --blur:blur(3px); --fill:#343a36; --fill-2:#292e2b;
+ font-family:var(--type); font-variant-numeric:tabular-nums;
+}
+html body :is(#ui,.side-panel,#settings,#keys-help,#workshop,#events,.tip,.mm,#map-finder,.part-card):is(*),
+html body :is(#ui,.side-panel,#settings,#keys-help,#workshop,#events,.tip,.mm,#map-finder,.part-card) :not(.cs-call,.cs-call *,[class^="cs-"],#cassandra,#cassandra *) {
+ box-shadow:none!important; text-shadow:none!important; border-radius:0!important;
+ background-image:none!important; clip-path:none!important; font-family:var(--type)!important;
+ border-style:solid!important; border-width:0; font-variant-numeric:tabular-nums;
+}
+html body :is(#goals,#goals.collapsed,#inspector,#market,#settings,#keys-help,#blueprints,#stats,#map-finder,.modal-card,.ws-sheet,.rk-panel,.lab-panel,.menu-wrap,.hud-drop,.mm,.tip,.part-card,#events .ev,.toast) {
+ background:var(--pane)!important; border:var(--line)!important; outline:none!important;
+ backdrop-filter:blur(3px)!important; color:var(--ink)!important;
+}
+html body #ui :is(.modal-card,.menu-wrap,.rk-panel,.lab-panel),html body #settings.open,html body #keys-help.open {border-radius:4px!important}
+html body #ui .menu-wrap {padding:20px;top:6vh;width:min(760px,92vw);left:4vw}
+#menu .menu-title {color:var(--ink);-webkit-text-fill-color:var(--ink);font-size:clamp(32px,5vw,58px);letter-spacing:0}
+#menu .menu-actions {flex-wrap:wrap!important;gap:3px;margin-top:16px}
+#menu .menu-btn {padding:7px 13px;font-size:14px;min-height:34px}
+#menu .menu-about {max-height:42dvh}
+html body :is(#ui,#market,#settings,#workshop,#blueprints,#stats,#map-finder) :is(button:not(.cs-call,[class^="cs-"]),select,input[type=text],.pal-search,.bp-input,.formula-card,.insp-param,.pl-stat,.ws-stat,.ws-up,.lab-control,.rk-stage,kbd) {
+ background:var(--cell)!important;color:var(--ink)!important;border:var(--line)!important;
+ outline:none;backdrop-filter:none!important;
+}
+html body :is(#ui,#market,#settings,#workshop,#blueprints,#stats,#map-finder) button:not(.cs-call,[class^="cs-"]):is(:hover:enabled,.on,.primary,[aria-pressed=true]) {background:var(--selected)!important;color:white!important}
+body button:disabled {opacity:.52}
+html body button:focus-visible {outline:1px solid white!important}
+body input {accent-color:var(--metal)}
+html body #ui :is(.lab-kicker,.lab-readings h3,.jam-model summary,.jam-hints summary,.goal-chapter,.insp-sub,.modal-label,.menu-card-num,.menu-card-state,.formula-values,.rq-name,.pl-v) {color:var(--metal)!important}
+html body #ui :is(.pl-bar,.goal-bar,.rq-bar,.rk-track,.pv-track) {position:relative;background:var(--track)!important;height:7px}
+html body #ui :is(.pl-bar i,.goal-fill,.rq-bar i,.rk-fill) {background:var(--metal)!important}
+:is(.pl-bar,.goal-bar,.rq-bar,.rk-track)::after {content:"";position:absolute;inset:0 25%;border-inline:1px solid #141615ba;pointer-events:none}
+/* Разводим закреплённые группы по краям экрана. */
+html body #ui :is(#hud,#palette) {position:static!important;transform:none!important;translate:none!important;backdrop-filter:none!important;background:none!important;outline:none!important;padding:0!important;width:0!important;height:0!important;zoom:1}
+#hud>.hud-group,#palette>.pal-groups,#palette>.pal-row,#palette>.jam-palette-tools,#hud>.hud-drop {position:fixed;z-index:8;zoom:var(--unit);background:var(--pane)!important;border:var(--line)!important;gap:0!important;padding:0!important;margin:0!important}
+#hud>.hud-sys {top:0;right:0;width:80px;justify-content:space-around;height:34px}
+#hud>.hud-stat {top:0;right:80px;height:34px;width:272px;justify-content:end}
+#hud .hud-stat button {flex:auto;padding:0 4px!important;white-space:nowrap}
+#hud .hud-sys svg,#palette .pal-group svg {color:white;stroke-width:1.5}
+#hud>.hud-play,#hud>.hud-seg {bottom:6px;height:32px;right:6px}
+#hud>.hud-play {right:110px}
+#hud .hud-seg button {font-size:0!important;width:34px;height:30px!important;padding:0!important}
+#hud .hud-seg button::after {font:14px var(--type);content:'>'}
+#hud .hud-seg button:nth-child(2)::after {content:'>>'}
+#hud .hud-seg button:nth-child(3)::after {content:'>>>'}
+#hud>.hud-drop {top:36px;z-index:9;padding:5px!important}
+#hud>.hud-menu {right:4px}
+#hud>.hud-store {left:auto;right:8px;translate:none}
+#palette>.pal-groups {left:0;right:352px;top:0;height:34px}
+#palette .pal-groups .pal-seg {flex:1;padding:0;gap:0;height:100%}
+#palette .pal-seg .pal-group {flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 4px;white-space:nowrap}
+#palette .pal-groups .pal-search {width:15%;height:100%;margin:0}
+#palette>.pal-row {bottom:6px;left:50%;transform:translateX(-50%);max-width:calc(var(--vw) - 308px);padding:3px!important;gap:3px!important}
+html body #ui #palette .pal-row .pal-btn {width:48px!important;height:48px!important;min-height:0!important;border:1px solid #8a908d!important;justify-content:center}
+html body #ui #palette .pal-row .pal-btn.active {border:2px solid white!important;background:#626963!important}
+html body #ui #palette .pal-btn canvas {width:42px!important;height:42px!important;background:none!important;filter:grayscale(.8)!important}
+#palette .jam-palette-tools {bottom:65px;right:4px}
+#palette .pal-name,#palette .pal-btn::before,#palette .pal-btn::after {display:none!important}
+html body #ui #goals {top:40px!important;left:6px!important;max-width:calc(var(--vw) - 12px)}
+html body #ui #inspector {top:auto!important;bottom:68px;left:6px;right:auto!important;padding:8px!important;width:min(324px,var(--vw) - 12px)!important;max-height:calc(var(--vh) - 166px)!important;overflow:auto;z-index:6}
+#inspector .inspect-tabs {display:flex;margin:-8px -8px 8px;position:sticky;top:-8px;z-index:2;background:#1a1d1c}
+.inspect-tabs label {flex:1;cursor:pointer}
+.inspect-tabs input {position:absolute;opacity:0;width:1px}
+.inspect-tabs span {display:block;text-align:center;padding:6px;background:var(--track);color:var(--caption)}
+.inspect-tabs input:checked+span {background:#1a1d1c;color:white}
+.inspect-tabs input:focus-visible+span {outline:1px solid white;outline-offset:-2px}
+#inspector:has(.inspect-tabs label:last-child input:checked)>:not(.inspect-tabs,.insp-head,.insp-formulas),
+#inspector:has(.inspect-tabs label:first-child input:checked)>.insp-formulas,
+#inspector:has(.insp-formulas:empty) .inspect-tabs {display:none!important}
+#events {bottom:76px!important;pointer-events:none}
+#events .ev {pointer-events:auto}
+@media(max-width:1050px){
+ #palette .pal-group span {display:none}
+ #hud>.hud-stat {width:222px}
+ #palette>.pal-groups {right:302px}
+}
+@media(max-width:760px){
+ #palette>.pal-groups {right:0;top:34px}
+ #hud>.hud-stat {left:0;width:auto}
+ #palette>.pal-row {left:4px;transform:none;max-width:calc(var(--vw) - 155px)}
+ html body #ui #goals {top:72px!important}
+ html body #ui #inspector {bottom:101px;max-height:calc(var(--vh) - 178px)!important}
+ #events {display:none!important}
+}
+#palette .pal-seg .pal-group {display:flex!important;width:auto!important;font-size:12px!important}
+@media(min-width:1051px){#palette .pal-seg .pal-group span{display:inline!important}}
+body:has(#inspector[style*="block"]) .mm {left:auto;right:6px;bottom:76px}
+body:has(#market:not([style*="none"])) .mm {visibility:hidden}
+html body #ui #palette .pal-btn canvas {filter:grayscale(.7) brightness(1.6)!important}
+html body #ui #palette .pal-btn:disabled {opacity:.65}
+html body #ui #palette .pal-btn:not(:disabled) {opacity:1}
+#ui #hud:has(+ #goals) .hud-stat svg {filter:grayscale(1)}
+#ui #palette:not(:has(.pal-groups))::before {content:"";position:fixed;inset:0 0 auto;height:32px;background:var(--pane);border-bottom:var(--line);pointer-events:none}
+html body #ui input[type=range],body #workshop input[type=range]{filter:grayscale(1);accent-color:var(--metal)}
+input[type=range]::-webkit-slider-runnable-track {background:var(--metal)!important;border-radius:0!important;box-shadow:none!important}
+input[type=range]::-webkit-slider-thumb {border-radius:0!important;box-shadow:none!important}
+#ui .insp-iconbox::before {background:none!important;border:none!important}

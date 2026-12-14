@@ -61,7 +61,8 @@ export function updateMarket(state) {
   sig = s;
   const t = tokens(state);
   const parts = [];
-  parts.push(`<header class="mk-head"><h3>Рынок</h3><span class="mk-tok">${icon('coins', 16)}<b>${t}</b></span><button class="mk-x" data-act="close" aria-label="Закрыть рынок.">${icon('x', 14)}</button></header>`);
+  const balance = Math.max(0, e.earned - e.spent);
+  parts.push(`<header class="mk-head"><h3>Рынок</h3><span class="mk-tok">${icon('coins', 16)}<b>${Number.isInteger(balance) ? balance : fmt(balance)}</b></span><button class="mk-x" data-act="close" aria-label="Закрыть рынок.">${icon('x', 14)}</button></header>`);
   // продажа
   parts.push('<div class="mk-label">Продать со склада</div>');
   if (!items.length) parts.push('<div class="mk-empty">Склад пуст. Всё, что привезут ленты, можно продать здесь.</div>');
@@ -91,6 +92,8 @@ export function updateMarket(state) {
   parts.push(`<div class="mk-row mk-fig"><img src="src/assets/figurine.png" alt=""><span class="mk-name">Фигурка кошки<i>Встанет рядом со складом.</i></span>`
     + (e.figurine ? `<span class="mk-ok">${icon('check', 14)}</span>` : `<button data-act="fig" ${t < FIGURINE_PRICE ? 'disabled' : ''}>${icon('coins', 13)} ${FIGURINE_PRICE}</button>`) + '</div>');
   const focused = root.contains(document.activeElement) ? document.activeElement.dataset.act : null;
+  const scroll = root.scrollTop;
   root.innerHTML = parts.join('');
   if (focused) root.querySelector('button[data-act="' + focused + '"]')?.focus({ preventScroll: true });
+  root.scrollTop = scroll;
 }

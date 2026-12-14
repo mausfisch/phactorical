@@ -353,7 +353,9 @@ function build(state, x, y, tile) {
   info.addEventListener('click', () => talkAbout(state, x, y));
   if (!hasTalk(tile.type)) info.style.display = 'none';
   head.append(holder, name, info, ws, close);
-  root.append(head);
+  const tabs = el('div', 'inspect-tabs');
+  tabs.innerHTML = '<label><input type="radio" name="inspect-view" checked><span>Обзор</span></label><label><input type="radio" name="inspect-view"><span>Формулы</span></label>';
+  root.append(tabs, head);
 
   els.flow = el('div', 'pl-flow');
   root.append(els.flow);

@@ -1,6 +1,8 @@
 // Английский (TZ-A24). Ключ — русская строка как в коде; templates — строки с {n} (части из ${…}).
 // Сгенерировано из исходников (/tmp/i18n_*), правится руками. Нет перевода — остаётся русский.
 export const DICT = {
+  "Обзор": "Overview",
+ "Продать": "Sell",
  "С доступными двигателями и баками одной ступени не хватает Δv. Сбрось отработавшие баки по пути: добавь верхнюю ступень.": "A single stage cannot provide enough Δv with the available engines and tanks. Add an upper stage so you can drop empty tanks on the way.",
  "Не хватает материалов": "Not enough supplies",
  "Свободная игра": "Free play",

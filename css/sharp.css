@@ -104,3 +104,45 @@ input.switch::after { border-radius: 1px !important; }
 .mc-row { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mc-head { font: 600 12px var(--font-ui); color: var(--t2, #b9b5cc); margin-bottom: 4px; }
 .mc-row { font: 400 12.5px var(--font-ui); color: var(--t3, #8a86a0); line-height: 1.45; }
+
+/* Прокрутка панелей на низких экранах и в увеличенном интерфейсе. */
+#keys-help, #settings {
+  max-height: calc(100dvh / var(--ui-scale, 1) - 24px);
+  overflow: auto;
+}
+#settings { width: min(440px, calc(100vw / var(--ui-scale, 1) - 24px)); }
+#settings .settings-row, #settings .settings-seg { flex-wrap: wrap; }
+.hud-drop {
+  max-height: calc((100dvh - 80px) / var(--ui-scale, 1));
+  max-width: calc(100vw / var(--ui-scale, 1) - 16px);
+  overflow: auto;
+}
+.hud-store { left: 50%; margin-left: 0; translate: -50% -4px; }
+.hud-store.open { translate: -50% 0; }
+#market {
+  left: auto;
+  max-width: calc(100vw / var(--ui-scale, 1) - 32px);
+  max-height: calc((100dvh - 168px) / var(--ui-scale, 1));
+}
+.hud-store-row:has(.hud-sell) { grid-template-columns: 24px 1fr auto auto; gap: 8px; }
+.hud-sell { padding: 5px 8px; background: #8f84d6; color: #0e0c18; font: 600 12px var(--font-ui); cursor: pointer; }
+.hud-menu-item[hidden] { display: none; }
+#hud .hud-stat .hud-btn { cursor: pointer; }
+#hud { z-index: 24; }
+.menu-about { overscroll-behavior: contain; }
+#inspector { width: min(344px, calc(100vw / var(--ui-scale, 1) - 28px)) !important; }
+#palette { max-width: calc(100vw / var(--ui-scale, 1) - 24px); }
+#palette :is(.pal-row, .pal-seg) { overscroll-behavior-inline: contain; }
+:is(#keys-help, #settings, #inspector, .hud-drop, .side-panel, .finder-results, .modal-card, .ws-sheet, .rk-panel) {
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lav-line, #8f84d6) transparent;
+}
+@media (max-width: 640px) {
+  .menu-actions { flex-wrap: wrap !important; }
+  .rk-panel { width: min(340px, calc(100vw - 32px)); }
+  .ws-sheet { width: min(392px, calc(100vw - 28px)); }
+}
+@media (max-width: 1200px) {
+  #goals { top: 66px !important; }
+}

@@ -3,6 +3,7 @@ import { test, eq, ok } from './lib.js';
 import { createState } from '../src/state.js';
 import { loadLevel, applyTiles, getLevel } from '../src/levels/levels.js';
 import { hudModel } from '../src/ui/hud.js';
+import { sell } from '../src/sandboxEco.js';
 import { logEvent, eventsFromSim, feedLines } from '../src/ui/events.js';
 import { escapeChain } from '../src/ui/ui.js';
 import { togglePanel, isPanelOpen } from '../src/ui/panels.js';
@@ -40,6 +41,17 @@ test('A14 остров: склад показывает предмет цели 
   const m = hudModel(s);
   eq(m.store.item, 'aluminium');
   ok(/12,3/.test(m.store.text) && /г/.test(m.store.text), m.store.text);
+});
+
+test('песочница: доход меньше жетона виден сразу, после повторных продаж баланс растёт', () => {
+  const s = createState();
+  loadLevel(s, 'sandbox');
+  sell(s, 'ore', 0.1);
+  const first = hudModel(s).budget;
+  ok(first.market);
+  ok(Number(first.text.replace(',', '.')) > 0, first.text);
+  sell(s, 'ore', 0.1);
+  ok(Number(hudModel(s).budget.text.replace(',', '.')) > Number(first.text.replace(',', '.')));
 });
 
 test('A14 события: повтор того же вида на той же клетке — одна строка с ×N', () => {

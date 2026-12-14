@@ -122,6 +122,7 @@ function boardPath(ctx, view, w, h, R) {
 
 const groundDotPaths = new WeakMap();
 const DOT_CHUNK = 16;
+const ORE_MARKS = { ore: 0.1, cu: 0.13, al: 0.08, coalbed: 0.1 };
 
 function fillDots(ctx, paths, colors) {
   for (let i = 0; i < paths.length; i++) {
@@ -130,7 +131,7 @@ function fillDots(ctx, paths, colors) {
   }
 }
 
-function rasterDots(paths, colors, x0, y0, x1, y1) {
+function rasterDots(paths, th, grid, x0, y0, x1, y1) {
   const x = (x0 - y1) * TILE_W / 2;
   const y = (x0 + y0) * TILE_H / 2;
   const w = (x1 - x0 + y1 - y0) * TILE_W / 2;
@@ -138,11 +139,19 @@ function rasterDots(paths, colors, x0, y0, x1, y1) {
   const bitmap = new OffscreenCanvas(w / 2, h / 2);
   const ctx = bitmap.getContext('2d');
   ctx.setTransform(0.5, 0, 0, 0.5, -x / 2, -y / 2);
-  fillDots(ctx, paths, colors);
-  return { bitmap, colors, x, y, w, h };
+  fillDots(ctx, paths, th.ground.dots);
+  const view = {
+    scale: 1,
+    toScreen: (u, v) => ({ sx: (u - v) * TILE_W / 2, sy: (u + v) * TILE_H / 2 }),
+  };
+  for (let row = y0; row < y1; row++) for (let col = x0; col < x1; col++) {
+    const kind = grid.terrain[row * grid.w + col];
+    if (ORE_MARKS[kind]) drawOreOpart(ctx, view, col, row, th, 0, th.terrain[kind].dot, kind);
+  }
+  return { bitmap, th, x, y, w, h };
 }
 
-function drawGroundDots(ctx, view, grid, colors, bounds) {
+function drawGroundDots(ctx, view, grid, th, bounds) {
   const { w, h, terrain } = grid;
   let chunks = groundDotPaths.get(grid);
   if (!chunks) {
@@ -178,15 +187,16 @@ function drawGroundDots(ctx, view, grid, colors, bounds) {
         chunks.set(index, chunk);
       }
       if (useRaster) {
-        if (chunk.raster?.colors !== colors) chunk.raster = rasterDots(chunk.paths, colors, x0, y0, x1, y1);
+        if (chunk.raster?.th !== th) chunk.raster = rasterDots(chunk.paths, th, grid, x0, y0, x1, y1);
         const { bitmap, x, y, w, h } = chunk.raster;
         ctx.drawImage(bitmap, x, y, w, h);
       } else {
-        fillDots(ctx, chunk.paths, colors);
+        fillDots(ctx, chunk.paths, th.ground.dots);
       }
     }
   }
   ctx.restore();
+  return useRaster;
 }
 
 function visibleTerrain(state, view) {
@@ -214,7 +224,7 @@ function drawOpartTerrain(ctx, view, state, th) {
   ctx.fillStyle = th.ground.top;
   ctx.fill();
   const bounds = visibleTerrain(state, view);
-  drawGroundDots(ctx, view, state.grid, th.ground.dots, bounds);
+  const cachedOre = drawGroundDots(ctx, view, state.grid, th, bounds);
   for (let y = bounds.top; y < bounds.bottom; y++) {
     for (let x = bounds.left; x < bounds.right; x++) {
       const t = terrain[y * w + x];
@@ -227,7 +237,7 @@ function drawOpartTerrain(ctx, view, state, th) {
         ctx.fillStyle = th.terrain.dock.base;
         ctx.fill();
         drawDock(ctx, view, x, y, th);
-      } else if (t === 'ore' || t === 'cu' || t === 'al' || t === 'coalbed') {
+      } else if (!cachedOre && ORE_MARKS[t]) {
         drawOreOpart(ctx, view, x, y, th, time, (th.terrain[t] || th.terrain.ore).dot, t);
       }
     }
@@ -337,7 +347,7 @@ function drawOpartRiver(ctx, view, state, th, time, bounds) {
 function drawOreOpart(ctx, view, x, y, th, time, dot = th.terrain.ore.dot, kind = 'ore') {
   ctx.fillStyle = dot;
   // разные залежи — разный ритм: медь крупнее и реже, бокситы — мельче, пласт угля — ровный и тусклый
-  const size = kind === 'cu' ? 0.13 : kind === 'al' ? 0.08 : 0.1;
+  const size = ORE_MARKS[kind];
   for (const [u, v] of oreDots(x, y)) {
     const k = kind === 'coalbed' ? 1 : 0.85 + 0.15 * Math.sin(time * 1.6 - (x + u + y + v) * 0.9);
     const r = size * k * view.scale * 32;

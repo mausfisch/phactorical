@@ -7,7 +7,7 @@ import { ITEM_NAMES } from '../recipes.js';
 import { itemIcon, icon } from './icons.js';
 import { amountText, rateText } from './plate.js';
 import { levelBudget, moneyLeft, craftMode, stock } from '../economy.js';
-import { ecoOn, tokens } from '../sandboxEco.js';
+import { ecoOn, ecoOf, sell } from '../sandboxEco.js';
 import { toggleMarket } from './market.js';
 
 let root = null;
@@ -55,7 +55,11 @@ export function fmtRate(item, perSec) {
  * power — сумма выработки всех сетей; level: ok — хватает, warn — где-то k < 1, bad — сеть со спросом без выработки.
  * store — главный предмет главы (в песочнице — самый большой запас) и его количество.
  */
-export function hudModel(state) {
+function inventoryOf(state) {
+  return craftMode(state.level) ? stock(state) : state.sim?.storage?.totals || {};
+}
+
+export function hudModel(state, totals = inventoryOf(state)) {
   const grids = (state.sim && state.sim.power) || [];
   let power = null;
   if (grids.length) {
@@ -68,8 +72,6 @@ export function hudModel(state) {
     }
     power = { text: fmtPower(sup), level };
   }
-  const st = (state.sim && state.sim.storage) || { totals: {}, rates: {} };
-  const totals = craftMode(state.level) ? stock(state) : st.totals || {}; // песочница: запас на стройку
   let item = state.level && state.level.goal && state.level.goal.item;
   if (!item) {
     let best = 0;
@@ -84,16 +86,19 @@ export function hudModel(state) {
     budget = { text: String(left), total: b, level: left < 2 ? 'bad' : left < b * 0.15 ? 'warn' : 'ok' };
   }
   // песочница (13.12): жетоны и рынок
-  if (ecoOn(state)) budget = { text: String(tokens(state)), market: true, level: 'ok' };
+  if (ecoOn(state)) {
+    const e = ecoOf(state);
+    const balance = Math.max(0, e.earned - e.spent);
+    budget = { text: Number.isInteger(balance) ? String(balance) : fmt(balance), market: true, level: 'ok' };
+  }
   return { power, store, budget };
 }
 
 /** Все предметы склада с ненулевым запасом или потоком — для выпадающего списка. */
-export function storeRows(state) {
+export function storeRows(state, have = inventoryOf(state)) {
   const st = (state.sim && state.sim.storage) || { totals: {}, rates: {} };
   const rows = [];
   // песочница: на складе — то, что можно тратить на стройку (набор + привезённое − построенное)
-  const have = craftMode(state.level) ? stock(state) : st.totals || {};
   const keys = new Set([...Object.keys(have), ...Object.keys(st.rates || {})]);
   for (const k of keys) {
     const v = Math.max(0, have[k] || 0);
@@ -159,6 +164,15 @@ export function initHud(state, hooks = {}) {
   storeEl = document.createElement('div');
   storeEl.className = 'hud-drop hud-store';
   root.append(storeEl);
+  storeEl.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-sell]');
+    if (!button) return;
+    event.stopPropagation();
+    if (sell(state, button.dataset.sell, Infinity) > 0) {
+      state.events.push({ type: 'ui_click' });
+      lastRows = '';
+    }
+  });
 
   // меню ☰
   menuEl = document.createElement('div');
@@ -178,6 +192,7 @@ export function initHud(state, hooks = {}) {
   };
   const sep = () => menuEl.append(Object.assign(document.createElement('hr'), {}));
   item('Продолжить', 'Esc', () => setMenuOpen(state, false));
+  btns.market = item('Рынок', '', () => toggleMarket(state));
   sep();
   btns.phys = item('Векторы и потоки', 'F', () => { state.physicsView = !state.physicsView; }, 'phys');
   btns.light = item('Свечение', 'L', () => { state.settings.lighting = state.settings.lighting === false; }, 'light');
@@ -198,11 +213,15 @@ export function initHud(state, hooks = {}) {
 
 let lastModel = '';
 let lastRows = '';
+let lastPaused;
 
 export function updateHud(state) {
   if (!btns) return;
   setIcon(btns.pause, state.paused ? 'play' : 'pause');
-  btns.pause.setAttribute('aria-label', state.paused ? 'Продолжить' : 'Пауза');
+  if (lastPaused !== state.paused) {
+    lastPaused = state.paused;
+    btns.pause.setAttribute('aria-label', state.paused ? 'Продолжить' : 'Пауза');
+  }
   btns.x1.classList.toggle('on', state.speed === 1);
   btns.x2.classList.toggle('on', state.speed === 2);
   btns.x4.classList.toggle('on', state.speed === 4);
@@ -210,14 +229,18 @@ export function updateHud(state) {
   btns.light.classList.toggle('on', state.settings.lighting !== false);
   btns.sound.classList.toggle('on', !state.settings.muted);
   menuEl.classList.toggle('open', !!state.ui.menuOpen);
+  btns.market.hidden = !ecoOn(state);
+  btns.money.setAttribute('aria-expanded', String(!!state.ui.marketOpen));
 
-  const m = hudModel(state);
+  const totals = inventoryOf(state);
+  const m = hudModel(state, totals);
   const key = JSON.stringify(m);
   if (key !== lastModel) {
     lastModel = key;
     btns.money.style.display = m.budget ? '' : 'none';
     if (m.budget) {
-      btns.money.innerHTML = `${icon('coins', 15)}<span>${m.budget.text}</span>`;
+      btns.money.innerHTML = `${icon('coins', 15)}${m.budget.market ? '<span>Рынок</span>' : ''}<span>${m.budget.text}</span>`;
+      btns.money.setAttribute('aria-label', m.budget.market ? 'Рынок' : 'Бюджет главы');
       btns.money.dataset.level = m.budget.level;
       btns.money.dataset.tip = m.budget.market ? 'Жетоны. Щёлкни, чтобы открыть рынок.' : `Бюджет: осталось ${m.budget.text} из ${m.budget.total}. Снос возвращает цену.`;
     }
@@ -237,13 +260,15 @@ export function updateHud(state) {
   const open = !!state.ui.storeOpen && !!m.store;
   storeEl.classList.toggle('open', open);
   if (open) {
-    const rows = storeRows(state);
+    const rows = storeRows(state, totals);
     const rk = JSON.stringify(rows);
-    if (rk !== lastRows) {
+    if (rk !== lastRows && (!lastRows || !storeEl.querySelector('button:hover, button:focus'))) {
       lastRows = rk;
+      const scroll = storeEl.scrollTop;
       storeEl.innerHTML = rows.length
-        ? rows.map((r) => `<div class="hud-store-row" data-tip="${r.name}">${itemIcon(r.item, 20)}<b>${r.amount}</b><i>${r.rate}</i></div>`).join('')
+        ? rows.map((r) => `<div class="hud-store-row" data-tip="${r.name}">${itemIcon(r.item, 20)}<b>${r.amount}</b><i>${r.rate}</i>${ecoOn(state) && totals[r.item] > 0 ? `<button class="hud-sell" data-sell="${r.item}">Продать</button>` : ''}</div>`).join('')
         : `<div class="hud-store-empty">${icon('package', 18)}</div>`;
+      storeEl.scrollTop = scroll;
     }
   }
 }
