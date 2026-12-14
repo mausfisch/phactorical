@@ -29,7 +29,7 @@ export function updatePerfOverlay(state) {
     el = document.createElement('pre');
     el.id = 'perf';
     el.style.cssText = 'position:fixed;left:16px;bottom:120px;z-index:40;margin:0;padding:8px 10px;border-radius:10px;' +
-      'background:rgba(28,28,30,.86);color:#f5f5f7;font:11px/1.4 ui-monospace,Menlo,monospace;pointer-events:none';
+      'background:rgba(28,28,30,.86);color:#f5f5f7;font:11px/1.4 Futura, "Futura PT", "Century Gothic", "Plex Sans", sans-serif;pointer-events:none';
     document.body.append(el);
   }
   const n = state.grid ? state.grid.tiles.filter(Boolean).length : 0;

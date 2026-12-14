@@ -458,7 +458,7 @@ export function draw(ctx, state) {
   ctx.rotate(Math.PI / 4);
   ctx.fillRect(-3.5, -3.5, 7, 7);
   ctx.restore();
-  ctx.font = '500 11px -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif';
+  ctx.font = '500 11px Futura, "Futura PT", "Century Gothic", "Plex Sans", sans-serif';
   ctx.textBaseline = 'top';
   names.forEach((name, i) => {
     const x = x0 + i * 8 * step;

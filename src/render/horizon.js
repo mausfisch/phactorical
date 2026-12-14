@@ -156,7 +156,7 @@ export function drawBoundary(ctx, view, { w, h }) {
   ctx.stroke();
   ctx.setLineDash([]);
   ctx.fillStyle = LAVENDER;
-  ctx.font = '12px system-ui';
+  ctx.font = '12px Futura, "Futura PT", "Century Gothic", "Plex Sans", sans-serif';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
   const tick = (x, y, dx, dy, label) => {

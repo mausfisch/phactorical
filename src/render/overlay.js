@@ -19,7 +19,7 @@ import { toWorld } from './iso.js';
 
 const TAU = Math.PI * 2;
 // Шрифт подписей на холсте — тот же, что у интерфейса (docs/DESIGN.md §2.4).
-const FONT = "'Plex Sans', system-ui, sans-serif";
+const FONT = 'Futura, "Futura PT", "Century Gothic", "Plex Sans", sans-serif';
 const SOURCES = new Set(['crank', 'waterwheel', 'steam', 'windmill']);
 const BELTS = new Set(['belt', 'beltdrive', 'bridge']);
 

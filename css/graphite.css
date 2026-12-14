@@ -2,7 +2,7 @@
 :root {
  --pane:rgba(26,29,28,.88); --line:1px solid rgba(110,118,115,.45);
  --ink:#e2e5e3; --caption:#9ca39f; --cell:#303532; --selected:#525a55;
- --track:#141615; --metal:#b8bcb9; --type:Roboto,Inter,Arial,sans-serif;
+ --track:#141615; --metal:#b8bcb9; --type:Futura, "Futura PT", "Century Gothic", "Plex Sans", sans-serif;
  --unit:var(--ui-scale,1); --vw:calc(100vw / var(--unit)); --vh:calc(100dvh / var(--unit));
 }
 body :is(#ui,.side-panel,#settings,#keys-help,#workshop,#events,.tip,.mm,#map-finder,.part-card) {
@@ -149,3 +149,6 @@ html body #ui #inspector .pl-bar i { background:#b8bcb9!important; }
 html body #ui #inspector .formula-html { font-size:16px; }
 html body #ui #inspector :is(.formula-values,.sym,.pl-badge) { color:var(--metal)!important; }
 html body #ui #inspector .pl-badge { right:-2px; top:-2px; width:13px; height:13px; background:var(--cell)!important; border:var(--line)!important; }
+
+/* Единая гарнитура также для элементов ввода и диалога. */
+html body :is(button,input,select,textarea,#cassandra,#cassandra *) { font-family:var(--font-ui)!important; }

@@ -1,3 +1,6 @@
+/* Futura берётся из установленной пользователем лицензированной гарнитуры. */
+@font-face { font-family: 'Futura'; font-style: normal; font-weight: 400; font-display: swap; src: local('Futura PT Book'), local('FuturaPT-Book'), local('Futura Book'), local('Futura'); }
+@font-face { font-family: 'Futura'; font-style: normal; font-weight: 500 900; font-display: swap; src: local('Futura PT Demi'), local('FuturaPT-Demi'), local('Futura Medium'), local('Futura'); }
 /* Базовые стили и токены (TZ-00, токены и шрифты — TZ-A6, docs/DESIGN.md). Интерфейс уровня — ui.css, меню — menu.css, ракета — rocket.css. */
 
 /* Шрифты лежат локально (OFL, css/fonts/LICENSE-*.txt): IBM Plex Sans — интерфейс, STIX Two Text — формулы. */
@@ -55,9 +58,9 @@
   --danger: var(--stalled);
 
   /* TZ-A10: системный шрифт Apple (SF на Mac/iOS), Plex — запасной для остальных */
-  --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Plex Sans', system-ui, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Unbounded', -apple-system, 'SF Pro Display', 'Plex Sans', system-ui, sans-serif;
-  --font-math: 'STIX Two Text', 'Cambria Math', 'STIX Two Math', 'Times New Roman', serif;
+  --font-ui: Futura, "Futura PT", "Century Gothic", "Plex Sans", sans-serif;
+  --font-display: Futura, "Futura PT", "Century Gothic", "Plex Sans", sans-serif;
+  --font-math: Futura, "Futura PT", "Century Gothic", "Plex Sans", sans-serif;
 
   /* шкала Apple HIG: caption 11, footnote 13, subhead 15, body 17, title2 22, title1 28, large 34 (имена старые) */
   --fs-11: 11px;

@@ -421,7 +421,7 @@ const CORAL = '#ff7a86';
 const IRIS = ['#ff7a90', '#b28bff', '#6ee7d8'];
 const INK = '#050407';
 const ENGINE_IRIS = { solid: 0, kerolox: 1, hydrolox: 2 }; // выше vₑ — холоднее цвет полосы
-const FONT = '-apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif';
+const FONT = 'Futura, "Futura PT", "Century Gothic", "Plex Sans", sans-serif';
 
 /** Ступени снизу вверх; (x, y) — низ ракеты. Чертёж: тёмный корпус, лавандовый контур, полоса двигателя. */
 function drawStack(ctx, th, stages, x, y, from = 0) {
@@ -738,7 +738,7 @@ export function draw(ctx, state) {
     ctx.textAlign = 'right';
     ctx.textBaseline = 'alphabetic';
     const label = { burn: `Ступень ${st.stage + 1}`, coast: 'По инерции', fall: 'Падает', orbit: 'Орбита' }[st.phase];
-    const big = `700 30px Unbounded, ${FONT}`;
+    const big = `700 30px ${FONT}`;
     ctx.fillStyle = '#ffffff';
     ctx.font = big;
     ctx.fillText(`${int(altKm)}`, W - 72, 58);

@@ -81,7 +81,7 @@ function draw(ctx, view, tile, res, phase) {
   ctx.lineWidth = 1;
   ctx.strokeStyle = col.grid;
   ctx.fillStyle = col.muted;
-  ctx.font = '10px "Plex Sans", system-ui, sans-serif';
+  ctx.font = '10px Futura, "Futura PT", "Century Gothic", "Plex Sans", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   for (let L = 0; L <= 20; L += 5) {
@@ -130,7 +130,7 @@ function draw(ctx, view, tile, res, phase) {
   // подпись работы в центре петли
   const mid = cyclePoint(pts, Math.PI / 2);
   ctx.fillStyle = col.text;
-  ctx.font = '600 12px "Plex Sans", system-ui, sans-serif';
+  ctx.font = '600 12px Futura, "Futura PT", "Century Gothic", "Plex Sans", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const W = steamWork(pBar, cutoff);
