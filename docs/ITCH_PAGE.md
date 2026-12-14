@@ -35,12 +35,17 @@ Phactorical — фабрика, в которой станки и передач
 | Чертежи, статистика | B, T |
 
 ## Авторы
-Команда: MissMadina
-
-Значки: Lucide (ISC), Game-icons.net (CC BY 3.0: Lorc, Delapouite и др.). 3D: three.js (MIT).
-
-Музыка (Pixabay, Pixabay Content License): Musinova — Hyper Garden (Jungle Breakbeat Drum and Bass Loop Edit);
-BerryDeep — Radio Night; BerryDeep — Beautiful Inspiring Drum & Bass; Daljit_Kundi — Astral Realms & Ziyal, Ionosphere.
+- Команда: MissMadina
+- Кассандра, рисунок: Skav
+- Модель кошки: — (впиши автора; то же поле в `src/credits.js`)
+- Музыка (Pixabay, Pixabay Content License):
+  - Musinova — Hyper Garden (Jungle Breakbeat Drum and Bass Loop Edit)
+  - BerryDeep — Radio Night
+  - BerryDeep — Beautiful Inspiring Drum & Bass
+  - Daljit_Kundi — Astral Realms & Ziyal, Ionosphere
+- Значки: Lucide (ISC), Game-icons.net (CC BY 3.0: Lorc, Delapouite и др.)
+- Шрифты: Unbounded, IBM Plex Sans, STIX Two Text (SIL OFL)
+- 3D: three.js (MIT)
 
 ## Настройки загрузки на itch.io
 - Kind of project: **HTML**.

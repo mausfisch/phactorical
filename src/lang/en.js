@@ -948,7 +948,13 @@ export const DICT = {
  "Угол остаётся 90°. Что будет с добычей, если удвоить массу бадьи с 40 до 80 кг?": "The angle stays at 90°. What happens to output if you double the bucket mass from 40 to 80 kg?",
  "Установи массу бадьи 80 кг и сравни добычу с предыдущим опытом.": "Set the bucket mass to 80 kg and compare output with the previous run.",
  "Установи угол силы 90°. Плечо и масса бадьи остаются прежними.": "Set the force angle to 90°. The handle and bucket mass stay the same.",
- "Физическая лаборатория": "Physics lab"
+ "Физическая лаборатория": "Physics lab",
+ "Авторы": "Credits",
+ "Команда": "Team",
+ "Кассандра, рисунок": "Cassandra art",
+ "Модель кошки": "Cat model",
+ "Значки": "Icons",
+ "Шрифты": "Fonts"
 };
 
 export const TEMPLATES = [

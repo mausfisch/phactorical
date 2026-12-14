@@ -128,7 +128,7 @@ export function updateMascot(state, visible) {
   }
   const line = d.lines[d.i];
   if (!line) return;
-  if (!line.shown) line.shown = getLang() === 'en' && line.en ? line.en : tr(line.say); // перевод до печати
+  if (!line.shown) line.shown = line[getLang()] || tr(line.say); // перевод до печати: поле en/kk у реплики, иначе словарь
   d.typed = Math.min(line.say.length, d.typed + dt * CPS);
   const txt = line.shown.slice(0, Math.floor((d.typed / line.say.length) * line.shown.length));
   if (txt !== shown) {

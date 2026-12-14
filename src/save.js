@@ -11,7 +11,7 @@ const SETTINGS = {
   uiScale: (v) => [0.9, 1, 1.15].includes(v),
   quality: (v) => ['auto', 'high', 'medium', 'low'].includes(v),
   music: (v) => typeof v === 'number' && v >= 0 && v <= 1,
-  lang: (v) => v === 'ru' || v === 'en',
+  lang: (v) => v === 'ru' || v === 'en' || v === 'kk',
 };
 
 /** Чистит объект настроек: лишние ключи и плохие значения отбрасываются. */

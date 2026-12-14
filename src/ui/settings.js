@@ -114,7 +114,7 @@ function build(state) {
     }
     return g;
   };
-  row('Язык', seg([['ru', 'Русский'], ['en', 'English']], s.lang || 'ru', (v) => {
+  row('Язык', seg([['ru', 'Русский'], ['kk', 'Қазақша'], ['en', 'English']], s.lang || 'ru', (v) => {
     if (v === (s.lang || 'ru')) return;
     s.lang = v;
     persist(state);
